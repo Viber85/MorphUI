@@ -45,24 +45,37 @@ export function bindHomeFooter(home:HTMLElement, basicFooter:string){
 }
 
 export function animateTitle(box:HTMLElement){
- const text=box.firstElementChild as HTMLElement|null;
+ const text=box.firstElementChild;
  if(!text)return;
- let animation:Animation|undefined;
- const draw=()=>{
-  animation?.cancel();
-  const distance=text.offsetWidth-box.clientWidth;
-  if(distance<=0)return;
-  const travel=1000*distance/Math.max(30,box.clientWidth*.14);
-  const duration=travel+2200;
-  animation=text.animate([
-   {transform:"translateX(0)",offset:0},
-   {transform:"translateX(0)",offset:1300/duration},
-   {transform:"translateX(-"+distance+"px)",offset:1-900/duration},
-   {transform:"translateX(-"+distance+"px)",offset:1}
-  ],{duration,iterations:Infinity,direction:"alternate"});
+ let frame=0, timer=0, disposed=false;
+ const cancel=()=>{
+  cancelAnimationFrame(frame);
+  window.clearTimeout(timer);
  };
- const observer=new ResizeObserver(draw);
+ const measure=()=>{
+  if(disposed)return;
+  cancel();
+  box.scrollLeft=0;
+  const width=box.clientWidth;
+  const distance=box.scrollWidth-width;
+  if(!width||distance<=1)return;
+  const duration=1000*distance/Math.max(32,width*.15);
+  const move=(forward:boolean)=>{
+   const start=performance.now();
+   const step=(now:number)=>{
+    if(disposed)return;
+    const t=Math.max(0,Math.min(1,(now-start)/duration));
+    box.scrollLeft=distance*(forward?t:1-t);
+    if(t<1)frame=requestAnimationFrame(step);
+    else timer=window.setTimeout(()=>move(!forward),1100);
+   };
+   frame=requestAnimationFrame(step);
+  };
+  timer=window.setTimeout(()=>move(true),850);
+ };
+ const observer=new ResizeObserver(measure);
  observer.observe(box);
  observer.observe(text);
- return ()=>{observer.disconnect();animation?.cancel();};
+ measure();
+ return ()=>{disposed=true;observer.disconnect();cancel();box.scrollLeft=0;};
 }

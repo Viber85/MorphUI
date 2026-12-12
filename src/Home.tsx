@@ -141,7 +141,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </div>
   {selected&&<section className="morph-detail">
    <div className="morph-gameinfo">
-    <h1 ref={title}><span>{selected.title}</span></h1>
+    <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on Steam</span><span className="morph-proton">Proton DB: <b data-tier={meta.proton?.tier?.toLowerCase()}>{meta.proton?.tier?.toUpperCase()??"—"}</b></span></div>
     <div className="morph-actions">
      {control({zone:"action",index:0},<>{selected.installed?<MdPlayArrow/>:<MdDownload/>}{selected.installed?"Play":"Install"}</>,()=>play(selected),selected.installed?"Play":"Install","morph-primary")}
