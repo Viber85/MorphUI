@@ -26,7 +26,7 @@ export const HOME_CSS=`
 .morph-home.morph-active-home:has(.morph-rail[aria-expanded="true"]){--shift:var(--rail-extra)}
 .morph-home .morph-main{position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;transition:left var(--rail-motion)}
 .morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:5.85vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
-.morph-home.morph-active-home .morph-rail[aria-expanded="true"]{background:#111922}
+.morph-home.morph-active-home .morph-rail[aria-expanded="true"]{background:#0d131a}
 .morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(21px,2.7vw,41px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
 .morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
 .morph-home .morph-rail .morph-power{margin-top:auto}
@@ -65,7 +65,8 @@ export const HOME_CSS=`
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{background-color:rgba(255,255,255,.16);border:1px solid transparent;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
 .morph-home .morph-accent-button:is(.morph-focused,:focus-visible){outline:none;border-color:var(--morph-accent)}
-.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
+.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,var(--focus-fill,.16))}
+.morph-home .morph-game-options{--focus-fill:.136}
 .morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:2.35vh;margin-bottom:1.9vh;line-height:1.15}
 .morph-home .morph-times strong{display:block;font-size:1.4em;font-weight:700;white-space:nowrap}
 .morph-home .morph-times small{font-size:.91em;white-space:nowrap;color:#ddd}
