@@ -7,10 +7,14 @@ export const HOME_CSS=`
 .morph-home .morph-control{cursor:pointer;outline:2px solid transparent;outline-offset:2px;border-radius:4px;display:flex;align-items:center;justify-content:center;min-width:0;flex-shrink:0}
 .morph-home .morph-control.morph-focused,.morph-home .morph-control:focus-visible{outline-color:#fff}
 .morph-home .morph-header{position:relative;height:9vh;display:flex;align-items:center;justify-content:center}
-.morph-home .morph-filters{display:flex;gap:1.1cqw;align-items:center;font-size:1.17cqw;white-space:nowrap;text-transform:uppercase}
+.morph-home .morph-filters{position:relative;display:flex;gap:1.1cqw;align-items:center;font-size:1.17cqw;white-space:nowrap;text-transform:uppercase}
 .morph-home .morph-filters .morph-control{padding:.5vh .18cqw;color:#eee;border-radius:0;outline:none;border-bottom:var(--morph-line) solid transparent}
-.morph-home .morph-filters:not(:has(.morph-focused,:focus-visible)) .morph-active,
-.morph-home .morph-filters .morph-control:is(.morph-focused,:focus-visible){border-bottom-color:var(--morph-accent)}
+.morph-home .morph-indicator{position:absolute;background:var(--morph-accent);pointer-events:none;border-radius:0}
+.morph-home .morph-filters .morph-indicator{left:0;bottom:0;height:var(--morph-line)}
+.morph-home .morph-rail .morph-indicator{top:0;left:.55vw;width:var(--morph-line);height:clamp(21px,2.7vw,41px)}
+@media(prefers-reduced-motion:no-preference){
+ .morph-home .morph-indicator{transition:transform 155ms cubic-bezier(.22,1,.36,1),width 155ms cubic-bezier(.22,1,.36,1)}
+}
 .morph-home .morph-filters .morph-disabled:is(.morph-focused,:focus-visible){opacity:1;color:#999}
 .morph-home .morph-filters .morph-disabled{opacity:.42}
 .morph-home .morph-bumper{font-size:.86em;font-weight:700;color:#101316;background:#fff;border-radius:6px 6px 0 0;padding:0 6px}
@@ -24,13 +28,12 @@ export const HOME_CSS=`
 .morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:5.85vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
 .morph-home.morph-active-home .morph-rail[aria-expanded="true"]{background:#111922}
 .morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(21px,2.7vw,41px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
-.morph-home .morph-rail .morph-control:is(.morph-focused,:focus-visible)::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:var(--morph-line);height:1em;background:var(--morph-accent);border-radius:0;pointer-events:none}
-.morph-home .morph-rail svg{flex:none;width:4vw;height:1em}
+.morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
 .morph-home .morph-rail .morph-power{margin-top:auto}
 .morph-home .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);left:calc(9.8cqw - 4px);right:2.5cqw;height:37vh;display:flex;gap:1cqw}
 .morph-home .morph-carousel{position:relative;display:flex;gap:.8cqw;min-width:0;flex:0 0 calc(82.25cqw + 8px);height:100%;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px;overflow-anchor:none}
 .morph-home .morph-carousel::-webkit-scrollbar{display:none}
-.morph-home .morph-cover{position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:#292d34;align-items:center;border-radius:1.3cqw}
+.morph-home .morph-cover{outline:none;position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:#292d34;align-items:center;border-radius:1.3cqw}
 .morph-home .morph-cover.morph-selected{width:16.75cqw;height:34.85vh}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-carousel.morph-moving .morph-cover{transition:width 165ms cubic-bezier(.22,1,.36,1),height 165ms cubic-bezier(.22,1,.36,1)}

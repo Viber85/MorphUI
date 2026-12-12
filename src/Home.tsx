@@ -1,7 +1,7 @@
 import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
-import {trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
+import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
@@ -45,6 +45,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const title=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{
   if(root.current)return bindHomeFooter(root.current,footerClasses?.BasicFooter??"");
+ },[]);
+ useEffect(()=>{
+  const cleanups=Array.from(root.current!.querySelectorAll<HTMLElement>(".morph-rail,.morph-filters"),bindMenuLine);
+  return ()=>cleanups.forEach(cleanup=>cleanup());
  },[]);
  const [games,setGames]=useState(()=>getLibraryGames().filter(g=>!g.nonSteam));
  const [filter,setFilter]=useState(rememberedFilter);
@@ -121,10 +125,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    {control({zone:"rail",index:3},<FiStar/>,()=>{setFilter(0);setFavorite(true);setLimit(36);},"Favorites")}
    {control({zone:"rail",index:4},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
    {control({zone:"rail",index:5},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
+   <span className="morph-indicator" aria-hidden="true" hidden/>
   </nav>
   <div className="morph-main">
   <header className="morph-header">
-   <div className="morph-filters"><span className="morph-bumper">L1</span>{FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>2?name+" (not available)":name,i===filter&&!favorite?"morph-active":i>2?"morph-disabled":""))}<span className="morph-bumper">R1</span></div>
+   <div className="morph-filters"><span className="morph-bumper">L1</span>{FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>2?name+" (not available)":name,i===filter&&!favorite?"morph-active":i>2?"morph-disabled":""))}<span className="morph-bumper">R1</span><span className="morph-indicator" aria-hidden="true" hidden/></div>
    <div className="morph-status">
     {control({zone:"status",index:0},<MdSearch/>,()=>nav("/library"),"Open Steam Library for search")}
     {control({zone:"status",index:1},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}

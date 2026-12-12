@@ -97,3 +97,38 @@ export function trackSelection(row:HTMLElement,tile:HTMLElement){
  const timer=window.setTimeout(finish,210);
  return ()=>{observer.disconnect();window.clearTimeout(timer);};
 }
+
+// One persistent line per menu lets CSS retarget the current transition
+// even when the user holds the D-pad or skips directly to Power.
+export function bindMenuLine(menu:HTMLElement){
+ const line=menu.querySelector<HTMLElement>(".morph-indicator")!;
+ const vertical=menu.classList.contains("morph-rail");
+ const update=()=>{
+  const item=menu.querySelector<HTMLElement>(".morph-control.morph-focused, .morph-control:focus-visible")
+    ??menu.querySelector<HTMLElement>(".morph-active");
+  line.hidden=!item;
+  if(!item)return;
+  if(vertical){
+   line.style.transform="translateY("+(item.offsetTop+item.offsetHeight/2)+"px) translateY(-50%)";
+  }else{
+   line.style.transform="translateX("+item.offsetLeft+"px)";
+   line.style.width=item.offsetWidth+"px";
+  }
+ };
+ const resize=new ResizeObserver(update);
+ resize.observe(menu);
+ const mutation=new MutationObserver(update);
+ for(const item of menu.querySelectorAll(".morph-control")){
+  mutation.observe(item,{attributes:true,attributeFilter:["class"]});
+  resize.observe(item);
+ }
+ menu.addEventListener("focusin",update);
+ menu.addEventListener("focusout",update);
+ update();
+ return ()=>{
+  mutation.disconnect();
+  resize.disconnect();
+  menu.removeEventListener("focusin",update);
+  menu.removeEventListener("focusout",update);
+ };
+}
