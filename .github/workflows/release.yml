@@ -1,0 +1,38 @@
+name: Build and publish MorphUI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m unittest discover -s tests -v
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Package Decky ZIP
+        run: |
+          set -euo pipefail
+          test -s dist/index.js
+          mkdir -p stage/morphui/dist
+          cp plugin.json package.json main.py updates.py README.md stage/morphui/
+          cp dist/index.js stage/morphui/dist/
+          VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
+          (cd stage && zip -qr "../morphui-v$VERSION.zip" morphui)
+          unzip -t "morphui-v$VERSION.zip"
+      - name: Publish immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Experimental Home replacement. Enable in Decky after preview. Native controller navigation and release updater. Hardware testing required." --target "$GITHUB_SHA"

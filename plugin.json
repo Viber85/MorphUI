@@ -1,0 +1,14 @@
+{
+  "name": "MorphUI",
+  "author": "Viber85",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": [
+      "theme",
+      "game-mode",
+      "dashboard"
+    ],
+    "description": "Controller-first Steam Home replacement."
+  }
+}
