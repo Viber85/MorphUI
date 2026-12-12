@@ -1,6 +1,7 @@
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
-import {Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
+import {animateTitle,bindHomeFooter} from "./homeEffects";
+import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
@@ -40,6 +41,10 @@ const unavailable=()=>toaster.toast({title:"MorphUI",body:"This integration is n
 const sameGames=(a:LibraryGame[],b:LibraryGame[])=>JSON.stringify(a)===JSON.stringify(b);
 export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const root=useRef<HTMLDivElement>(null);
+ const title=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{
+  if(root.current)return bindHomeFooter(root.current,footerClasses?.BasicFooter??"");
+ },[]);
  const [games,setGames]=useState(()=>getLibraryGames().filter(g=>!g.nonSteam));
  const [filter,setFilter]=useState(rememberedFilter);
  const [favorite,setFavorite]=useState(false);
@@ -60,6 +65,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const right=tile.offsetLeft+tile.offsetWidth-row.clientWidth+4;
   row.scrollLeft=Math.max(right,Math.min(row.scrollLeft,tile.offsetLeft-4));
  },[selectedIndex,selected?.id]);
+ useEffect(()=>{
+  if(title.current)return animateTitle(title.current);
+ },[selected?.id,selected?.title]);
  const meta=useMetadata(selected);const images=meta.store?.screenshots??[];
  useEffect(()=>setMedia(0),[selected?.id]);
  const setSelection=(g:LibraryGame)=>{setId(g.id);rememberedId=g.id;};
@@ -80,7 +88,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   preferredFocus={p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={activate}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();activateFilter((filter+(b===GamepadButton.BUMPER_LEFT?2:1))%3);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();activateFilter((filter+(b===GamepadButton.BUMPER_LEFT?2:1))%3);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -133,7 +141,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </div>
   {selected&&<section className="morph-detail">
    <div className="morph-gameinfo">
-    <h1>{selected.title}</h1>
+    <h1 ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on Steam</span><span className="morph-proton">Proton DB: <b data-tier={meta.proton?.tier?.toLowerCase()}>{meta.proton?.tier?.toUpperCase()??"—"}</b></span></div>
     <div className="morph-actions">
      {control({zone:"action",index:0},<>{selected.installed?<MdPlayArrow/>:<MdDownload/>}{selected.installed?"Play":"Install"}</>,()=>play(selected),selected.installed?"Play":"Install","morph-primary")}
@@ -166,5 +174,6 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
 
    </div>
   </section>}
+  <div className="morph-hints" aria-hidden="true"><span><b>A</b> Select</span><span><b>B</b> Back</span></div>
  </div>;
 }
