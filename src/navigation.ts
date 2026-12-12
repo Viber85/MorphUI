@@ -1,27 +1,24 @@
-export type Direction = "left"|"right"|"up"|"down";
-export type Zone = "rail"|"filter"|"cover"|"action";
-export type Point = {zone:Zone,index:number};
-export type Counts = Record<Zone,number>;
-export function nextPoint(p:Point,d:Direction,counts:Counts,selected:number,filter:number):Point|null {
-  const valid=(zone:Zone,index:number):Point|null=>counts[zone]>0?{zone,index:Math.max(0,Math.min(counts[zone]-1,index))}:null;
-  const horizontal=d==="left"||d==="right";
-  const delta=d==="left"||d==="up"?-1:1;
-  if(p.zone==="rail"){
-    if(d==="right")return valid("cover",selected)??valid("filter",filter);
-    return !horizontal && p.index+delta>=0 && p.index+delta<counts.rail?valid("rail",p.index+delta):null;
-  }
-  if(p.zone==="filter"){
-    if(d==="down")return valid("cover",selected)??valid("action",0);
-    if(d==="left"&&p.index===0)return valid("rail",0);
-    return horizontal&&p.index+delta>=0&&p.index+delta<counts.filter?valid("filter",p.index+delta):null;
-  }
-  if(p.zone==="cover"){
-    if(d==="up")return valid("filter",filter);
-    if(d==="down")return valid("action",0);
-    if(d==="left"&&p.index===0)return valid("rail",0);
-    return p.index+delta>=0&&p.index+delta<counts.cover?valid("cover",p.index+delta):null;
-  }
-  if(d==="up")return valid("cover",selected)??valid("filter",filter);
-  if(d==="left"&&p.index===0)return valid("rail",0);
-  return horizontal&&p.index+delta>=0&&p.index+delta<counts.action?valid("action",p.index+delta):null;
+export type Direction="left"|"right"|"up"|"down";
+export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media";
+export type Point={zone:Zone,index:number};
+export type Counts=Record<Zone,number>;
+export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:number):Point|null{
+ const v=(zone:Zone,index:number):Point|null=>c[zone]>0?{zone,index:Math.max(0,Math.min(c[zone]-1,index))}:null;
+ const h=d==="left"||d==="right",delta=d==="left"||d==="up"?-1:1;
+ const step=()=>p.index+delta>=0&&p.index+delta<c[p.zone]?v(p.zone,p.index+delta):null;
+ if(p.zone==="rail")return d==="right"?v("cover",selected)??v("filter",filter):!h?step():null;
+ if(p.zone==="filter")return d==="down"?v("cover",selected)??v("action",0):d==="right"&&p.index===c.filter-1?v("status",0):d==="left"&&p.index===0?v("rail",0):h?step():null;
+ if(p.zone==="status")return d==="down"?v("cover",selected):d==="left"&&p.index===0?v("filter",c.filter-1):h?step():null;
+ if(p.zone==="cover")return d==="up"?v("filter",filter):d==="down"?v(selected<2?"action":selected<4?"timing":"media",0)??v("action",0):d==="left"&&p.index===0?v("rail",0):step();
+ if(p.zone==="action"){
+   if(d==="up")return p.index===c.action-1?v("action",0):v("cover",selected);
+   if(d==="down")return p.index===c.action-1?null:v("action",c.action-1);
+   if(d==="left"&&p.index===0)return v("rail",0);
+   if(d==="right"&&p.index>=c.action-2)return v("timing",0)??v("media",0);
+   return step();
+ }
+ if(p.zone==="timing")return d==="left"?v("action",2):d==="right"?v("media",0):d==="up"?v("cover",selected):step();
+ if(d==="up")return p.index===2?v("media",0):v("cover",selected);
+ if(d==="down")return p.index===2?null:v("media",2);
+ return d==="left"&&p.index===0?v("timing",0)??v("action",0):step();
 }

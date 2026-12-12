@@ -25,7 +25,33 @@ def read_settings():
     except (OSError, ValueError, RuntimeError, AttributeError):
         return {"enabled": False}
 
+def bundled(name):
+    module_spec = importlib.util.spec_from_file_location("morphui_" + name, BASE / (name + ".py"))
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module
+
+hltb = bundled("hltb")
+protondb = bundled("protondb")
+system_status = bundled("system_status")
+store_metadata = bundled("store_metadata")
+cache_root = Path(os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.environ.get("DECKY_PLUGIN_SETTINGS_DIR") or str(BASE))
+hltb_service = hltb.HltbService(cache_root / "hltb.json")
+proton_service = protondb.ProtonDBService(cache_root / "proton.json")
+
 class Plugin:
+    async def get_system_status(self):
+        return await asyncio.to_thread(system_status.get_system_status)
+
+    async def get_hltb(self, appid, title):
+        return await asyncio.to_thread(hltb_service.lookup, appid, title)
+
+    async def get_proton(self, appid):
+        return await asyncio.to_thread(proton_service.get, appid)
+
+    async def get_store_metadata(self, appid):
+        return await asyncio.to_thread(store_metadata.lookup, appid)
+
     async def get_settings(self):
         return read_settings()
 
