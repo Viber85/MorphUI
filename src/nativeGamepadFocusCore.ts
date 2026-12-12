@@ -1,4 +1,4 @@
-import {directionalNeighbor,type FocusDirection} from "./spatialFocus.ts";
+import {directionalNeighbor,type FocusDirection} from "./spatialFocus";
 
 export type SteamFocusNode={
   Element?:HTMLElement|null;

@@ -17,6 +17,7 @@ export type AchievementResult = {
   achieved:number;
   total:number;
   progress:number;
+  latest?:{name:string,time:number,image?:string};
 };
 export type AchievementSource = {
   Apps?:{GetMyAchievementsForApp?:(id:string)=>Promise<unknown>};
@@ -28,9 +29,17 @@ export function parseAchievementResponse(source:unknown):AchievementResult|null{
   const list=response?.data?.rgAchievements;
   if(!Array.isArray(list))return null;
   if(list.length===0)return {status:"none",achieved:0,total:0,progress:0};
-  const achieved=list.filter(v=>v?.bAchieved===true).length;
+  const unlocked=list.filter(v=>v?.bAchieved===true);
+  const achieved=unlocked.length;
+  const last=unlocked.reduce<SteamAchievement|undefined>((best,item)=>
+    (item.rtUnlocked??0)>(best?.rtUnlocked??0)?item:best,undefined);
+  const time=last?.rtUnlocked;
+  const latest=typeof time==="number"&&Number.isInteger(time)&&time<=Date.now()/1000
+    &&typeof last?.strName==="string"&&last.strName.trim()
+    &&unlocked.every(a=>typeof a.rtUnlocked==="number"&&a.rtUnlocked>0)
+    ?{name:last.strName,time,image:last.strImage?.startsWith("https://")?last.strImage:undefined}:undefined;
   const total=list.length;
-  return {status:"ok",achieved,total,progress:Math.round(achieved/total*100)};
+  return {status:"ok",achieved,total,latest,progress:Math.round(achieved/total*100)};
 }
 
 export function parseAchievementDetails(value:unknown):AchievementResult|null{
