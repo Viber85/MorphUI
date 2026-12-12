@@ -173,9 +173,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    <div className="morph-media">
     <h2><MdMovie/>Media &amp; Screenshots</h2>
     <div className="morph-media-row">
-     {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-prev")}
+     {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-soft-focus morph-prev")}
      <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>No store screenshots available.</p>}</div>
-     {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-next")}
+     {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-soft-focus morph-next")}
     </div>
     {control({zone:"media",index:2},"Steam media gallery",()=>openDetails(selected),"Open Steam game media","morph-accent-button")}
 

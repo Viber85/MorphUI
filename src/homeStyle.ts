@@ -60,7 +60,7 @@ export const HOME_CSS=`
 .morph-home .morph-proton-badge.unknown {border-color:rgba(139,166,200,.35);color:#b3c2d4;}
 .morph-home .morph-actions{display:flex;gap:.65cqw;align-items:center;margin-bottom:2.2vh}
 .morph-home .morph-actions .morph-control{padding:.7vh .25cqw;font-size:1.89cqw}
-.morph-home .morph-actions .morph-primary{background:var(--morph-accent);color:#fff;font-size:1.6275cqw;font-weight:700;padding:.85vh 1.1cqw;gap:.7cqw;border-radius:2.2vh;min-width:10.5cqw;height:5.25vh}
+.morph-home .morph-actions .morph-primary{outline-width:1px;background:var(--morph-accent);color:#fff;font-size:1.6275cqw;font-weight:700;padding:.85vh 1.1cqw;gap:.7cqw;border-radius:2.2vh;min-width:10.5cqw;height:5.25vh}
 .morph-home .morph-space{font-size:.91em;line-height:1.2;color:#ddd;min-width:0}
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{background-color:rgba(255,255,255,.16);border:1px solid transparent;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
