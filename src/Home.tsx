@@ -1,3 +1,4 @@
+import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
 import {animateTitle,bindHomeFooter} from "./homeEffects";
@@ -113,6 +114,15 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   <style>{HOME_CSS}</style>
   {selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} alt="" className="morph-hero"/>}
   <div className="morph-scrim"/>
+  <nav className="morph-rail" aria-label="Navigation" aria-expanded={focus.zone==="rail"}>
+   {control({zone:"rail",index:0},<FiHome/>,()=>{setFavorite(false);activateFilter(0);focusPoint({zone:"cover",index:selectedIndex},GamepadButton.DIR_RIGHT);},"Home")}
+   {control({zone:"rail",index:1},<LuLibrary/>,()=>nav("/library"),"Steam Library")}
+   {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
+   {control({zone:"rail",index:3},<FiStar/>,()=>{setFilter(0);setFavorite(true);setLimit(36);},"Favorites")}
+   {control({zone:"rail",index:4},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
+   {control({zone:"rail",index:5},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
+  </nav>
+  <div className="morph-main">
   <header className="morph-header">
    <div className="morph-filters"><span className="morph-bumper">L1</span>{FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>2?name+" (not available)":name,i===filter&&!favorite?"morph-active":i>2?"morph-disabled":""))}<span className="morph-bumper">R1</span></div>
    <div className="morph-status">
@@ -124,14 +134,6 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"status",index:4},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
    </div>
   </header>
-  <nav className="morph-rail" aria-label="Navigation">
-   {control({zone:"rail",index:0},<FiHome/>,()=>{setFavorite(false);activateFilter(0);focusPoint({zone:"cover",index:selectedIndex},GamepadButton.DIR_RIGHT);},"Home")}
-   {control({zone:"rail",index:1},<LuLibrary/>,()=>nav("/library"),"Steam Library")}
-   {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
-   {control({zone:"rail",index:3},<FiStar/>,()=>{setFilter(0);setFavorite(true);setLimit(36);},"Favorites")}
-   {control({zone:"rail",index:4},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
-   {control({zone:"rail",index:5},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
-  </nav>
   <div className="morph-carousel-wrap">
    <section className="morph-carousel" aria-label="Games">
     {visible.map((g,i)=>control({zone:"cover",index:i},<Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title} fallback={<span className="morph-cover-name">{g.title}</span>}/>,()=>{setSelection(g);openDetails(g);},g.title,"morph-cover "+(i===selectedIndex?"morph-selected":""),()=>setSelection(g)))}
@@ -142,7 +144,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {selected&&<section className="morph-detail">
    <div className="morph-gameinfo">
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
-    <div className="morph-owned"><span>Owned on Steam</span><span className="morph-proton">Proton DB: <b data-tier={meta.proton?.tier?.toLowerCase()}>{meta.proton?.tier?.toUpperCase()??"—"}</b></span></div>
+    <div className="morph-owned"><span>Owned on Steam</span><ProtonDBBadge rating={meta.proton} appId={selected.id}/></div>
     <div className="morph-actions">
      {control({zone:"action",index:0},<>{selected.installed?<MdPlayArrow/>:<MdDownload/>}{selected.installed?"Play":"Install"}</>,()=>play(selected),selected.installed?"Play":"Install","morph-primary")}
      {!selected.installed&&<span className="morph-space">Space required:<br/>{selected.requiredBytes?(selected.requiredBytes/1024**3).toFixed(1)+" GB":"—"}</span>}
@@ -174,6 +176,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
 
    </div>
   </section>}
+  </div>
   <div className="morph-hints" aria-hidden="true"><span><b>A</b> Select</span><span><b>B</b> Back</span></div>
  </div>;
 }

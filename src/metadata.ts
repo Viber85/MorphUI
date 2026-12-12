@@ -4,7 +4,7 @@ import {loadAchievements,type AchievementResult} from "./achievements";
 import type {LibraryGame} from "./steam";
 type Hltb={status:string,data?:{main:number|null,extras:number|null,completionist:number|null,url:string|null}};
 type Store={description?:string,screenshots?:string[]};
-type Proton={status:string,tier?:string|null};
+export type Proton={status:string,tier?:string|null};
 const hltb=callable<[number,string],Hltb>("get_hltb");
 const proton=callable<[number],Proton>("get_proton");
 const store=callable<[number],Store>("get_store_metadata");
@@ -23,7 +23,7 @@ export function useMetadata(game:LibraryGame|undefined){
     const native=window as any;
     void Promise.allSettled([
       hltb(id,game.title).then(v=>merge({hltb:v})),
-      proton(id).then(v=>merge({proton:v})),
+      proton(id).then(v=>merge({proton:v}),()=>merge({proton:{status:"error"}})),
       store(id).then(v=>merge({store:v})),
       loadAchievements(id,native.SteamClient,native.appDetailsStore).then(ach=>merge({ach}))
     ]).then(()=>{if(live){if(cache.size>=128)cache.delete(cache.keys().next().value!);cache.set(id,{value,at:Date.now()});}});
