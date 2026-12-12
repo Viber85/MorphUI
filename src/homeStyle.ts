@@ -64,6 +64,7 @@ export const HOME_CSS=`
 .morph-home .morph-space{font-size:.91em;line-height:1.2;color:#ddd;min-width:0}
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{border:1px solid #eee;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
+.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
 .morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:2.35vh;margin-bottom:1.9vh;line-height:1.15}
 .morph-home .morph-times strong{display:block;font-size:1.4em;font-weight:700;white-space:nowrap}
 .morph-home .morph-times small{font-size:.91em;white-space:nowrap;color:#ddd}
