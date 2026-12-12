@@ -79,3 +79,21 @@ export function animateTitle(box:HTMLElement){
  measure();
  return ()=>{disposed=true;observer.disconnect();cancel();box.scrollLeft=0;};
 }
+
+// Both posters change width during a selection. Follow the actual tile bounds,
+// including when the sidebar changes width or a held direction interrupts a move.
+export function trackSelection(row:HTMLElement,tile:HTMLElement){
+ const reveal=()=>{
+  const right=tile.offsetLeft+tile.offsetWidth-row.clientWidth+4;
+  const left=tile.offsetLeft-4;
+  const target=Math.max(right,Math.min(row.scrollLeft,left));
+  if(target!==row.scrollLeft)row.scrollLeft=target;
+ };
+ const observer=new ResizeObserver(reveal);
+ observer.observe(tile);
+ observer.observe(row);
+ reveal();
+ const finish=()=>row.classList.remove("morph-moving");
+ const timer=window.setTimeout(finish,210);
+ return ()=>{observer.disconnect();window.clearTimeout(timer);};
+}

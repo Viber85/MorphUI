@@ -1,7 +1,7 @@
 import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
-import {animateTitle,bindHomeFooter} from "./homeEffects";
+import {trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
@@ -62,22 +62,22 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const tile=root.current?.querySelector<HTMLElement>(".morph-selected");
   const row=tile?.parentElement;
   if(!tile||!row)return;
-  // Keep the selected poster fully visible after its width changes.
-  const right=tile.offsetLeft+tile.offsetWidth-row.clientWidth+4;
-  row.scrollLeft=Math.max(right,Math.min(row.scrollLeft,tile.offsetLeft-4));
+  return trackSelection(row,tile);
  },[selectedIndex,selected?.id]);
  useEffect(()=>{
   if(title.current)return animateTitle(title.current);
  },[selected?.id,selected?.title]);
  const meta=useMetadata(selected);const images=meta.store?.screenshots??[];
  useEffect(()=>setMedia(0),[selected?.id]);
- const setSelection=(g:LibraryGame)=>{setId(g.id);rememberedId=g.id;};
+ const setSelection=(g:LibraryGame)=>{
+  if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
+  setId(g.id);rememberedId=g.id;};
  const counts:Counts={rail:6,filter:5,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const activateFilter=(i:number)=>{if(i>2){unavailable();return;}rememberedFilter=i;setFilter(i);setFavorite(false);setLimit(36);};
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
-  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
+  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(p.zone!=="cover")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
   return false;
  }
  function move(p:Point,b:number){
