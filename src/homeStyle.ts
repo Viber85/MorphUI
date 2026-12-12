@@ -42,7 +42,7 @@ export const HOME_CSS=`
 .morph-home .morph-cover-name{font-size:clamp(11px,1.1cqw,17px);padding:10px;text-align:center}
 .morph-home .morph-seeall{position:absolute;right:-.45cqw;margin-top:calc(12.8vh + 4px);transform:translateY(-50%);font-size:.82cqw;gap:0;white-space:nowrap}
 .morph-home .morph-seeall svg{font-size:1.8em}
-.morph-home .morph-detail{position:absolute;left:13.75cqw;right:9.15cqw;top:48.83vh;bottom:0;max-height:43.9vh;border-radius:1.25cqw;background:rgba(106,104,104,.43);display:grid;grid-template-columns:24cqw 18.2cqw 23cqw;column-gap:3.2cqw;padding:3.55vh 0 0 2cqw;align-items:start;font-size:min(.88cqw,1.52vh);line-height:1.2}
+.morph-home .morph-detail{position:absolute;left:13.75cqw;right:9.15cqw;top:48.83vh;bottom:0;max-height:43.9vh;border-radius:1.25cqw;background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15)),rgba(106,104,104,.43);display:grid;grid-template-columns:24cqw 18.2cqw 23cqw;column-gap:3.2cqw;padding:3.55vh 0 0 2cqw;align-items:start;font-size:min(.88cqw,1.52vh);line-height:1.2}
 .morph-home .morph-gameinfo,.morph-home .morph-metrics,.morph-home .morph-media{min-width:0}
 .morph-home h1{display:block;width:100%;min-width:0;scroll-behavior:auto;font-size:min(2.78cqw,4.6vh);line-height:1;margin:0 0 1.65vh;font-weight:700;overflow:hidden;white-space:nowrap;letter-spacing:-.03em}
 .morph-home h2{font-size:min(1.68cqw,2.8vh);line-height:1.15;margin:0 0 1.9vh;display:flex;gap:.32cqw;align-items:center;white-space:nowrap;letter-spacing:-.025em}
@@ -65,8 +65,7 @@ export const HOME_CSS=`
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{background-color:rgba(255,255,255,.16);border:1px solid transparent;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
 .morph-home .morph-accent-button:is(.morph-focused,:focus-visible){outline:none;border-color:var(--morph-accent)}
-.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,var(--focus-fill,.16))}
-.morph-home .morph-game-options{--focus-fill:.136}
+.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
 .morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:2.35vh;margin-bottom:1.9vh;line-height:1.15}
 .morph-home .morph-times strong{display:block;font-size:1.4em;font-weight:700;white-space:nowrap}
 .morph-home .morph-times small{font-size:.91em;white-space:nowrap;color:#ddd}
