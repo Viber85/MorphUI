@@ -202,7 +202,7 @@ class SteamGridDBTests(unittest.TestCase):
                  mock.patch.object(main, "_steamgriddb_config_dir", return_value=pathlib.Path(tmp)), \
                  mock.patch.object(main, "_steamgriddb_cache_path",
                                    return_value=pathlib.Path(tmp) / "cached.json"), \
-                 mock.patch.object(main, "_read_preferences", return_value={"steamgriddb_enabled": True}), \
+                 mock.patch.object(main, "_read_art_preferences", return_value={"steamgriddb_enabled": True}), \
                  mock.patch.object(steamgriddb, "fetch_json", side_effect=[
                      {"data": [{"name": "Portal 2", "id": 9}]}, good_grid(), good_hero()
                  ]) as fetch:
@@ -215,7 +215,7 @@ class SteamGridDBTests(unittest.TestCase):
                 self.assertEqual(fetch.call_count, 3)
 
     def test_disabled_setting_never_contacts_provider(self):
-        with mock.patch.object(main, "_read_preferences",
+        with mock.patch.object(main, "_read_art_preferences",
                                return_value={"steamgriddb_enabled": False}), \
              mock.patch.object(main, "_load_steamgriddb") as provider:
             result = asyncio.run(main.Plugin().steamgriddb_art(620, "Portal 2", False))
