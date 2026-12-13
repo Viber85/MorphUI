@@ -249,6 +249,9 @@ class Plugin:
     async def cancel_gog_install(self, account_id: str, product_id: str):
         return self._gog_installer().cancel(account_id, product_id)
 
+    async def get_external_details(self, provider: str, account_id: str, product_id: str):
+        return await asyncio.to_thread(bundled("external_details").lookup, provider, account_id, product_id, _load_gog(), self._gog_installer(), self._epic_provider(), bundled("gog_achievements"))
+
     async def get_epic_library(self, account_id: str):
         return await asyncio.to_thread(self._epic_provider().library, account_id)
 

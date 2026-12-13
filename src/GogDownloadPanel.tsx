@@ -13,7 +13,7 @@ const size=(n?:number)=>typeof n==="number"? (n/1024**3).toFixed(1)+" GiB":"Unkn
 export function GogDownloadPanel({account,product,title}:{account:string;product:string;title:string}){
  const [plan,setPlan]=useState<Plan|null>(null),[state,setState]=useState<State>({status:"idle"}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const refresh=()=>status(account,product).then(setState).catch(()=>{});
- useEffect(()=>{void refresh();const t=setInterval(()=>void refresh(),1500);return()=>clearInterval(t);},[account,product]);
+ useEffect(()=>{prepare();void refresh();const t=setInterval(()=>void refresh(),1500);return()=>clearInterval(t);},[account,product]);
  const run=(action:()=>Promise<Reply>)=>{if(busy)return;setBusy(true);setError("");void action().then(v=>{if(!v.ok)throw Error(v.reason||"Request failed");setPlan(null);return refresh();}).catch(e=>setError(String(e))).finally(()=>setBusy(false));};
  const prepare=()=>{setBusy(true);setError("");void preflight(account,product).then(v=>{if(!v.ok)throw Error(v.reason||"Preflight failed");setPlan(v);}).catch(e=>setError(String(e))).finally(()=>setBusy(false));};
  const active=["starting","downloading","paused"].includes(state.status);

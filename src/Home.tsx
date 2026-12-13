@@ -155,7 +155,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>{
   if(title.current)return animateTitle(title.current);
  },[selected?.id,selected?.title,screen]);
- const metadataGame=grid||selected?.provider?undefined:selected;const meta=useMetadata(metadataGame);const space=useInstallSpace(metadataGame,meta.store?.estimated_gb);const images=meta.store?.screenshots??[];
+ const metadataGame=grid?undefined:selected;const meta=useMetadata(metadataGame);const space=useInstallSpace(metadataGame,meta.store?.estimated_gb);const images=meta.store?.screenshots??[];
  useEffect(()=>setMedia(0),[selected?.id]);
  const setSelection=(g:LibraryGame)=>{
   if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
@@ -164,7 +164,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const downloads=useSteamDownloads(selected?.provider?0:selected?.id??0);
  const snapshot=selected&&!selected.provider?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
- const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?(selected.provider?1:4):0,timing:selected&&!selected.provider?1:0,media:selected&&!selected.provider?3:0};
+ const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?(selected.provider?2:4):0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -289,7 +289,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const clock=readLiveSteamClockPreference(globalThis);
  const url=meta.hltb?.data?.url;
  const hltbAction=()=>{if(url&&/^https:\/\/howlongtobeat\.com\/game\/\d+$/.test(url))Navigation.NavigateToExternalWeb(url);else unavailable();};
- const storePage=()=>{if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
+ const storePage=()=>{if(selected?.provider){if(meta.externalUrl)Navigation.NavigateToExternalWeb(meta.externalUrl);else unavailable();}else if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
  const ach=meta.ach;const avatarUrl=avatar();
  return <div ref={root} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen?" morph-integrations-open":"")}>
@@ -370,21 +370,21 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </section>
    {control({zone:"cover",index:visible.length},<>{library?"Library":"See all"} <MdChevronRight/></>,()=>enterGrid(library?tab:filter===2?4:filter===3?6:filter===0?1:2,library),"Open library","morph-seeall")}
   </div>
-  {selected?.provider&&<section className="morph-detail"><div className="morph-gameinfo"><h1 key={selected.id} ref={title}><span>{selected.title}</span></h1><div className="morph-owned">Owned on {selected.provider==="gog"?"GOG":"Epic Games"}</div><div className="morph-actions">{control({zone:"action",index:0},<>{selected.provider==="gog"?"Install / Downloads":"Installation unavailable"}</>,()=>{if(selected.provider!=="gog"||!selected.providerId){unavailable();return;}const modal=showModal(<ConfirmModal strTitle="GOG installation" strOKButtonText="Done" onOK={()=>modal.Close()} onCancel={()=>modal.Close()}><GogDownloadPanel account={getActiveUserId()||""} product={selected.providerId} title={selected.title}/></ConfirmModal>);},"Installation","morph-primary")}</div><p>{selected.provider==="gog"?"GOG download available · launch setup coming next.":"Library preview · installation and launch are not available yet."}</p></div></section>}
-   {selected&&!selected.provider&&<section className="morph-detail">
+
+   {selected&&<section className="morph-detail">
    <div className="morph-gameinfo">
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
-    <div className="morph-owned"><span>Owned on Steam</span><ProtonDBBadge rating={meta.proton} appId={selected.id}/></div>
+    <div className="morph-owned"><span>Owned on {selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic Games":"Steam"}</span>{!selected.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+     {selected.provider?control({zone:"action",index:0},<><MdDownload/>Install</>,()=>{if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}const modal=showModal(<ConfirmModal strTitle={"Install "+selected.title} strOKButtonText="Done" onOK={()=>modal.Close()} onCancel={()=>modal.Close()}><GogDownloadPanel account={getActiveUserId()||""} product={selected.providerId} title={selected.title}/></ConfirmModal>);},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
-     {install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
-     {control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
-     {control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
+     {!selected.provider&&install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
+     {!selected.provider&&control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
+     {!selected.provider&&control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
     </div>
-    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"No Steam description."}</p>
-    {control({zone:"action",index:3},<>Steam page <FiExternalLink/></>,storePage,"Steam store page","morph-accent-button")}
+    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
+    {control({zone:"action",index:selected.provider?1:3},<>{selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
    </div>
    <div className="morph-metrics">
     <h2><MdTimer/>How long to Beat</h2>
@@ -402,10 +402,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h2><MdMovie/>Media &amp; Screenshots</h2>
     <div className="morph-media-row">
      {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-soft-focus morph-prev")}
-     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?(meta.store.error||"No Steam screenshots."):"Loading…"}</p>}</div>
+     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?(meta.store.error||"Screenshots unavailable."):"Loading…"}</p>}</div>
      {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-soft-focus morph-next")}
     </div>
-    {control({zone:"media",index:2},"Steam media gallery",()=>openDetails(selected),"Open Steam game media","morph-accent-button")}
+    {control({zone:"media",index:2},selected.provider?"Store media":"Steam media gallery",()=>selected.provider?storePage():openDetails(selected),"Open game media","morph-accent-button")}
 
    </div>
   </section>}
