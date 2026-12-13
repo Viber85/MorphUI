@@ -190,3 +190,18 @@ def lookup(appid):
             _cache.pop(next(iter(_cache)))
         _cache[appid] = (time.monotonic() + ttl, result)
     return result
+
+
+def lookup_title(title):
+    import unicodedata
+    from urllib.parse import urlencode
+    def norm(value):
+        return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
+    if not isinstance(title, str) or not 2 <= len(title) <= 180:
+        return {}
+    try:
+        data=json.loads(fetch("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":title,"l":"english","cc":"us"})))
+        matches=[row for row in data.get("items",[]) if isinstance(row,dict) and isinstance(row.get("name"),str) and norm(row["name"])==norm(title) and type(row.get("id")) is int and row.get("type")=="app"]
+        if len({row["id"] for row in matches})!=1: return {}
+        return lookup(matches[0]["id"])
+    except (OSError,ValueError,TypeError,AttributeError): return {}

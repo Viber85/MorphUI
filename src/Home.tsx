@@ -16,6 +16,7 @@ import {GogIntegrationPanel} from "./GogIntegrationPanel";
 import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {externalLibrary} from "./externalLibrary";
 import {useGogLaunch} from "./GogLaunchSetup";
+import {useGogSpace} from "./useGogSpace";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
@@ -168,7 +169,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
  const gogLaunch=useGogLaunch(selected,getActiveUserId()||"",!!snapshot?.transfer);
- const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?(selected.provider?2:4):0,timing:selected?1:0,media:selected?3:0};
+ const nativeId=selected?.provider?gogLaunch.shortcutId:selected?.id;
+ const gogSpace=useGogSpace(getActiveUserId()||"",selected?.provider==="gog"?selected.providerId:undefined,!grid&&!snapshot?.transfer&&gogLaunch.label==="Install");
+ const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -383,12 +386,12 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
      {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:selected.provider==="gog"?gogLaunch.label:"Install"}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
-     {!selected.provider&&install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
-     {!selected.provider&&control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
-     {!selected.provider&&control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
+     {(!selected.provider&&install.mode==="install"||selected.provider==="gog"&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
+     {control({zone:"action",index:1},<MdSportsEsports/>,()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});},"Controller settings","morph-soft-focus")}
+     {control({zone:"action",index:2},<MdSettings/>,()=>{if(!nativeId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(nativeId,anchor))nav("/library/app/"+nativeId);},"Game options","morph-soft-focus")}
     </div>
     <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
-    {control({zone:"action",index:selected.provider?1:3},<>{selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
+    {control({zone:"action",index:3},<>{selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
    </div>
    <div className="morph-metrics">
     <h2><MdTimer/>How long to Beat</h2>

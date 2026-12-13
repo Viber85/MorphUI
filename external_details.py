@@ -22,13 +22,15 @@ def _image(v):
     except ValueError: pass
     return None
 
-def lookup(provider, account, product, gog, installer, epic, achievements):
+def lookup(provider, account, product, gog, installer, epic, achievements, steam=None):
     out={"description":"","screenshots":[]}
+    title=""
     try:
         if provider=="gog":
             installer._account_and_game(gog,account,product)
+            title=next((x.get("title","") for x in gog.library(account).get("games",[]) if isinstance(x,dict) and x.get("id")==product),"")
             data=gog._http_json("https://api.gog.com/products/"+product+"?locale=en-US&expand=description,screenshots")
-            if str(data.get("id"))!=product: return out
+            if str(data.get("id"))!=product: raise ValueError("Product mismatch")
             desc=data.get("description",{})
             out["description"]=_text(desc.get("lead") or desc.get("full")) if isinstance(desc,dict) else _text(desc)
             raw=data.get("screenshots",[])
@@ -43,10 +45,17 @@ def lookup(provider, account, product, gog, installer, epic, achievements):
             out["ach"]=achievements.get_summary(gog,installer,account,product)
         elif provider=="epic":
             row=next((x for x in epic.library(account).get("games",[]) if isinstance(x,dict) and x.get("app_name")==product),{})
+            title=row.get("app_title","")
             data=row.get("metadata",{})
             out["description"]=_text(data.get("description") or data.get("longDescription"))
             out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
             slug=data.get("productSlug") or data.get("urlSlug")
             if isinstance(slug,str) and re.fullmatch(r"[a-zA-Z0-9_-]+",slug): out["url"]="https://store.epicgames.com/en-US/p/"+slug
     except Exception: pass
+    if steam and title and not out["screenshots"]:
+        fallback=steam.lookup_title(title)
+        if fallback.get("screenshots"):
+            out["screenshots"]=fallback["screenshots"]
+            out["media_source"]="Steam"
+        if not out["description"]: out["description"]=fallback.get("description","")
     return out
