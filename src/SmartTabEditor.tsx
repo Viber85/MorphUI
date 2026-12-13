@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Focusable,GamepadButton,type GamepadEvent} from "@decky/ui";
 import {MdAdd,MdArrowBack,MdCheck,MdClose,MdDeleteOutline,
-  MdFilterAlt,MdSettingsSuggest} from "react-icons/md";
+  MdSettingsSuggest} from "react-icons/md";
 import type {LibraryGame} from "./steam";
 import type {LibraryTab,SmartJoin,SmartRule,SmartRuleType} from "./libraryTabs";
 import {SMART_RULES,gamesForLibraryTab,smartRulesForTab} from "./libraryTabs";
@@ -92,19 +92,15 @@ export function SmartTabEditor({tab,games,onClose,onSave,onFocusRail,firstRef}:P
       </Focusable>
     </div>
     <div className="morph-tab-smart-body">
-      <div className="morph-tab-smart-summary">
-        <MdFilterAlt/>
-        <div><strong>{count} matching games</strong>
-          <span>Live preview from the current library</span></div>
-      </div>
+      <div className="morph-tab-smart-summary"><strong>{count}</strong> matching games</div>
       <div className="morph-tab-smart-join">
-        <span className="morph-tab-manager-caption">MATCH CONDITIONS</span>
+        <span className="morph-tab-manager-caption">MATCH CONDITIONS</span><div className="morph-tab-segments">
         <Focusable className={"morph-tab-smart-choice"+(join==="all"?" morph-tab-smart-choice-active":"")}
           focusClassName="morph-focused" noFocusRing onActivate={()=>setJoin("all")}
           onCancelButton={onClose} onButtonDown={directional}>ALL · AND</Focusable>
         <Focusable className={"morph-tab-smart-choice"+(join==="any"?" morph-tab-smart-choice-active":"")}
           focusClassName="morph-focused" noFocusRing onActivate={()=>setJoin("any")}
-          onCancelButton={onClose} onButtonDown={directional}>ANY · OR</Focusable>
+          onCancelButton={onClose} onButtonDown={directional}>ANY · OR</Focusable></div>
       </div>
       <div className="morph-tab-smart-rules">
         {rules.map((rule,index)=>
@@ -116,7 +112,7 @@ export function SmartTabEditor({tab,games,onClose,onSave,onFocusRail,firstRef}:P
               onCancelButton={choosingIndex===index?()=>closeChoices(index):onClose}
               onButtonDown={directional}>
               <strong>{label(rule.type)}</strong>
-              <span>{choosingIndex===index?"Select below":"Change condition"}</span>
+              
               <MdSettingsSuggest/>
             </Focusable>
             <Focusable className="morph-tab-manager-action morph-tab-manager-danger"
@@ -151,10 +147,7 @@ export function SmartTabEditor({tab,games,onClose,onSave,onFocusRail,firstRef}:P
         <MdAdd/> {available.length?"Add condition":"All conditions used"}
       </Focusable>
       <p className="morph-tab-manager-note">
-        Select a condition to choose from the available rules.
-        Repeated conditions are prevented. With AND, every condition
-        must match; OR accepts any. Manual Include/Exclude overrides are
-        configured in Tab Manager and always take priority.
+        AND requires every condition. OR requires any condition. Manual Include/Exclude overrides take priority.
       </p>
       {error&&<p role="alert" className="morph-tab-manager-error">{error}</p>}
       {busy&&<p className="morph-tab-manager-note">Saving rules…</p>}

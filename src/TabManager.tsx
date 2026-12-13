@@ -4,7 +4,9 @@ import {MdAdd,MdArrowBack,MdArrowDownward,MdArrowUpward,MdCheckBox,
   MdCheckBoxOutlineBlank,MdDeleteOutline,MdEdit,MdVisibility,MdVisibilityOff,
   MdTune,MdSearch,MdDone,MdClose,MdListAlt} from "react-icons/md";
 import type {LibraryGame} from "./steam";
-import {posterCandidates} from "./steam";
+import {posterCandidates,heroCandidates} from "./steam";
+import {SiSteam,SiGogdotcom,SiEpicgames} from "react-icons/si";
+import {FiShoppingBag} from "react-icons/fi";
 const normalizeSearchText=(s:string)=>s.normalize("NFKD").toLowerCase().trim();
 import type {LibraryTab,TabFilter,TabMode,SmartJoin,SmartRule} from "./libraryTabs";
 import {SmartTabEditor} from "./SmartTabEditor";
@@ -33,7 +35,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   const [selectedId,setSelectedId]=useState(tabs[0]?.id??"AllGames");
   const [draft,setDraft]=useState("");
   const [filter,setFilter]=useState<TabFilter>("all");
-  const [createMode,setCreateMode]=useState<TabMode>("smart");
+  const [createMode,setCreateMode]=useState<TabMode>("manual");
   const [editing,setEditing]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -53,6 +55,8 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   const pickerBackRef=useRef<HTMLDivElement>(null);
   const pickerSearchRef=useRef<HTMLDivElement>(null);
   const pickerRows=useRef<Array<HTMLDivElement|null>>([]);
+  const pickerMore=useRef<HTMLDivElement>(null);
+  const displayItems=useMemo(()=>[...items.filter(t=>t.kind!=="custom"),...items.filter(t=>t.kind==="custom")],[items]);
   const selected=items.find(t=>t.id===selectedId)??items[0];
 
   useEffect(()=>{setItems(normalizeLibraryTabs(tabs));},[tabs]);
@@ -121,7 +125,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       ".morph-tab-manager-action, input");
     if(moved)return;
     if(direction==="left")
-      focusRow(Math.max(0,items.findIndex(tab=>tab.id===selected?.id)));
+      focusRow(Math.max(0,displayItems.findIndex(tab=>tab.id===selected?.id)));
     else if(direction==="up")backRef.current?.focus();
   };
   const editorDpad=(e:GamepadEvent)=>{
@@ -226,13 +230,13 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       index===0?pickerSearchRef.current?.querySelector("input")?.focus():
       pickerRows.current[index-1]?.focus();
     }else if(b===GamepadButton.DIR_DOWN){stop(e);
-      pickerRows.current[Math.min(index+1,shown.length-1)]?.focus();
+      if(index===shown.length-1&&results.length>pickerLimit)pickerMore.current?.focus();else pickerRows.current[Math.min(index+1,shown.length-1)]?.focus();
     }else if(b===GamepadButton.DIR_LEFT){stop(e);onFocusRail();}
     else if(b===GamepadButton.DIR_RIGHT){pickerDpad(e);}
   };
 
   return <div className="morph-tab-manager morph-tab-manager-page" aria-label="Manage Library tabs">
-    <div className="morph-tab-manager-shell">
+    <div className={"morph-tab-manager-shell"+(picker?" morph-tab-picker-shell":"")}>
       {smartEditor&&selected?.kind==="custom"?
         <SmartTabEditor tab={selected} games={games} onSave={saveSmartRules}
           onClose={closeSmartEditor} onFocusRail={onFocusRail} firstRef={firstRef}/>:
@@ -263,28 +267,23 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             <Focusable className="morph-tab-manager-action morph-tab-manager-primary"
               focusClassName="morph-focused" noFocusRing onActivate={()=>void applyPicker()}
               onCancelButton={leavePicker} onButtonDown={pickerDpad}><MdDone/> Save selection · {pickerSelected.length}</Focusable>
-            <span className="morph-tab-manager-note">{pickerTarget==="manual"?
-              "Manual game membership":pickerTarget==="include"?
-              "Games always included, regardless of rules":
-              "Games always excluded, regardless of rules"}. Save to confirm.</span>
+            
           </div>
           <div className="morph-tab-picker-search">
             <MdSearch/>
-            <div ref={pickerSearchRef}>
+            <div ref={pickerSearchRef} className="morph-tab-search-input">
               <TextField aria-label="Find games for manual tab" value={pickerQuery}
                 placeholder="Search all games…" style={{width:"100%"}}
                 onChange={e=>{setPickerQuery(e.target.value);setPickerLimit(80);}}/>
             </div>
-            <Focusable className="morph-tab-manager-action" focusClassName="morph-focused"
-              noFocusRing onActivate={()=>{setPickerShowSelected(v=>!v);setPickerLimit(80);}}
-              onCancelButton={leavePicker} onButtonDown={pickerDpad}>
-              {pickerShowSelected?"Show all":"Selected only"} ({pickerSelected.length})
-            </Focusable>
+            <div className="morph-tab-segments">{[false,true].map(only=><Focusable key={String(only)} className={"morph-tab-manager-action morph-tab-segment"+(pickerShowSelected===only?" morph-tab-segment-active":"")} focusClassName="morph-focused" noFocusRing onActivate={()=>{setPickerShowSelected(only);setPickerLimit(80);}} onCancelButton={leavePicker} onButtonDown={pickerDpad}>{only?"Selected only ("+pickerSelected.length+")":"All games"}</Focusable>)}</div>
+            <span className="morph-tab-picker-count">{results.length} games</span>
           </div>
           <div className="morph-tab-picker-list">
             {shown.map((game,index)=>{
               const checked=selectedSet.has(gameKey(game));
-              const cover=posterCandidates(game)[0];
+              const covers=[...heroCandidates(game),...posterCandidates(game)];
+              const cover=covers[0];
               return <Focusable key={game.id}
                 ref={el=>{pickerRows.current[index]=el;}}
                 className={"morph-tab-picker-game"+(checked?" morph-tab-picker-checked":"")}
@@ -294,10 +293,10 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
                 onButtonDown={(e:GamepadEvent)=>pickerDirection(e,index)}
                 onOKActionDescription={(checked?"Remove ":"Add ")+game.title}>
                 {cover?<img src={cover} alt="" loading="lazy"
-                  onError={e=>{e.currentTarget.style.visibility="hidden";}}/>:
+                  onError={e=>{const el=e.currentTarget;const index=Number(el.dataset.fallbackIndex||0)+1;el.dataset.fallbackIndex=String(index);if(covers[index])el.src=covers[index];else el.style.visibility="hidden";}}/>:
                   <span className="morph-tab-picker-no-cover"><MdListAlt/></span>}
                 <div className="morph-tab-picker-game-text"><strong>{game.title}</strong>
-                  <span>{game.provider==="gog"?"GOG":game.provider==="epic"?"Epic":game.nonSteam?"Non-Steam":"Steam"} · {game.installed?"Installed":"Not installed"}</span>
+                  <span className="morph-tab-game-meta">{game.provider==="gog"?<SiGogdotcom/>:game.provider==="epic"?<SiEpicgames/>:game.nonSteam?<FiShoppingBag/>:<SiSteam/>}{game.provider==="gog"?"GOG":game.provider==="epic"?"Epic Games":game.nonSteam?"Non-Steam":"Steam"} <span>·</span> {game.installed?"Installed":"Not installed"}</span>
                 </div>
                 {checked?<MdCheckBox className="morph-tab-picker-check"/>:
                   <MdCheckBoxOutlineBlank className="morph-tab-picker-check"/>}
@@ -306,7 +305,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             {!results.length&&<div className="morph-tab-picker-empty">
               {pickerShowSelected?"No selected games match this search":"No matching games"}
             </div>}
-            {results.length>pickerLimit&&<Focusable
+            {results.length>pickerLimit&&<Focusable ref={pickerMore}
               className="morph-tab-manager-action morph-tab-picker-more"
               focusClassName="morph-focused" noFocusRing
               onActivate={()=>setPickerLimit(n=>n+80)}
@@ -315,14 +314,13 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             </Focusable>}
           </div>
           <div className="morph-tab-picker-footer">
-            {results.length} matches · {pickerSelected.length} selected · A Select · B Cancel
+            {pickerSelected.length} selected
           </div>
         </div>
         :
         <div className="morph-tab-manager-layout">
           <div className="morph-tab-manager-list">
-            <span className="morph-tab-manager-caption">TABS · {items.length}</span>
-            {items.map((tab,index)=><Focusable
+            {displayItems.map((tab,index)=><div key={tab.id} className="morph-tab-list-item">{(index===0||tab.kind==="custom"&&displayItems[index-1]?.kind!=="custom")&&<span className="morph-tab-manager-caption">{tab.kind==="custom"?"CUSTOM TABS":"BUILT-IN TABS"}</span>}<Focusable
               key={tab.id} ref={el=>{rowRefs.current[index]=el;}}
               className={"morph-tab-manager-row"+(tab.id===selected?.id?" morph-tab-manager-selected":"")}
               focusClassName="morph-focused" noFocusRing
@@ -331,8 +329,8 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
               onButtonDown={(e:GamepadEvent)=>rowButton(e,index)}
               onOKActionDescription={"Edit "+tab.title}>
               <strong>{tab.title}</strong>
-              <span>{label(tab)}{!tab.visible?" · Hidden":""}</span>
-            </Focusable>)}
+              {(tab.kind==="custom"||!tab.visible)&&<span>{tab.kind==="custom"?label(tab):""}{!tab.visible?(tab.kind==="custom"?" · Hidden":"Hidden"):""}</span>}
+            </Focusable></div>)}
           </div>
           <div className="morph-tab-manager-editor" ref={editorRegionRef}
             onKeyDownCapture={editorTextKeyDown}>
@@ -404,11 +402,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
                 <TextField aria-label="Tab name" value={draft} placeholder="Tab name"
                   style={{width:"100%"}} onChange={e=>setDraft(e.target.value)}/>
               </div>
-              {!editing&&<Focusable className="morph-tab-manager-action" focusClassName="morph-focused"
-                noFocusRing onActivate={()=>setCreateMode(v=>v==="manual"?"smart":"manual")}
-                onCancelButton={onClose} onButtonDown={editorDpad}>
-                <MdTune/> Type: {createMode==="manual"?"Manual":"Smart"}
-              </Focusable>}
+              {!editing&&<div className="morph-tab-type-row"><span>Type</span><div className="morph-tab-segments">{(["manual","smart"] as const).map(mode=><Focusable key={mode} className={"morph-tab-manager-action morph-tab-segment"+(createMode===mode?" morph-tab-segment-active":"")} focusClassName="morph-focused" noFocusRing onActivate={()=>setCreateMode(mode)} onCancelButton={onClose} onButtonDown={editorDpad}>{mode==="manual"?<MdListAlt/>:<MdTune/>}{mode==="manual"?"Manual":"Smart"}</Focusable>)}</div></div>}
               {!editing&&createMode==="smart"&&
                 <Focusable className="morph-tab-manager-action" focusClassName="morph-focused"
                   noFocusRing onActivate={cycleFilter} onCancelButton={onClose} onButtonDown={editorDpad}>
@@ -423,8 +417,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             </div>
             {busy&&<p className="morph-tab-manager-note">Saving tabs…</p>}
             {error&&<p className="morph-tab-manager-error" role="alert">{error}</p>}
-            <p className="morph-tab-manager-note">Each Steam account has its own tabs.
-              Manual tabs store exact game IDs without modifying Steam collections.</p>
+            <p className="morph-tab-manager-note">Tabs are saved separately for each Steam account.</p>
           </div>
         </div>}
       </>}
