@@ -322,4 +322,7 @@ export const HOME_CSS=`
 .morph-home .morph-header{justify-content:center;padding-left:var(--morph-tab-left,9.8cqw);padding-right:0}
 .morph-home .morph-tab-shell{position:absolute;left:var(--morph-tab-left,9.8cqw);width:var(--morph-tab-max,62%);max-width:var(--morph-tab-max,62%);justify-content:center}
 .morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;max-width:100%}
+
+.morph-home .morph-tabs-page .morph-tab-home-checkbox{align-self:flex-start;background:transparent!important;justify-content:flex-start;padding-left:.2vw;gap:.7vw}
+.morph-home .morph-tab-home-checkbox svg{font-size:1.35em;color:var(--morph-accent)}
 `;

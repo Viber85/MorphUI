@@ -12,7 +12,7 @@ import type {LibraryTab,TabFilter,TabMode,SmartJoin,SmartRule} from "./libraryTa
 import {SmartTabEditor} from "./SmartTabEditor";
 import {OWN_FILTERS,changeLibraryTab,moveLibraryTab,newLibraryTab,
   normalizeLibraryTabs,assignManualGames,assignSmartExceptions,
-  gamesForLibraryTab,smartRulesForTab} from "./libraryTabs";
+  gamesForLibraryTab,smartRulesForTab,visibleHomeTabs} from "./libraryTabs";
 import {gameKey} from "./libraryTabs";
 import {focusSpatially,type FocusDirection} from "./tabSpatialFocus";
 
@@ -79,6 +79,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       setError("At least one tab must remain visible");
       return false;
     }
+    if(!visibleHomeTabs(next).length){setError("At least one tab must remain visible on Home");return false;}
     setBusy(true);setError("");
     try{
       await onSave(next);
@@ -329,7 +330,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
               onButtonDown={(e:GamepadEvent)=>rowButton(e,index)}
               onOKActionDescription={"Edit "+tab.title}>
               <strong>{tab.title}</strong>
-              {(tab.kind==="custom"||!tab.visible)&&<span>{tab.kind==="custom"?label(tab):""}{!tab.visible?(tab.kind==="custom"?" · Hidden":"Hidden"):""}</span>}
+              {(tab.kind==="custom"||!tab.visible||tab.showOnHome===false)&&<span>{tab.kind==="custom"?label(tab):""}{!tab.visible?(tab.kind==="custom"?" · Hidden":"Hidden"):tab.showOnHome===false?(tab.kind==="custom"?" · Library only":"Library only"):""}</span>}
             </Focusable></div>)}
           </div>
           <div className="morph-tab-manager-editor" ref={editorRegionRef}
@@ -337,7 +338,8 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             <span className="morph-tab-manager-caption">SELECTED TAB</span>
             <h3>{selected?.title??"No tab selected"}</h3>
             <p>{selected?.kind==="custom"?(selected.mode==="manual"?"Manual Tab":"Smart Tab"):"Built-in tab"}
-              {" · "+(selected?.visible?"Visible":"Hidden")}</p>
+              {" · "+(selected?.visible?(selected.showOnHome===false?"Library only":"Home & Library"):"Hidden")}</p>
+            {selected&&<Focusable className="morph-tab-manager-action morph-tab-home-checkbox" focusClassName="morph-focused" noFocusRing onActivate={()=>void commit(changeLibraryTab(items,selected.id,{showOnHome:selected.showOnHome===false}))} onCancelButton={onClose} onButtonDown={editorDpad} onOKActionDescription={selected.showOnHome===false?"Show on Home":"Hide from Home"}>{selected.showOnHome!==false?<MdCheckBox/>:<MdCheckBoxOutlineBlank/>} Show on Home</Focusable>}
             <div className="morph-tab-manager-actions">
               <Focusable ref={editorRef} className="morph-tab-manager-action"
                 focusClassName="morph-focused" noFocusRing

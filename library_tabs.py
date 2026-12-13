@@ -7,7 +7,7 @@ from pathlib import Path
 BUILTINS=[("AllGames","All Games","all"),("Installed","Installed","installed"),("Steam","Steam","steam"),("NonSteam","Non-Steam","nonsteam"),("GOG","GOG","gog"),("Favorites","Favorites","favorites"),("Epic","Epic","epic")]
 RULES={"installed","not-installed","steam","nonsteam","gog","epic","favorites","not-favorites","played"}
 def defaults():
-    return [dict(id=i,title=t,position=p,visible=True,kind=k,filter=k) for p,(i,t,k) in enumerate(BUILTINS)]
+    return [dict(id=i,title=t,position=p,visible=True,showOnHome=True,kind=k,filter=k) for p,(i,t,k) in enumerate(BUILTINS)]
 def validate(tabs):
     if not isinstance(tabs,list) or not 7<=len(tabs)<=40: raise ValueError("Invalid tab count")
     built={i:k for i,t,k in BUILTINS}
@@ -18,6 +18,7 @@ def validate(tabs):
         if not isinstance(i,str) or not (i in built or re.fullmatch(r"custom-[a-z0-9-]{4,50}",i)) or i in seen: raise ValueError("Invalid tab ID")
         if not isinstance(title,str) or not 1<=len(title.strip())<=45 or any(ord(c)<32 for c in title): raise ValueError("Invalid name")
         if type(row.get("visible")) is not bool or type(row.get("position")) is not int or not 0<=row["position"]<40: raise ValueError("Invalid tab order")
+        if type(row.get("showOnHome", True)) is not bool: raise ValueError("Invalid Home visibility")
         if kind!=built.get(i,"custom") or not isinstance(f,str) or f not in RULES|{"all"}: raise ValueError("Invalid filter")
         mode=row.get("mode","smart"); join=row.get("ruleJoin","all"); rules=row.get("rules",[])
         if mode not in ("smart","manual") or join not in ("all","any") or not isinstance(rules,list) or len(rules)>len(RULES): raise ValueError("Invalid rules")
@@ -30,8 +31,9 @@ def validate(tabs):
             groups.append(values)
         if set(groups[1])&set(groups[2]): raise ValueError("Conflicting exceptions")
         if i in built and (f!=kind or mode!="smart" or join!="all" or rules or any(groups)): raise ValueError("Invalid built-in tab")
-        seen.add(i); result.append(dict(id=i,title=title.strip(),position=row["position"],visible=row["visible"],kind=kind,filter=f,mode=mode,ruleJoin=join,rules=rules,members=groups[0],forceInclude=groups[1],forceExclude=groups[2]))
+        seen.add(i); result.append(dict(id=i,title=title.strip(),position=row["position"],visible=row["visible"],showOnHome=row.get("showOnHome",True),kind=kind,filter=f,mode=mode,ruleJoin=join,rules=rules,members=groups[0],forceInclude=groups[1],forceExclude=groups[2]))
     if not set(built)<=seen or not any(x["visible"] for x in result) or len({x["position"] for x in result})!=len(result): raise ValueError("Invalid tab layout")
+    if not any(x["visible"] and x["showOnHome"] for x in result): raise ValueError("At least one tab must remain visible on Home")
     result.sort(key=lambda x:x["position"])
     for p,x in enumerate(result): x["position"]=p
     return result

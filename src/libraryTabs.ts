@@ -8,7 +8,7 @@ export type SmartRuleType=Exclude<TabFilter,"all">|"not-favorites"|"played";
 export type SmartJoin="all"|"any";
 export type SmartRule={type:SmartRuleType};
 export type LibraryTab={
-  id:string;title:string;position:number;visible:boolean;
+  id:string;title:string;position:number;visible:boolean;showOnHome?:boolean;
   kind:TabKind;filter:TabFilter;
   mode?:TabMode;members?:string[];
   rules?:SmartRule[];ruleJoin?:SmartJoin;
@@ -50,6 +50,9 @@ export function normalizeLibraryTabs(tabs:readonly LibraryTab[]):LibraryTab[]{
 }
 export function visibleLibraryTabs(tabs:readonly LibraryTab[]):LibraryTab[]{
   return normalizeLibraryTabs(tabs).filter(t=>t.visible);
+}
+export function visibleHomeTabs(tabs:readonly LibraryTab[]):LibraryTab[]{
+  return visibleLibraryTabs(tabs).filter(t=>t.showOnHome!==false);
 }
 /** Upgrade old per-account tabs in place, preserving all existing user
  * positions/visibility. GOG is now a persisted built-in just like Steam. */
@@ -126,14 +129,14 @@ export function moveLibraryTab(tabs:readonly LibraryTab[],id:string,offset:numbe
   return ordered.map((tab,i)=>({...tab,position:i}));
 }
 export function changeLibraryTab(tabs:readonly LibraryTab[],id:string,
-  patch:Partial<Pick<LibraryTab,"title"|"visible"|"filter"|"mode"|"members"|
+  patch:Partial<Pick<LibraryTab,"title"|"visible"|"showOnHome"|"filter"|"mode"|"members"|
     "rules"|"ruleJoin"|"forceInclude"|"forceExclude">>):LibraryTab[]{
   return tabs.map(tab=>tab.id===id?{...tab,...patch}:tab);
 }
 export function newLibraryTab(tabs:readonly LibraryTab[],title:string,
   filter:TabFilter,id:string,mode:TabMode="smart"):LibraryTab[]{
   return normalizeLibraryTabs([...tabs,{
-    id,title:title.trim(),position:tabs.length,visible:true,kind:"custom" as const,
+    id,title:title.trim(),position:tabs.length,visible:true,showOnHome:true,kind:"custom" as const,
     filter,mode,members:[],
     rules:filter==="all"?[]:[{type:filter}],ruleJoin:"all" as const,
     forceInclude:[],forceExclude:[],
