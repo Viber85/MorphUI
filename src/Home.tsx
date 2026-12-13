@@ -23,7 +23,7 @@ import {useGogSpace} from "./useGogSpace";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
-import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
+import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import {SiSteam,SiGogdotcom,SiEpicgames} from "react-icons/si";
@@ -38,12 +38,13 @@ import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions} from "./nativeGameContextMenu";
 import {readLiveSteamClockPreference} from "./steamClock";
+import {BatteryIcon} from "./BatteryIcon";
 
 let rememberedId:number|undefined;
 let rememberedHomeTab="Installed";
 const DIR:Partial<Record<number,Direction>>={[GamepadButton.DIR_LEFT]:"left",[GamepadButton.DIR_RIGHT]:"right",[GamepadButton.DIR_UP]:"up",[GamepadButton.DIR_DOWN]:"down"};
 const code:Record<Direction,GamepadButton>={left:GamepadButton.DIR_LEFT,right:GamepadButton.DIR_RIGHT,up:GamepadButton.DIR_UP,down:GamepadButton.DIR_DOWN};
-type Device={battery?:{percent:number,charging:boolean}|null,wifi?:{connected:boolean,enabled:boolean}|null};
+type Device={battery?:{percent:number,charging:boolean|null,plugged?:boolean|null}|null,wifi?:{connected:boolean,enabled:boolean}|null};
 const readStatus=callable<[],Device>("get_system_status");
 const sgdbStatus=callable<[],{has_key:boolean;enabled:boolean}>("get_steamgriddb_settings");
 const epicStatus=callable<[string],{connected:boolean}>("get_epic_account");
@@ -380,7 +381,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"status",index:1+(trayDownload?1:0)},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}
     {control({zone:"status",index:2+(trayDownload?1:0)},device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>,()=>nav("/settings"),device.wifi?"Network settings":"Network status unavailable")}
     {device.battery&&<small>{device.battery.percent}%</small>}
-    {control({zone:"status",index:3+(trayDownload?1:0)},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings","morph-battery-control")}
+    {control({zone:"status",index:3+(trayDownload?1:0)},<BatteryIcon battery={device.battery}/>,()=>nav("/settings"),"Battery settings","morph-battery-control")}
     <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
     {control({zone:"status",index:4+(trayDownload?1:0)},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
 
@@ -482,7 +483,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:4},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.69</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.70</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

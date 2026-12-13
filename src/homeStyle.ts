@@ -325,4 +325,10 @@ export const HOME_CSS=`
 
 .morph-home .morph-tabs-page .morph-tab-home-checkbox{align-self:flex-start;background:transparent!important;justify-content:flex-start;padding-left:.2vw;gap:.7vw}
 .morph-home .morph-tab-home-checkbox svg{font-size:1.35em;color:var(--morph-accent)}
+
+.morph-home .morph-battery-icon,.morph-home .morph-battery-unknown{transform:rotate(90deg)}
+.morph-home .morph-integration-status .morph-battery-icon,.morph-home .morph-integration-status .morph-battery-unknown{flex:none}
+.morph-home .morph-battery-rise{transform-box:fill-box;transform-origin:50% 100%;animation:morph-battery-charge 2s ease-in-out infinite}
+@keyframes morph-battery-charge{0%,10%{transform:scaleY(0)}75%,90%{transform:scaleY(1)}100%{transform:scaleY(0)}}
+@media(prefers-reduced-motion:reduce){.morph-home .morph-battery-rise{animation:none;display:none}}
 `;
