@@ -9,7 +9,7 @@ export type NativeDownloadClient={
   RemoveFromDownloadList?:(appId:number,clientId?:string)=>unknown;
 };
 export type NativeUninstallClient={
-  OpenUninstallWizard?:(appIds:number[],dontPrompt:boolean)=>unknown;
+  OpenUninstallWizard?:(appIds:number[],remoteClientId:string,dontPrompt:boolean)=>unknown;
 };
 export type ActionResult={
   ok:boolean;uninstallRequested:boolean;reason?:"invalid-app"|"unavailable"|"failed";
@@ -86,13 +86,13 @@ export async function nativeDownloadAction(
     return {ok:false,uninstallRequested:false,reason:"unavailable"};
   try{
     // Steam's native Library context-menu implementation shows its own
-    // confirmation first and *then* calls OpenUninstallWizard([appId],true).
+    // confirmation first and *then* calls OpenUninstallWizard([appId],LOCAL,true).
     // The caller has shown equivalent destructive confirmation already.
     // Calling false from a Decky route was opening no usable dialog.
     // Do not pause or remove the partial installation from queue first.
     if(action==="cancel"&&requestedUninstall){
       await invokeSteam("native confirmed uninstall",()=>
-        installs!.OpenUninstallWizard!([appId],true),ackTimeoutMs);
+        installs!.OpenUninstallWizard!([appId],LOCAL,true),ackTimeoutMs);
     }else if(action==="cancel"){
       // Existing installed game or uncertain install: never uninstall
       // or touch its Proton prefix. Steam's Remove action just unschedules.

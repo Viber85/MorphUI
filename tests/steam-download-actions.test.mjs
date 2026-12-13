@@ -44,7 +44,7 @@ test("Cancel initial install invokes the native Steam Uninstall confirmation dir
   const installs={OpenUninstallWizard:(...args)=>calls.push(["uninstall",...args])};
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",downloads,installs),
     {ok:true,uninstallRequested:true});
-  assert.deepEqual(calls,[["uninstall",[730],true]]);
+  assert.deepEqual(calls,[["uninstall",[730],"0",true]]);
 });
 
 test("native Uninstall can open even when Steam rejects Pause and has no Downloads API",async()=>{
@@ -55,7 +55,7 @@ test("native Uninstall can open even when Steam rejects Pause and has no Downloa
     {ok:true,uninstallRequested:true});
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",null,installs),
     {ok:true,uninstallRequested:true});
-  assert.deepEqual(calls,[[[730],true],[[730],true]]);
+  assert.deepEqual(calls,[[[730],"0",true],[[730],"0",true]]);
 });
 
 test("updates and unknown transfers only leave the queue, never uninstall existing content",async()=>{
@@ -78,7 +78,7 @@ test("native Uninstall acknowledgement timeout cannot trap controller UI",async(
   const start=Date.now();
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,
     "initial",null,installs,35),{ok:true,uninstallRequested:true});
-  assert.deepEqual(calls,[[[730],true]]);
+  assert.deepEqual(calls,[[[730],"0",true]]);
   assert.ok(Date.now()-start<900);
 });
 
