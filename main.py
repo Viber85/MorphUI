@@ -19,11 +19,19 @@ def settings_path():
     return Path(root) / "settings.json"
 
 def read_settings():
+    path = settings_path()
     try:
-        data = json.loads(settings_path().read_text())
-        return {"enabled": data.get("enabled") is True}
-    except (OSError, ValueError, RuntimeError, AttributeError):
-        return {"enabled": False}
+        data = json.loads(path.read_text())
+    except FileNotFoundError:
+        # A first installation has no preference. A missing mount is transient.
+        if not path.parent.is_dir() and path.parent.parent.is_dir():
+            path.parent.mkdir(exist_ok=True)
+        if not path.parent.is_dir():
+            raise RuntimeError("Decky settings directory not ready")
+        return {"missing": True}
+    if not isinstance(data, dict) or type(data.get("enabled")) is not bool:
+        raise ValueError("Invalid MorphUI Home setting")
+    return {"enabled": data["enabled"]}
 
 def bundled(name):
     module_spec = importlib.util.spec_from_file_location("morphui_" + name, BASE / (name + ".py"))

@@ -7,3 +7,12 @@ test("settings and power are adjacent",()=>{
  check("rail",5,"up","rail",4);
  assert.equal(nextPoint({zone:"rail",index:5},"down",c,0,0),null);
 });
+import {statusAbove} from "../src/navigation.ts";
+test("Up from the visible right edge targets the closest status icon even midway through the library",()=>{
+ const centers=[1000,1040,1080,1130,1220];
+ const up=(index,x,last)=>nextPoint({zone:"cover",index},"up",{...c,cover:101},index,1,statusAbove(x,last,centers));
+ assert.deepEqual(up(5,1070,true),{zone:"status",index:2});
+ assert.deepEqual(up(72,980,true),{zone:"status",index:0});
+ assert.deepEqual(up(100,1230,true),{zone:"status",index:4});
+ assert.deepEqual(up(64,520,false),{zone:"filter",index:1});
+});

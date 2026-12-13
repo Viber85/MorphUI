@@ -8,7 +8,7 @@ import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-
 import {LuLibrary} from "react-icons/lu";
 import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,play,openDetails,type LibraryGame,getActiveUserId} from "./steam";
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
-import {nextPoint,type Point,type Direction,type Counts} from "./navigation";
+import {statusAbove,nextPoint,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
 import {useMetadata} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
@@ -84,11 +84,29 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(p.zone!=="cover")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
   return false;
  }
+ const statusOrigin=useRef<Point|null>(null);
+ function aboveCover(index:number){
+  const home=root.current;
+  const tile=home?.querySelector<HTMLElement>('[data-morph-zone="cover"][data-morph-index="'+index+'"]');
+  if(!tile||!home)return;
+  const bounds=tile.getBoundingClientRect();
+  const next=tile.nextElementSibling;
+  const last=index===visible.length||!next||next.getBoundingClientRect().right>tile.parentElement!.getBoundingClientRect().right+1;
+  const centers=Array.from(home.querySelectorAll('[data-morph-zone="status"]'),el=>{
+   const rect=el.getBoundingClientRect();
+   return rect.left+rect.width/2;
+  });
+  return statusAbove(bounds.left+bounds.width/2,last,centers);
+ }
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
-  const target=nextPoint(p,d,counts,selectedIndex,filter);
+  const above=p.zone==="cover"&&d==="up"?aboveCover(p.index):undefined;
+  const target=p.zone==="status"&&d==="down"&&statusOrigin.current?.index===visible.length
+    ?statusOrigin.current:nextPoint(p,d,counts,selectedIndex,filter,above);
   if(!target)return true;
-  return focusPoint(target,code[d]);
+  const moved=focusPoint(target,code[d]);
+  if(moved&&target.zone==="status"&&p.zone!=="status")statusOrigin.current=p.zone==="cover"?p:null;
+  return moved;
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
