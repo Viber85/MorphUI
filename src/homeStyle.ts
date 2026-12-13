@@ -128,24 +128,25 @@ export const HOME_CSS=`
 .morph-home .morph-toolbar strong{font-size:1.8cqw}
 .morph-home .morph-toolbar small{margin-right:auto;font-size:1.1cqw}
 .morph-home .morph-toolbar .morph-control{gap:.5em;padding:.35em}
-.morph-home .morph-grid{position:absolute;inset:17vh 4.25cqw 8vh 6.85cqw;overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding:5px}
+.morph-home.morph-library .morph-main{--grid-gap:1cqw;--grid-step:calc(min(17.8cqw,31.5vh) + var(--grid-gap))}
+.morph-home .morph-grid{position:absolute;inset:calc(53vh - var(--grid-step)) 4.25cqw auto 6.85cqw;height:calc(2 * var(--grid-step));overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding:5px}
 .morph-home .morph-grid::-webkit-scrollbar{display:none}
-.morph-home .morph-grid-row{height:37.5vh;padding:.65vh .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.83cqw}
+.morph-home .morph-grid-row{height:var(--grid-step);padding:calc(var(--grid-gap) / 2) .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--grid-gap)}
 .morph-home .morph-tile{position:relative;overflow:hidden;border-radius:.9cqw;background:#1a222e;outline-width:1px;text-align:center;font-size:1.12cqw}
 .morph-home .morph-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.morph-home .morph-check{position:absolute;bottom:.6cqw;right:.6cqw;font-size:1.55cqw;border-radius:50%;background:#111b}
-.morph-home .morph-letters{position:absolute;inset:17vh 1cqw 8vh auto;width:2.4cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
+.morph-home .morph-check{position:absolute;top:.6cqw;right:.6cqw;font-size:1.55cqw;border-radius:50%;background:#111b}
+.morph-home .morph-letters{position:absolute;inset:calc(53vh - var(--grid-step)) 0 auto auto;height:calc(2 * var(--grid-step));width:4.15cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
 .morph-home .morph-letters span{opacity:.35}
 .morph-home .morph-letters .morph-current{color:var(--morph-accent);font-weight:700}
 .morph-home .morph-letters .morph-control.morph-focused{outline:none;background:white;color:#101316}
 .morph-home .morph-grid-row{align-items:center}
 .morph-home .morph-control.morph-tile{flex-direction:column;background:none;overflow:visible;outline:none}
-.morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:#1a222e;width:100%;height:min(17.8cqw,31.5vh);border-radius:.85cqw}
+.morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:#1a222e;width:100%;height:calc(var(--grid-step) - var(--grid-gap));border-radius:.85cqw}
 .morph-home .morph-tile:is(.morph-focused,:focus-visible) .morph-tile-art{outline:1px solid white;outline-offset:2px}
-.morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;width:100%;height:4vh;padding-top:.45vh;font-size:min(.97cqw,1.65vh);white-space:nowrap}
+.morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:auto 0 0;padding:2.1cqw .48cqw .52cqw;background:linear-gradient(transparent,rgba(0,0,0,.78) 63%,rgba(0,0,0,.9));color:white;pointer-events:none;font-size:min(.92cqw,1.6vh);line-height:1.2;white-space:nowrap}
 .morph-home .morph-tile-info span{display:flex;align-items:center;gap:.22cqw}
 .morph-home .morph-tile-info svg{font-size:1.16em}
-.morph-home .morph-letters{right:0;width:4.15cqw;touch-action:none;user-select:none;cursor:pointer}
+.morph-home .morph-letters{touch-action:none;user-select:none;cursor:pointer}
 .morph-home .morph-letters>*{pointer-events:none}
 .morph-home .morph-letters .morph-preview{position:absolute;right:4.4cqw;top:45%;background:#101820;padding:.4em;font-size:3cqw;border-radius:.5cqw}
 `;

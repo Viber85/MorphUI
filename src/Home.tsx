@@ -159,7 +159,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const target=request.zone==="cover"&&!visible.length?{zone:"filter" as const,index:library?tab:filter}:
     request.index===-1?{zone:"cover" as const,index:selectedIndex}:request;
   if(grid&&scroll.current&&target.zone==="cover"){
-   const el=scroll.current,row=Math.floor(target.index/7),step=el.clientHeight/2;
+   const el=scroll.current,row=Math.floor(target.index/7),step=el.getBoundingClientRect().height/2;
    el.scrollTop=(row>=topRow&&row<=topRow+1?topRow:row)*step;
   }
   let frame=0,attempt=0;
@@ -273,17 +273,17 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {notice&&<span>{notice}</span>}
     {control({zone:"tools",index:1},<><MdSort/>{sortLabel(sort)}</>,showSort,"Sort games")}
    </div>
-   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.floor(el.scrollTop*2/el.clientHeight));}}>
+   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.floor((el.scrollTop+.5)*2/el.getBoundingClientRect().height));}}>
     {!list.length&&<p>No games match this filter.</p>}
-    <div style={{height:Math.ceil(list.length/7)*37.5+"vh",position:"relative"}}>
+    <div style={{height:"calc("+Math.ceil(list.length/7)+" * var(--grid-step))",position:"relative"}}>
     {Array.from({length:6},(_,k)=>topRow+k-2).filter(row=>row>=0&&row*7<list.length).map(row=>
-     <div key={row} className="morph-grid-row" style={{position:"absolute",left:0,right:0,top:row*37.5+"vh"}}>
+     <div key={row} className="morph-grid-row" style={{position:"absolute",left:0,right:0,top:"calc("+row+" * var(--grid-step))"}}>
      {list.slice(row*7,row*7+7).map((g,j)=>{
       const data=downloads.get(g.id);
       return control({zone:"cover",index:row*7+j},<><span className="morph-tile-art">
        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title} fallback={<span>{g.title}</span>}/>
        {data?.transfer?<DownloadCard snapshot={data} selected={false}/>:g.installed&&<MdCheckCircle className="morph-check" aria-label="Installed"/>}
-      </span><GridInfo game={g}/></>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>setLibraryId(g.id));
+      <GridInfo game={g}/></span></>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>setLibraryId(g.id));
      })}</div>)}
     </div>
    </div>
