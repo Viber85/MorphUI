@@ -30,8 +30,8 @@ export const HOME_CSS=`
 .morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(16.8px,2.16vw,32.8px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
 .morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
 .morph-home .morph-rail .morph-power{margin-top:auto}
-.morph-home .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);left:calc(var(--cover-start) - 4px);right:2.5cqw;height:37vh;display:flex;gap:1cqw}
-.morph-home .morph-carousel{position:relative;display:flex;gap:.8cqw;min-width:0;flex:0 0 calc(82.25cqw + 8px);height:100%;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px;overflow-anchor:none}
+.morph-home .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);--cover-inset:6px;left:calc(var(--cover-start) - var(--cover-inset));right:2.5cqw;height:37vh;display:flex;gap:1cqw}
+.morph-home .morph-carousel{position:relative;display:flex;gap:.8cqw;min-width:0;flex:0 0 calc(82.25cqw + 2 * var(--cover-inset));height:100%;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px var(--cover-inset);scroll-padding-inline:var(--cover-inset);overflow-anchor:none}
 .morph-home .morph-carousel::-webkit-scrollbar{display:none}
 .morph-home .morph-cover{outline-width:1px;position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:#292d34;align-items:center;border-radius:1.3cqw}
 .morph-home .morph-cover.morph-selected{width:16.75cqw;height:34.85vh}

@@ -83,19 +83,33 @@ export function animateTitle(box:HTMLElement){
 // Both posters change width during a selection. Follow the actual tile bounds,
 // including when the sidebar changes width or a held direction interrupts a move.
 export function trackSelection(row:HTMLElement,tile:HTMLElement){
+ const inset=parseFloat(getComputedStyle(row).paddingLeft);
  const reveal=()=>{
-  const right=tile.offsetLeft+tile.offsetWidth-row.clientWidth+4;
-  const left=tile.offsetLeft-4;
-  const target=Math.max(right,Math.min(row.scrollLeft,left));
-  if(target!==row.scrollLeft)row.scrollLeft=target;
+  // Measure the animated bounds together, without rounding each offset.
+  const viewport=row.getBoundingClientRect();
+  const cover=tile.getBoundingClientRect();
+  const dx=Math.max(cover.right-viewport.right+inset,
+                    Math.min(0,cover.left-viewport.left-inset));
+  if(Math.abs(dx)>.75)row.scrollLeft+=dx;
  };
  const observer=new ResizeObserver(reveal);
  observer.observe(tile);
  observer.observe(row);
  reveal();
- const finish=()=>row.classList.remove("morph-moving");
+ const finish=()=>{
+  row.classList.remove("morph-moving");
+  reveal();
+ };
+ // Steam can scroll the focused tile flush against the edge after resizing.
+ const settleUntil=performance.now()+550;
+ const settle=()=>{if(performance.now()<settleUntil&&tile.matches(".morph-focused,:focus-visible"))reveal();};
+ row.addEventListener("scrollend",settle);
  const timer=window.setTimeout(finish,210);
- return ()=>{observer.disconnect();window.clearTimeout(timer);};
+ return ()=>{
+  observer.disconnect();
+  row.removeEventListener("scrollend",settle);
+  window.clearTimeout(timer);
+ };
 }
 
 // One persistent line per menu lets CSS retarget the current transition
