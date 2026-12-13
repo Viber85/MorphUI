@@ -201,7 +201,9 @@ def lookup_title(title):
         return {}
     try:
         data=json.loads(fetch("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":title,"l":"english","cc":"us"})))
-        matches=[row for row in data.get("items",[]) if isinstance(row,dict) and isinstance(row.get("name"),str) and norm(row["name"])==norm(title) and type(row.get("id")) is int and row.get("type")=="app"]
+        matches=[row for row in data.get("items",[]) if isinstance(row,dict) and isinstance(row.get("name"),str) and norm(row["name"])==norm(title) and type(row.get("id")) is int and row.get("type","app") in ("app",None)]
         if len({row["id"] for row in matches})!=1: return {}
-        return lookup(matches[0]["id"])
+        appid=matches[0]["id"]
+        result=lookup(appid)
+        return {**result,"steam_appid":appid}
     except (OSError,ValueError,TypeError,AttributeError): return {}

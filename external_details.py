@@ -1,6 +1,9 @@
 import re
 import html
 import urllib.parse
+import json
+import logging
+import urllib.request
 
 def _text(v):
     return html.unescape(re.sub(r"<[^>]*>", " ", v))[:1300] if isinstance(v,str) else ""
@@ -32,6 +35,36 @@ def _image(v):
     except ValueError: pass
     return None
 
+def _epic_page(data, title):
+    # Catalog mappings are preferable to guessed slugs from game names.
+    slugs=[]
+    for item in (data.get("catalogNs",{}) or {}).get("mappings",[]) + (data.get("offerMappings") or []):
+        if isinstance(item,dict): slugs.append(item.get("pageSlug"))
+    slugs.extend([data.get("productSlug"),data.get("urlSlug")])
+    slug=next((x for x in slugs if isinstance(x,str) and re.fullmatch(r"[a-zA-Z0-9_-]+",x)),None)
+    result={}
+    if not slug:
+        if title: result["url"]="https://store.epicgames.com/en-US/browse?"+urllib.parse.urlencode({"q":title})
+        return result
+    url="https://store.epicgames.com/en-US/p/"+slug
+    result["url"]=url
+    try:
+        req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Accept-Language":"en-US,en;q=0.9"})
+        with urllib.request.urlopen(req,timeout=8) as response:
+            raw=response.read(5000001)
+        if len(raw)>5000000: return result
+        from html.parser import HTMLParser
+        class Page(HTMLParser):
+            def handle_starttag(self,tag,attrs):
+                a=dict(attrs)
+                if tag=="meta" and a.get("property")=="og:description":
+                    desc=_text(a.get("content"))
+                    if len(desc)>len(result.get("description","")) and desc.casefold()!=title.casefold(): result["description"]=desc
+        Page().feed(raw.decode("utf-8",errors="replace"))
+    except Exception as exc:
+        logging.getLogger("MorphUI").warning("Epic public page metadata: %s",type(exc).__name__)
+    return result
+
 def lookup(provider, account, product, gog, installer, epic, achievements, steam=None):
     out={"description":"","screenshots":[]}
     title=""
@@ -61,9 +94,11 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             out["description"]=_text(data.get("longDescription") or data.get("description"))
             if out["description"].casefold().strip()==title.casefold().strip(): out["description"]=""
             out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
-            slug=data.get("productSlug") or data.get("urlSlug")
-            if isinstance(slug,str) and re.fullmatch(r"[a-zA-Z0-9_-]+",slug): out["url"]="https://store.epicgames.com/en-US/p/"+slug
-    except Exception: pass
+            page=_epic_page(data,title)
+            if page.get("url"): out["url"]=page["url"]
+            if len(page.get("description",""))>len(out["description"]): out["description"]=page["description"]
+    except Exception as exc:
+        logging.getLogger("MorphUI").warning("External %s metadata: %s",provider,type(exc).__name__)
     if provider=="gog" and title and not out["screenshots"]:
         try:
             query=urllib.parse.urlencode({"query":"like:"+title,"limit":48,"countryCode":"US","locale":"en-US","currencyCode":"USD"})
