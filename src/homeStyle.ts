@@ -242,4 +242,9 @@ export const HOME_CSS=`
 .morph-home .morph-tab-smart-rule{display:flex;align-items:center;gap:1vw;flex-wrap:wrap;margin:1vh 0}
 .morph-home .morph-tab-smart-options{width:100%;display:flex;flex-wrap:wrap;gap:.5vw}
 .morph-home .morph-tab-manager-error{color:#ff9ba9}
+
+.morph-home .morph-library-heading{margin-top:0!important}
+.morph-home .morph-integrations-heading{margin-top:2vh!important}
+.morph-home .morph-integration-page:not(.morph-tabs-page):not(.morph-download-page) .morph-integration-row{min-height:10vh;padding:1vh 1.8vw}
+.morph-home .morph-ui-revision{font-size:12px;color:#a8adb5;font-weight:400}
 `;
