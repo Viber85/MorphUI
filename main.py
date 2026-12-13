@@ -193,6 +193,40 @@ class Plugin:
         except (OSError, RuntimeError, ValueError):
             return {"status": "error", "cover": None, "hero": None}
 
+    def _epic_provider(self):
+        if not hasattr(self, "_epic"):
+            self._epic = bundled("epic")
+        return self._epic
+
+    def _epic_phone(self):
+        if not hasattr(self, "_epic_pairing"):
+            self._epic_pairing = bundled("gog_phone")
+        return self._epic_pairing
+
+    async def get_epic_account(self, account_id: str):
+        return await asyncio.to_thread(self._epic_provider().status, account_id)
+
+    async def connect_epic_account(self, account_id: str, code: str):
+        return await asyncio.to_thread(self._epic_provider().connect, account_id, code)
+
+    async def sync_epic_library(self, account_id: str):
+        return await asyncio.to_thread(self._epic_provider().sync, account_id)
+
+    async def disconnect_epic_account(self, account_id: str):
+        await asyncio.to_thread(self._epic_phone().cancel, account_id)
+        return await asyncio.to_thread(self._epic_provider().disconnect, account_id)
+
+    async def start_epic_phone_pairing(self, account_id: str):
+        if not self._epic_provider().status(account_id).get("available"):
+            return {"ok": False, "reason": "Legendary unavailable."}
+        return await asyncio.to_thread(self._epic_phone().start, account_id, "epic")
+
+    async def get_epic_phone_status(self, account_id: str):
+        return await asyncio.to_thread(self._epic_phone().status, account_id)
+
+    async def cancel_epic_phone_pairing(self, account_id: str):
+        return await asyncio.to_thread(self._epic_phone().cancel, account_id)
+
     async def get_qr_diagnostics(self):
         try:
             return await asyncio.to_thread(self._phone_provider().qr_diagnostics)
@@ -304,4 +338,6 @@ class Plugin:
     async def _unload(self):
         if _phone is not None:
             await asyncio.to_thread(_phone.shutdown)
+        if hasattr(self, "_epic_pairing"):
+            await asyncio.to_thread(self._epic_pairing.shutdown)
         log.info("MorphUI unloaded")

@@ -164,7 +164,7 @@ def _html_page(session, message="", *, error=False):
     if error:
         note = note.replace('class="alert"', 'class="alert error"')
     action = "/" + session.secret + "/submit"
-    return ("""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    page = ("""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>%s</title>
 <style>
@@ -202,7 +202,10 @@ placeholder="Paste the complete GOG success URL here"></textarea>
 <p class="hint">This page is served only by your handheld on local Wi-Fi.
 The code is transferred once, never your password. Close this page afterward.</p>
 </div></main><script src="/%s/new-tab.js" defer></script></body></html>"""
-            % (title, title, url, action, session.form_token, note, session.secret)).encode("utf-8")
+            % (title, title, url, action, session.form_token, note, session.secret))
+    if getattr(session, "provider", "gog") == "epic":
+        page = page.replace("GOG", "Epic Games").replace("success-page address", "authorization response").replace("tap the address bar and copy the full URL\ncontaining <b>code=</b>", "copy the authorizationCode value or the complete JSON response").replace("Paste the complete Epic Games success URL here", "Paste authorizationCode or JSON here")
+    return page.encode("utf-8")
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -302,7 +305,14 @@ class _Handler(BaseHTTPRequestHandler):
                                   "original QR page and try again.")
                 return
             values = fields.get("gog_url", [])
-            code = _validated_code(values[0] if len(values) == 1 else "")
+            raw = values[0] if len(values) == 1 else ""
+            if self.session.provider == "epic":
+                try:
+                    code = self.session.gog.authorization_code(raw)
+                except self.session.gog.GogError as exc:
+                    raise ValueError(str(exc)) from None
+            else:
+                code = _validated_code(raw)
         except (ValueError, UnicodeError) as exc:
             self._send(400, _html_page(self.session, str(exc), error=True))
             return
@@ -315,11 +325,12 @@ class _Handler(BaseHTTPRequestHandler):
 <h2>GOG authorization sent</h2><p>Return to MorphUI on your handheld.
 It will show the account connection result.</p>
 <p>If the connection fails, start GOG login again from the pairing page.</p>
-</body></html>""").encode("utf-8"))
+</body></html>""").replace("GOG", "Epic Games" if self.session.provider == "epic" else "GOG").encode("utf-8"))
 
 
 class _Session:
-    def __init__(self, account, ip, gog):
+    def __init__(self, account, ip, gog, provider="gog"):
+        self.provider = provider
         self.account = account
         self.ip = ip
         self.gog = gog
@@ -456,9 +467,9 @@ class _Session:
             # Do not log sensitive URLs or authorization codes.
 
 
-def start(account):
+def start(account, provider="gog"):
     global _ACTIVE
-    gog = _local_module("gog")
+    gog = _local_module(provider)
     try:
         account = gog._account(account)
     except gog.GogError:
@@ -476,7 +487,7 @@ def start(account):
             _ACTIVE = None
             return {"ok": False, "reason": "No private Wi-Fi/LAN IP found. Connect both devices to the same trusted Wi-Fi."}
         try:
-            session = _Session(account, ip, gog)
+            session = _Session(account, ip, gog, provider)
         except (OSError, ValueError, RuntimeError):
             _ACTIVE = None
             return {"ok": False, "reason": "Could not start local phone pairing. Check network and restart Decky."}

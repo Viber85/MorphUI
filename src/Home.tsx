@@ -12,6 +12,7 @@ import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
 import {SteamGridDBPanel} from "./SteamGridDBPanel";
 import {GogIntegrationPanel} from "./GogIntegrationPanel";
+import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
@@ -34,6 +35,7 @@ const code:Record<Direction,GamepadButton>={left:GamepadButton.DIR_LEFT,right:Ga
 type Device={battery?:{percent:number,charging:boolean}|null,wifi?:{connected:boolean,enabled:boolean}|null};
 const readStatus=callable<[],Device>("get_system_status");
 const sgdbStatus=callable<[],{has_key:boolean;enabled:boolean}>("get_steamgriddb_settings");
+const epicStatus=callable<[string],{connected:boolean}>("get_epic_account");
 const gogStatus=callable<[string],{connected:boolean;count?:number}>("get_gog_account");
 function Asset({urls,alt,className,fallback,game,kind="cover"}:{urls:string[],alt:string,className?:string,fallback?:ReactNode,game?:LibraryGame,kind?:"cover"|"hero"}){
  const [i,setI]=useState(0),[external,setExternal]=useState<string|null>(null),[revision,setRevision]=useState(0);
@@ -61,13 +63,13 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
  const [morphOpen,setMorphOpen]=useState(false);
- const [sgdbConfigured,setSgdbConfigured]=useState(false),[gogConnected,setGogConnected]=useState(false);
+ const [sgdbConfigured,setSgdbConfigured]=useState(false),[gogConnected,setGogConnected]=useState(false),[epicConnected,setEpicConnected]=useState(false);
  const closeMorph=()=>{setMorphOpen(false);setRequest({zone:"rail",index:4});};
- const refreshProviders=()=>{void sgdbStatus().then(s=>setSgdbConfigured(s.has_key)).catch(()=>{});const id=getActiveUserId();if(id)void gogStatus(id).then(s=>setGogConnected(s.connected)).catch(()=>{});};
+ const refreshProviders=()=>{void sgdbStatus().then(s=>setSgdbConfigured(s.has_key)).catch(()=>{});const id=getActiveUserId();if(id){void gogStatus(id).then(s=>setGogConnected(s.connected)).catch(()=>{});void epicStatus(id).then(s=>setEpicConnected(s.connected)).catch(()=>{});}};
  useEffect(()=>{if(morphOpen)refreshProviders();},[morphOpen]);
  const openProvider=(index:number)=>{
   const close=()=>{modal.Close();refreshProviders();setRequest({zone:"integration",index});};
-  const modal=showModal(<ConfirmModal strTitle={index===0?"SteamGridDB":"GOG"} strOKButtonText="Done" onOK={close} onCancel={close}>{index===0?<SteamGridDBPanel/>:<GogIntegrationPanel/>}</ConfirmModal>);
+  const modal=showModal(<ConfirmModal strTitle={index===0?"SteamGridDB":index===1?"GOG":"Epic Games"} strOKButtonText="Done" onOK={close} onCancel={close}>{index===0?<SteamGridDBPanel/>:index===1?<GogIntegrationPanel/>:<EpicIntegrationPanel/>}</ConfirmModal>);
  };
  const [tab,setTab]=useState(0),[orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
  const [libraryId,setLibraryId]=useState<number>();
@@ -408,7 +410,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2>Integrations</h2>
    <div className="morph-integration-list">
-   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{index<2?<>{(index===0?sgdbConfigured:gogConnected)?<MdCheck className="morph-provider-connected" aria-hidden="true"/>:<MdClose className="morph-provider-disconnected" aria-hidden="true"/>}{(index===0?sgdbConfigured:gogConnected)?"Connected":"Not connected"}</>:<> <MdClose className="morph-provider-disconnected" aria-hidden="true"/>Unavailable</>}</span><FiChevronRight className="morph-integration-chevron"/></>,index<2?()=>openProvider(index):unavailable,item.name,"morph-integration-row"))}
+   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{<>{(index===0?sgdbConfigured:index===1?gogConnected:epicConnected)?<MdCheck className="morph-provider-connected" aria-hidden="true"/>:<MdClose className="morph-provider-disconnected" aria-hidden="true"/>}{(index===0?sgdbConfigured:index===1?gogConnected:epicConnected)?"Connected":"Not connected"}</>}</span><FiChevronRight className="morph-integration-chevron"/></>,()=>openProvider(index),item.name,"morph-integration-row"))}
    </div>
   </section>}
   {!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>

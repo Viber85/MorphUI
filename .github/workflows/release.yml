@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           test -s dist/index.js
           mkdir -p stage/morphui/dist
-          cp plugin.json package.json main.py updates.py hltb.py protondb.py system_status.py store_metadata.py steamgriddb.py gog.py gog_phone.py qrcodegen.py README.md stage/morphui/
+          cp plugin.json package.json main.py updates.py hltb.py protondb.py system_status.py store_metadata.py steamgriddb.py gog.py epic.py gog_phone.py qrcodegen.py README.md stage/morphui/
           cp dist/index.js stage/morphui/dist/
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           (cd stage && zip -qr "../morphui-v$VERSION.zip" morphui)
