@@ -16,6 +16,7 @@ import {GogIntegrationPanel} from "./GogIntegrationPanel";
 import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {externalLibrary} from "./externalLibrary";
 import {useGogLaunch} from "./GogLaunchSetup";
+import {openGogInstallWizard} from "./GogDownloadPanel";
 import {useGogSpace} from "./useGogSpace";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
@@ -383,7 +384,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic Games":"Steam"}</span>{!selected.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:selected.provider==="gog"?gogLaunch.label:"Install"}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+     {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:selected.provider==="gog"?gogLaunch.label:"Install"}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId){unavailable();return;}if(selected.provider==="epic"){openGogInstallWizard(getActiveUserId()||"",selected.providerId,selected.title,"epic");return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
      {(!selected.provider&&install.mode==="install"||selected.provider==="gog"&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}

@@ -51,7 +51,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   const client=(window as any).SteamClient;
   busy.current=true;
   try{
-   if(game.provider==="gog"&&game.providerId){const fn=cancel?gogCancel:resumable?gogResume:gogPause;const result=await fn(getActiveUserId()||"",game.providerId);if(!result.ok)notice(result.reason||"GOG download action failed.");return;}
+   if(game.provider&&game.providerId){const fn=game.provider==="epic"?callable<[string,string],{ok:boolean;reason?:string}>((cancel?"cancel":resumable?"resume":"pause")+"_epic_install"):cancel?gogCancel:resumable?gogResume:gogPause;const result=await fn(getActiveUserId()||"",game.providerId);if(!result.ok)notice(result.reason||"GOG download action failed.");return;}
    const result=await nativeDownloadAction(action,game.id,game.nonSteam,live.downloadNature,
       client?.Downloads,client?.Installs);
    if(!result.ok)notice("Steam could not "+action+" this download. Check Steam Downloads.");
@@ -63,7 +63,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   const modal=showModal(<ConfirmModal strTitle="Cancel download?"
     strOKButtonText="Cancel download" strCancelButtonText="Keep downloading"
     onCancel={()=>modal.Close()} onOK={()=>{modal.Close();void dispatch(true);}}>
-    {game.provider==="gog"?"Cancel download? Partial files will be kept.":initial?"Steam will remove the partial installation of "+game.title+"."
+    {game.provider?"Cancel download? Partial files will be kept.":initial?"Steam will remove the partial installation of "+game.title+"."
       :"Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
   </ConfirmModal>);
  };

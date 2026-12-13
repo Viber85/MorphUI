@@ -11,8 +11,9 @@ const start=callable<[string,string,string,string],Reply>("start_gog_install");
 const status=callable<[string,string],State>("get_gog_install_status");
 const pause=callable<[string,string],Reply>("pause_gog_install"),resume=callable<[string,string],Reply>("resume_gog_install"),cancel=callable<[string,string],Reply>("cancel_gog_install");
 const size=(n?:number)=>typeof n==="number"? (n/1024**3).toFixed(2)+" GB":"Unknown";
-type Props={account:string;product:string;title:string;close:()=>void};
-function Wizard({account,product,title,close}:Props){
+type Props={account:string;product:string;title:string;close:()=>void;provider?:"gog"|"epic"};
+function Wizard({account,product,title,close,provider="gog"}:Props){
+ const preflight=callable<[string,string],Plan>("preflight_"+provider+"_install"),start=callable<[string,string,string,string],Reply>("start_"+provider+"_install"),status=callable<[string,string],State>("get_"+provider+"_install_status"),pause=callable<[string,string],Reply>("pause_"+provider+"_install"),resume=callable<[string,string],Reply>("resume_"+provider+"_install"),cancel=callable<[string,string],Reply>("cancel_"+provider+"_install");
  const [plan,setPlan]=useState<Plan|null>(null),[state,setState]=useState<State>({status:"idle"}),[busy,setBusy]=useState(true),[error,setError]=useState(""),[location,setLocation]=useState(""),[mode,setMode]=useState("new");
  useEffect(()=>{let live=true;const refresh=()=>status(account,product).then(v=>{if(live)setState(v);}).catch(()=>{});void refresh();void preflight(account,product).then(v=>{if(!live)return;if(!v.ok)throw Error(v.reason||"Unable to calculate installation size.");setPlan(v);const first=v.locations?.[0];setLocation(first?.key||"");setMode(first?.existing==="empty"?"new":first?.existing==="resumable"?"resume":"fresh");}).catch(e=>{if(live)setError(String(e));}).finally(()=>{if(live)setBusy(false);});const t=setInterval(()=>void refresh(),1500);return()=>{live=false;clearInterval(t);};},[account,product]);
  const choice=plan?.locations?.find(l=>l.key===location);
@@ -30,13 +31,13 @@ function Wizard({account,product,title,close}:Props){
  <div style={{marginBottom:8}}>Install to:</div>
  {busy&&!plan&&<div>Calculating required space…</div>}
  {plan?.locations?.map((l,i)=><Focusable key={l.key} preferredFocus={i===0} onActivate={()=>{setLocation(l.key);setMode(l.existing==="empty"?"new":l.existing==="resumable"?"resume":"fresh");}} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 16px",background:location===l.key?"#394957":"#24313d",marginBottom:6}}><MdStorage size={24}/><div style={{flex:1}}><strong>{l.label}</strong><div style={{fontSize:12,opacity:.8}}>{size(l.free_bytes)} available</div></div>{location===l.key&&<MdCheck/>}</Focusable>)}
- {choice&&choice.existing!=="empty"&&<div style={{marginTop:12}}><div>Previous files detected</div>{choice.existing==="resumable"&&row("Continue existing download",()=>setMode("resume"),mode==="resume")}{row("Start fresh — keep previous files",()=>setMode("fresh"),mode==="fresh")}</div>}
+ {choice&&choice.existing!=="empty"&&<div style={{marginTop:12}}><div>Previous files detected</div>{choice.existing==="resumable"&&row("Continue existing download",()=>setMode("resume"),mode==="resume")}{provider==="gog"&&row("Start fresh — keep previous files",()=>setMode("fresh"),mode==="fresh")}</div>}
  {choice&&!enough&&<div>Not enough free storage.</div>}
  {state.status==="downloaded"&&<div>Download complete. Launch setup is not yet available.</div>}
  </>}
  {error&&<div role="alert" style={{color:"#ffb4b4",marginTop:12}}>{error}</div>}
  </div></ConfirmModal>;
 }
-export function openGogInstallWizard(account:string,product:string,title:string){
- const modal=showModal(<Wizard account={account} product={product} title={title} close={()=>modal.Close()}/>);
+export function openGogInstallWizard(account:string,product:string,title:string,provider:"gog"|"epic"="gog"){
+ const modal=showModal(<Wizard provider={provider} account={account} product={product} title={title} close={()=>modal.Close()}/>);
 }

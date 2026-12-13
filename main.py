@@ -248,6 +248,32 @@ class Plugin:
     async def finalize_gog_shortcut(self, account_id: str, product_id: str, app_id: int, tool: str):
         return await asyncio.to_thread(self._gog_launcher().finalize, self._gog_installer(), _load_gog(), account_id, product_id, app_id, tool)
 
+    def _epic_installer(self):
+        if not hasattr(self, "_epic_install"):
+            self._epic_install = bundled("epic_install")
+        return self._epic_install
+
+    async def preflight_epic_install(self, account_id: str, product_id: str):
+        return await asyncio.to_thread(self._epic_installer().preflight, self._epic_provider(), self._gog_installer(), account_id, product_id)
+
+    async def start_epic_install(self, account_id: str, product_id: str, location: str, mode: str = "new"):
+        return await asyncio.to_thread(self._epic_installer().start, self._epic_provider(), self._gog_installer(), account_id, product_id, location, mode)
+
+    async def get_epic_install_status(self, account_id: str, product_id: str):
+        return self._epic_installer().snapshot(account_id, product_id)
+
+    async def get_active_epic_downloads(self, account_id: str):
+        return self._epic_installer().active_downloads(account_id)
+
+    async def pause_epic_install(self, account_id: str, product_id: str):
+        return self._epic_installer().action(account_id, product_id, "pause")
+
+    async def resume_epic_install(self, account_id: str, product_id: str):
+        return self._epic_installer().action(account_id, product_id, "resume")
+
+    async def cancel_epic_install(self, account_id: str, product_id: str):
+        return self._epic_installer().action(account_id, product_id, "cancel")
+
     async def preflight_gog_install(self, account_id: str, product_id: str):
         return await asyncio.to_thread(self._gog_installer().preflight, _load_gog(), BASE, account_id, product_id)
 
@@ -406,6 +432,8 @@ class Plugin:
             await asyncio.to_thread(_phone.shutdown)
         if hasattr(self, "_epic_pairing"):
             await asyncio.to_thread(self._epic_pairing.shutdown)
+        if hasattr(self, "_epic_install"):
+            await asyncio.to_thread(self._epic_install.stop_all)
         if hasattr(self, "_gog_install"):
             await asyncio.to_thread(self._gog_install.stop_all)
         log.info("MorphUI unloaded")
