@@ -117,8 +117,10 @@ export function trackSelection(row:HTMLElement,tile:HTMLElement){
 export function bindMenuLine(menu:HTMLElement){
  const line=menu.querySelector<HTMLElement>(".morph-indicator")!;
  const vertical=menu.classList.contains("morph-rail");
+ let pressed:HTMLElement|null=null;
+ let releaseTimer=0;
  const update=()=>{
-  const item=menu.querySelector<HTMLElement>(".morph-control.morph-focused, .morph-control:focus-visible")
+  const item=pressed??menu.querySelector<HTMLElement>(".morph-control.morph-focused, .morph-control:focus-visible")
     ??menu.querySelector<HTMLElement>(".morph-active");
   line.hidden=!item;
   if(!item)return;
@@ -129,6 +131,28 @@ export function bindMenuLine(menu:HTMLElement){
    line.style.width=item.offsetWidth+"px";
   }
  };
+ const reset=()=>{
+  window.clearTimeout(releaseTimer);
+  pressed=null;
+  line.style.removeProperty("transition");
+  update();
+ };
+ const press=(e:PointerEvent)=>{
+  if(!e.isPrimary||e.button!==0||!(e.target instanceof Element))return;
+  const item=e.target.closest<HTMLElement>(".morph-control");
+  if(!item||!menu.contains(item))return;
+  window.clearTimeout(releaseTimer);
+  pressed=item;
+  line.style.transition="none";
+  update();
+ };
+ const release=()=>{if(pressed)releaseTimer=window.setTimeout(reset,180);};
+ if(vertical){
+  menu.addEventListener("pointerdown",press,true);
+  window.addEventListener("pointerup",release,true);
+  window.addEventListener("pointercancel",reset,true);
+  window.addEventListener("blur",reset);
+ }
  const resize=new ResizeObserver(update);
  resize.observe(menu);
  const mutation=new MutationObserver(update);
@@ -140,6 +164,12 @@ export function bindMenuLine(menu:HTMLElement){
  menu.addEventListener("focusout",update);
  update();
  return ()=>{
+  window.clearTimeout(releaseTimer);
+  menu.removeEventListener("pointerdown",press,true);
+  window.removeEventListener("pointerup",release,true);
+  window.removeEventListener("pointercancel",reset,true);
+  window.removeEventListener("blur",reset);
+  line.style.removeProperty("transition");
   mutation.disconnect();
   resize.disconnect();
   menu.removeEventListener("focusin",update);
