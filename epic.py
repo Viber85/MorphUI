@@ -57,7 +57,7 @@ def _run(account, args, timeout=180, stdin=None):
     binary = _binary()
     if not binary:
         raise EpicError("Legendary is not available on this device.")
-    env = dict(os.environ, LEGENDARY_CONFIG_PATH=str(_folder(account)), PYTHONUNBUFFERED="1")
+    env = dict(os.environ, LEGENDARY_CONFIG_PATH=str(_folder(account)), PYTHONUNBUFFERED="1", BROWSER="/bin/false")
     try:
         result = subprocess.run([binary, *args], input=stdin, text=True, capture_output=True,
                                 timeout=timeout, env=env, umask=0o077)
