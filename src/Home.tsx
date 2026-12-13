@@ -134,7 +134,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"status",index:0},<MdSearch/>,()=>nav("/library"),"Open Steam Library for search")}
     {control({zone:"status",index:1},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}
     {control({zone:"status",index:2},device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>,()=>nav("/settings"),device.wifi?"Network settings":"Network status unavailable")}
-    {control({zone:"status",index:3},<>{device.battery&&<small>{device.battery.percent}%</small>}{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings")}
+    {device.battery&&<small>{device.battery.percent}%</small>}
+    {control({zone:"status",index:3},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings")}
     <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
     {control({zone:"status",index:4},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
    </div>

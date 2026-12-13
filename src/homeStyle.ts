@@ -18,9 +18,9 @@ export const HOME_CSS=`
 .morph-home .morph-filters .morph-disabled:is(.morph-focused,:focus-visible){opacity:1;color:#999}
 .morph-home .morph-filters .morph-disabled{opacity:.42}
 .morph-home .morph-bumper{font-size:.86em;font-weight:700;color:#101316;background:#fff;border-radius:6px 6px 0 0;padding:0 6px}
-.morph-home .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center;display:flex;align-items:center;gap:.75cqw;font-size:clamp(10px,.87cqw,14px)}
+.morph-home .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center;display:flex;align-items:center;gap:.35cqw;font-size:clamp(10px,.87cqw,14px)}
 .morph-home .morph-status .morph-control{gap:3px;padding:3px;font-size:clamp(14px,1.4cqw,22px)}
-.morph-home .morph-status small{font-size:.72em}
+.morph-home .morph-status small{font-size:clamp(10px,1.008cqw,15.84px);white-space:nowrap;margin-right:-.35cqw}
 .morph-home .morph-status img{width:1.9cqw;height:1.9cqw;border-radius:50%}
  .morph-home{--rail-motion:220ms cubic-bezier(.22,1,.36,1);--rail-extra:clamp(124px,10.8vw,210px);--shift:0px}
 .morph-home.morph-active-home:has(.morph-rail[aria-expanded="true"]){--shift:var(--rail-extra)}
@@ -65,7 +65,11 @@ export const HOME_CSS=`
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{background-color:transparent;border:1px solid #fff;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
 .morph-home .morph-accent-button:is(.morph-focused,:focus-visible){outline:none;background-color:rgba(255,255,255,.16);border-color:var(--morph-accent)}
-.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
+.morph-home .morph-actions .morph-soft-focus{width:3.1cqw;height:3.1cqw;padding:0}
+.morph-home .morph-status .morph-control{width:max(24px,2.5cqw);height:max(24px,2.5cqw);padding:0}
+.morph-home .morph-control.morph-soft-focus,.morph-home .morph-status .morph-control{border-radius:50%}
+.morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible),
+.morph-home .morph-status .morph-control:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
 .morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:1.55vh;margin-bottom:1.9vh;line-height:1.15}
 .morph-home .morph-times strong{display:block;font-size:1.4em;font-weight:700;white-space:nowrap}
 .morph-home .morph-times small{font-size:.91em;white-space:nowrap;color:#ddd}
