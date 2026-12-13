@@ -154,12 +154,14 @@ export const HOME_CSS=`
 .morph-home .morph-letters .morph-preview{position:absolute;right:4.4cqw;top:45%;background:#101820;padding:.4em;font-size:3cqw;border-radius:.5cqw}
 .morph-home .morph-toolbar .morph-control,.morph-home .morph-sort-row .morph-control{outline-width:1px;outline-offset:1px;border-radius:.42vw}
 .morph-home .morph-sort-layer{position:absolute;inset:0;z-index:5;display:flex;justify-content:flex-end;background:rgba(0,0,0,.54);overscroll-behavior:contain;touch-action:none}
-.morph-home .morph-sort-panel{width:37vw;height:100%;padding:5vh 2.2vw 9vh;background:#0d131a;color:#fff;display:grid;grid-template-rows:8vh repeat(11,1fr);font-size:min(1.24vw,2.1vh)}
-.morph-home .morph-sort-panel h2{margin:0;display:flex;align-items:center;gap:.55em;font-size:1.55em;font-weight:600}
-.morph-home .morph-sort-row{display:flex;align-items:center;gap:.6vw;white-space:nowrap}
-.morph-home .morph-sort-row>span{margin-right:auto;padding-left:.8vw}
-.morph-home .morph-sort-row .morph-control{height:5.7vh;width:7.25vw;position:relative;font-size:.94em}
-.morph-home .morph-sort-row .morph-control:only-child{width:100%;justify-content:flex-start;padding-left:.8vw;font-size:1em}
-.morph-home .morph-sort-row .morph-chosen::before{content:"";position:absolute;left:0;top:15%;bottom:15%;width:var(--morph-line);background:var(--morph-accent)}
+.morph-home .morph-sort-panel{width:37vw;height:100%;padding:4vh 1.65vw 11vh;background:#0b1425;color:white;display:grid;grid-template-rows:8vh repeat(11,1fr);font-size:min(1.48vw,2.38vh)}
+.morph-home .morph-sort-panel h2{margin:0;padding-left:.9vw;display:flex;align-items:center;gap:.55em;font-size:1.42em;font-weight:600}
+.morph-home .morph-sort-row{position:relative;display:flex;align-items:center;white-space:nowrap}
+.morph-home .morph-sort-row .morph-sort-choice{width:100%;height:5.8vh;justify-content:flex-start;padding:0 1vw;font-weight:400}
+.morph-home .morph-sort-choice:is(.morph-focused,:focus-visible){background:rgba(255,255,255,.065)}
+.morph-home .morph-direction{position:absolute;right:.7vw;display:flex;align-items:center;pointer-events:none;font-size:.95em}
+.morph-home .morph-direction button{display:grid;place-items:center;pointer-events:auto;background:none;color:white;border:0;padding:0;width:2.55vw;height:5.6vh;font:inherit;cursor:pointer}
+.morph-home .morph-direction button svg{font-size:1.45em}
+.morph-home .morph-applied{margin-left:.5vw;color:var(--morph-accent);font-size:1.35em}
 .morph-home .morph-sort-layer + .morph-hints{z-index:6;right:2.2vw}
 `;

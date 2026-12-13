@@ -105,14 +105,15 @@ test("Tab-specific defaults and overrides work across Home and Library routes",(
   assert.equal(sortForTab({id:"Epic",title:"Epic"},overrides),"alphabetical");
 });
 
-import {sortRows,sortIndex,moveSort} from "../src/homeSort.ts";
-test("panel includes every order once and supports four directions",()=>{
+import {sortRows,sortRowIndex,sortDraft,changeDirection} from "../src/homeSort.ts";
+test("one focus target per criterion restores every applied direction",()=>{
+ assert.equal(sortRows.length,11);
  assert.deepEqual(sortRows.flatMap(r=>r.choices.map(([id])=>id)),SORT_OPTIONS.map(o=>o.id));
- assert.equal(moveSort(0,"up"),0);
- assert.equal(moveSort(1,"right"),2);
- assert.equal(moveSort(2,"left"),1);
- assert.equal(moveSort(2,"down"),3);
- assert.equal(moveSort(3,"up"),1);
- assert.equal(moveSort(sortIndex("size-large"),"up"),sortIndex("achievement-low"));
- assert.equal(moveSort(16,"down"),16);
+ for(const {id} of SORT_OPTIONS){
+  const row=sortRowIndex(id), draft=sortDraft(id);
+  assert.equal(sortRows[row].choices[draft[row]][0],id);
+  const next=changeDirection(draft,row,1);
+  assert.equal(next[row]!==draft[row],sortRows[row].choices.length>1);
+  assert.deepEqual(changeDirection(next,row,-1),draft);
+ }
 });

@@ -1,5 +1,5 @@
 
-import {SORT_OPTIONS,sortRows,sortIndex,moveSort,sortLabel,sortForTab,type HomeSort} from "./homeSort";
+import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,type HomeSort} from "./homeSort";
 import {GridInfo,useGridInfo} from "./GridInfo";
 import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
@@ -12,7 +12,7 @@ import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
-import {MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
+import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,openDetails,type LibraryGame,getActiveUserId} from "./steam";
@@ -81,9 +81,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const matches=useMemo(()=>library?collection(games,tab,availabilityIndex):[],[games,library,tab,availabilityIndex]);
  const {ordered:list,notice}=useGridInfo(matches,sort,grid,topRow);
  const [sortOrigin,setSortOrigin]=useState<Point|null>(null);
+ const [draft,setDraft]=useState(()=>sortDraft(sort));
  const showSort=(origin:Point={zone:"tools",index:1})=>{
+  setDraft(sortDraft(sort));
   setSortOrigin(origin);
-  setRequest({zone:"sort",index:sortIndex(sort)});
+  setRequest({zone:"sort",index:sortRowIndex(sort)});
  };
  const closeSort=()=>{
   setSortOrigin(null);
@@ -138,7 +140,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const downloads=useSteamDownloads(selected?.id??0);
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
- const counts:Counts={sort:SORT_OPTIONS.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:6,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:6,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -208,7 +210,12 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
   if(sortOrigin){
-   const index=p.zone==="sort"?moveSort(p.index,d):sortIndex(sort);
+   const current=p.zone==="sort"?p.index:sortRowIndex(sort);
+   if(d==="left"||d==="right"){
+    setDraft(old=>changeDirection(old,current,d==="left"?-1:1));
+    return true;
+   }
+   const index=Math.max(0,Math.min(sortRows.length-1,current+(d==="up"?-1:1)));
    focusPoint({zone:"sort",index},code[d]);
    return true;
   }
@@ -230,7 +237,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(!sortOrigin||p.zone==="sort")activate();}}
+  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(!sortOrigin||p.zone==="sort")activate();}}
   onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid?"Sort games":undefined}
   onCancelButton={library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
@@ -377,16 +384,27 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
     <h2><MdSort/> Sort games</h2>
-    {sortRows.map(row=><div key={row.title} className="morph-sort-row">
-     {row.choices.length>1&&<span>{row.title}</span>}
-     {row.choices.map(([id,text])=>{
-      const index=sortIndex(id);
-      return control({zone:"sort",index},text||row.title,()=>chooseSort(id),
-       SORT_OPTIONS[index].label+(id===sort?" (selected)":""),id===sort?"morph-chosen":"");
-     })}
-    </div>)}
+    {sortRows.map((row,index)=>{
+     const [id,text]=row.choices[draft[index]];
+     const focused=focus.zone==="sort"&&focus.index===index;
+     const arrow=(step:number)=><button type="button" tabIndex={-1}
+      aria-label={step<0?"Previous direction":"Next direction"}
+      onPointerDown={e=>e.preventDefault()} onClick={e=>{
+       e.stopPropagation();
+       setDraft(old=>changeDirection(old,index,step));
+       focusPoint({zone:"sort",index},GamepadButton.DIR_RIGHT);
+      }}>{step<0?<MdChevronLeft/>:<MdChevronRight/>}</button>;
+     return <div key={row.title} className="morph-sort-row">
+      {control({zone:"sort",index},row.title,()=>chooseSort(id),
+       row.title+" "+text+(id===sort?" (selected)":""),"morph-sort-choice")}
+      <div className="morph-direction">
+       {focused&&text&&arrow(-1)}{text}{focused&&text&&arrow(1)}
+       {id===sort&&<MdCheck className="morph-applied" aria-label="Applied"/>}
+      </div>
+     </div>;
+    })}
    </section>
   </div>}
-  <div className="morph-hints" aria-hidden="true"><span><b>A</b> Select</span><span><b>B</b> Back</span></div>
+  <div className="morph-hints" aria-hidden="true"><span><b>A</b> {sortOrigin?"Apply":"Select"}</span><span><b>B</b> Back</span></div>
  </div>;
 }

@@ -111,14 +111,10 @@ export const sortRows:SortRow[]=[
  {title:"Achievements",choices:[["achievement-high","Most"],["achievement-low","Least"]]},
  {title:"Game Size",choices:[["size-small","Smallest"],["size-large","Largest"]]}
 ];
-export const sortIndex=(id:HomeSort)=>SORT_OPTIONS.findIndex(option=>option.id===id);
-export function moveSort(index:number,direction:"up"|"down"|"left"|"right"){
- const id=SORT_OPTIONS[index]?.id;
- const row=sortRows.findIndex(r=>r.choices.some(([key])=>key===id));
- if(row<0)return index;
- const column=sortRows[row].choices.findIndex(([key])=>key===id);
- const next=sortRows[row+(direction==="up"?-1:direction==="down"?1:0)];
- if(!next)return index;
- const slot=direction==="left"?0:direction==="right"?1:column;
- return sortIndex((next.choices[slot]??next.choices[0])[0]);
+export const sortRowIndex=(id:HomeSort)=>sortRows.findIndex(row=>row.choices.some(([key])=>key===id));
+export const sortDraft=(id:HomeSort)=>sortRows.map(row=>Math.max(0,row.choices.findIndex(([key])=>key===id)));
+export function changeDirection(values:number[],row:number,step:number){
+ const count=sortRows[row].choices.length;
+ if(count===1)return values;
+ return values.map((value,i)=>i===row?(value+step+count)%count:value);
 }
