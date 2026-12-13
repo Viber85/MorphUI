@@ -212,4 +212,34 @@ export const HOME_CSS=`
 .morph-home.morph-integrations-open .morph-hints{display:flex;right:4.5vw;z-index:4}
 .morph-home .morph-sgdb-input{width:32%;min-width:0;background:#0b0e12;color:white;border:1px solid #565b62;padding:.6em;font:inherit;border-radius:4px}
 .morph-home .morph-sgdb-message{color:#b9bdc4;font-size:clamp(12px,1.3vw,20px);margin:1vh 1.8vw}
+
+.morph-home .morph-header{justify-content:space-between;padding-left:9.8cqw;padding-right:3.3cqw;gap:2cqw}
+.morph-home .morph-header .morph-status{position:relative;right:auto;top:auto;transform:none;flex:none}
+.morph-home .morph-tab-shell{display:flex;align-items:center;gap:.8cqw;min-width:0;max-width:65%;flex:1}
+.morph-home .morph-tab-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;max-width:100%;padding:3px 2px;touch-action:pan-x}
+.morph-home .morph-tab-viewport::-webkit-scrollbar{display:none}
+.morph-home .morph-tab-viewport .morph-filters{width:max-content;margin:0!important;gap:1.1cqw;font-size:1.17cqw}
+.morph-home .morph-filters .morph-control{flex:none}
+.morph-home .morph-tab-shell>.morph-bumper{flex:none;font-size:1cqw}
+.morph-home .morph-library-heading{margin-top:3vh!important}
+.morph-home .morph-tabs-page{padding-top:3vh}
+.morph-home .morph-tab-manager-header,.morph-home .morph-tab-smart-heading{display:flex;align-items:center;gap:2vw;margin-bottom:2vh}
+.morph-home .morph-tab-manager-header h2,.morph-home .morph-tab-smart-heading h3{margin:0;color:white;font-size:2vw}
+.morph-home .morph-tab-manager-header p,.morph-home .morph-tab-manager-caption,.morph-home .morph-tab-manager-note{color:#a8adb5;font-size:1.15vw}
+.morph-home .morph-tab-manager-layout{display:grid;grid-template-columns:30% minmax(0,1fr);gap:3vw}
+.morph-home .morph-tab-manager-list,.morph-home .morph-tab-manager-editor,.morph-home .morph-tab-manager-create{display:flex;flex-direction:column;gap:1vh}
+.morph-home .morph-tab-manager-row,.morph-home .morph-tab-picker-game{display:flex;flex-direction:column;align-items:flex-start;padding:1vh 1vw;border-radius:3px;outline:1px solid transparent}
+.morph-home .morph-tab-manager-row span,.morph-home .morph-tab-picker-game span{font-size:1.1vw;color:#a8adb5}
+.morph-home .morph-tab-manager-selected{border-left:2px solid var(--morph-accent)}
+.morph-home .morph-tab-manager-actions,.morph-home .morph-tab-picker-toolbar,.morph-home .morph-tab-picker-search,.morph-home .morph-tab-smart-join{display:flex;gap:.8vw;flex-wrap:wrap;align-items:center}
+.morph-home .morph-tab-manager-action,.morph-home .morph-tab-smart-choice,.morph-home .morph-tab-smart-option,.morph-home .morph-tab-smart-rule-picker{display:flex;align-items:center;gap:.5vw;padding:1vh 1vw;outline:1px solid transparent;border-radius:3px;background:#20252c}
+.morph-home .morph-tab-manager-primary,.morph-home .morph-tab-smart-choice-active{color:var(--morph-accent)}
+.morph-home .morph-tab-manager-row.morph-focused,.morph-home .morph-tab-picker-game.morph-focused,.morph-home .morph-tab-manager-action.morph-focused,.morph-home .morph-tab-smart-choice.morph-focused,.morph-home .morph-tab-smart-option.morph-focused,.morph-home .morph-tab-smart-rule-picker.morph-focused{outline:1px solid white}
+.morph-home .morph-tab-picker-list{display:flex;flex-direction:column;gap:.5vh}
+.morph-home .morph-tab-picker-game{flex-direction:row;align-items:center;gap:1vw}
+.morph-home .morph-tab-picker-game img{width:3vw;height:5vh;object-fit:cover}
+.morph-home .morph-tab-picker-game-text{flex:1;display:flex;flex-direction:column}
+.morph-home .morph-tab-smart-rule{display:flex;align-items:center;gap:1vw;flex-wrap:wrap;margin:1vh 0}
+.morph-home .morph-tab-smart-options{width:100%;display:flex;flex-wrap:wrap;gap:.5vw}
+.morph-home .morph-tab-manager-error{color:#ff9ba9}
 `;

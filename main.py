@@ -102,6 +102,12 @@ _gog = bundled("gog")
 _phone = None
 
 class Plugin:
+    async def get_library_tabs(self, account_id: str):
+        return await asyncio.to_thread(bundled("library_tabs").load, account_id)
+
+    async def save_library_tabs(self, account_id: str, tabs: list):
+        return await asyncio.to_thread(bundled("library_tabs").save, account_id, tabs)
+
     _steamgriddb_service = None
 
     def _phone_provider(self):
