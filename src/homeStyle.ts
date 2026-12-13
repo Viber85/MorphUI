@@ -42,7 +42,7 @@ export const HOME_CSS=`
 .morph-home .morph-cover-name{font-size:clamp(11px,1.1cqw,17px);padding:10px;text-align:center}
 .morph-home .morph-seeall{position:absolute;right:-.45cqw;margin-top:calc(12.8vh + 4px);transform:translateY(-50%);font-size:.82cqw;gap:0;white-space:nowrap}
 .morph-home .morph-seeall svg{font-size:1.8em}
-.morph-home .morph-detail{position:absolute;left:13.75cqw;right:9.15cqw;top:48.83vh;bottom:0;max-height:43.9vh;border-radius:1.25cqw;background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15)),rgba(106,104,104,.43);display:grid;grid-template-columns:24cqw 18.2cqw 23cqw;column-gap:3.2cqw;padding:3.55vh 0 0 2cqw;align-items:start;font-size:min(.88cqw,1.52vh);line-height:1.2}
+.morph-home .morph-detail{position:absolute;--detail-gap:3.2cqw;--arrow-slot:2.7cqw;left:calc(13.75cqw - var(--detail-gap));right:calc(9.15cqw - var(--detail-gap));top:48.83vh;bottom:0;max-height:43.9vh;border-radius:1.25cqw;background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15)),rgba(106,104,104,.43);display:grid;grid-template-columns:minmax(0,1fr) 18.2cqw calc(23cqw + 2 * var(--arrow-slot));column-gap:var(--detail-gap);padding:3.55vh 2cqw 0;align-items:start;font-size:min(.88cqw,1.52vh);line-height:1.2}
 .morph-home .morph-gameinfo,.morph-home .morph-metrics,.morph-home .morph-media{min-width:0}
 .morph-home h1{display:block;width:100%;min-width:0;scroll-behavior:auto;font-size:min(2.78cqw,4.6vh);line-height:1;margin:0 0 1.65vh;font-weight:700;overflow:hidden;white-space:nowrap;letter-spacing:-.03em}
 .morph-home h2{font-size:min(1.68cqw,2.8vh);line-height:1.15;margin:0 0 1.9vh;display:flex;gap:.32cqw;align-items:center;white-space:nowrap;letter-spacing:-.025em}
@@ -74,9 +74,8 @@ export const HOME_CSS=`
 .morph-home .morph-media-frame{position:relative;width:100%;height:24.1vh;background:#15191c;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .morph-home .morph-media-frame img{width:100%;height:100%;object-fit:cover}
 .morph-home .morph-media-frame p{padding:10px;text-align:center}
-.morph-home .morph-media-row{display:flex;align-items:center;position:relative;margin-bottom:1.2vh}
-.morph-home .morph-media-arrow{position:absolute;top:50%;transform:translateY(-50%);font-size:clamp(20px,2.3cqw,34px);z-index:1}
-.morph-home .morph-prev{left:-2.7cqw}.morph-home .morph-next{right:-2.7cqw}
+.morph-home .morph-media-row{display:grid;grid-template-columns:var(--arrow-slot) minmax(0,1fr) var(--arrow-slot);align-items:center;position:relative;margin-bottom:1.2vh}
+.morph-home .morph-media-arrow{width:100%;height:var(--arrow-slot);font-size:min(2.3cqw,34px)}
 .morph-home .morph-gameinfo>.morph-accent-button,.morph-home .morph-media>.morph-accent-button{position:absolute;top:34.7vh}
 .morph-home .morph-achievements h2{margin-bottom:.8vh}
 .morph-home .morph-latest{display:flex;gap:.45cqw;align-items:center;margin-top:.55vh;height:2.65vh}
