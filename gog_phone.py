@@ -487,7 +487,19 @@ def qr_diagnostics():
     urls = [("Public HTTPS", "https://example.com/"), ("Public HTTP", "http://example.com/")]
     if ip:
         urls += [("Local IP without port", "http://" + ip + "/"), ("Local IP with port", "http://" + ip + ":8765/")]
+        port = 8765
         with _ACTIVE_LOCK:
             if _ACTIVE is not None:
+                port = _ACTIVE.port
                 urls[-1] = ("Local IP with active port", "http://" + _ACTIVE.host + "/")
+        hostname = socket.gethostname().strip().lower().rstrip(".")
+        if hostname.endswith(".local"):
+            hostname = hostname[:-6]
+        if re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):
+            urls += [
+                ("Device hostname (.local)", "http://" + hostname + ".local/"),
+                ("Device hostname (.local) with port", "http://" + hostname + ".local:" + str(port) + "/"),
+                ("Device hostname with port", "http://" + hostname + ":" + str(port) + "/"),
+            ]
+        urls.append(("Example MorphUI hostname", "http://morphui.local:" + str(port) + "/"))
     return {"ok": True, "samples": [{"label": label, "url": url, "qr": _svg_qr(url)} for label, url in urls], "local": bool(ip)}

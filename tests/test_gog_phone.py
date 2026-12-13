@@ -245,3 +245,14 @@ class GogPhoneTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QrHostnameDiagnosticsTest(unittest.TestCase):
+    def test_hostname_samples_do_not_expose_pairing_token(self):
+        with mock.patch.object(phone, "_lan_ipv4", return_value="192.168.1.5"), mock.patch.object(phone.socket, "gethostname", return_value="claw"), mock.patch.object(phone, "_ACTIVE", None):
+            result = phone.qr_diagnostics()
+        urls = [sample["url"] for sample in result["samples"]]
+        self.assertIn("http://claw.local/", urls)
+        self.assertIn("http://claw.local:8765/", urls)
+        self.assertIn("http://claw:8765/", urls)
+        self.assertIn("http://192.168.1.5:8765/", urls)
