@@ -56,9 +56,10 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             out["ach"]=achievements.get_summary(gog,installer,account,product)
         elif provider=="epic":
             row=next((x for x in epic.library(account).get("games",[]) if isinstance(x,dict) and x.get("app_name")==product),{})
-            title=row.get("app_title","")
+            title=row.get("app_title") or row.get("title") or ""
             data=row.get("metadata",{})
-            out["description"]=_text(data.get("description") or data.get("longDescription"))
+            out["description"]=_text(data.get("longDescription") or data.get("description"))
+            if out["description"].casefold().strip()==title.casefold().strip(): out["description"]=""
             out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
             slug=data.get("productSlug") or data.get("urlSlug")
             if isinstance(slug,str) and re.fullmatch(r"[a-zA-Z0-9_-]+",slug): out["url"]="https://store.epicgames.com/en-US/p/"+slug
@@ -74,9 +75,9 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
                     if out["screenshots"]: out["media_source"]="GOG catalog"
                     break
         except Exception: pass
-    if steam and title and not out["screenshots"]:
+    if steam and title and (not out["screenshots"] or not out["description"]):
         fallback=steam.lookup_title(title)
-        if fallback.get("screenshots"):
+        if not out["screenshots"] and fallback.get("screenshots"):
             out["screenshots"]=fallback["screenshots"]
             out["media_source"]="Steam"
         if not out["description"]: out["description"]=fallback.get("description","")

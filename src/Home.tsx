@@ -16,7 +16,7 @@ import {GogIntegrationPanel} from "./GogIntegrationPanel";
 import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {externalLibrary} from "./externalLibrary";
 import {useGogLaunch} from "./GogLaunchSetup";
-import {openGogInstallWizard} from "./GogDownloadPanel";
+
 import {useGogSpace} from "./useGogSpace";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
@@ -171,7 +171,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const install=useInstall(selected,snapshot);
  const gogLaunch=useGogLaunch(selected,getActiveUserId()||"",!!snapshot?.transfer);
  const nativeId=selected?.provider?gogLaunch.shortcutId:selected?.id;
- const gogSpace=useGogSpace(getActiveUserId()||"",selected?.provider==="gog"?selected.providerId:undefined,!grid&&!snapshot?.transfer&&gogLaunch.label==="Install");
+ const gogSpace=useGogSpace(getActiveUserId()||"",selected?.provider?selected.providerId:undefined,!grid&&!snapshot?.transfer&&gogLaunch.label==="Install",selected?.provider==="epic"?"epic":"gog");
  const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
@@ -384,10 +384,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic Games":"Steam"}</span>{!selected.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:selected.provider==="gog"?gogLaunch.label:"Install"}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId){unavailable();return;}if(selected.provider==="epic"){openGogInstallWizard(getActiveUserId()||"",selected.providerId,selected.title,"epic");return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+     {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:gogLaunch.label}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId){unavailable();return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
-     {(!selected.provider&&install.mode==="install"||selected.provider==="gog"&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
+     {(!selected.provider&&install.mode==="install"||selected.provider&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});},"Controller settings","morph-soft-focus")}
      {control({zone:"action",index:2},<MdSettings/>,()=>{if(!nativeId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(nativeId,anchor))nav("/library/app/"+nativeId);},"Game options","morph-soft-focus")}
     </div>

@@ -117,9 +117,9 @@ export async function availableGogProtonTools(
  * A partially successful attempt is recorded to prevent duplicate shortcuts.
  * No fallback directly writes Steam's in-memory shortcuts.vdf. */
 export async function configureGogPlay(
-  account:string,product:string,title:string,exeRelative:string
+  account:string,product:string,title:string,exeRelative:string,provider:"gog"|"epic"="gog"
 ):Promise<GogLaunchInfo>{
-  const state=await inspectGogLaunch(account,product);
+  const state=await inspectGogLaunch(account,product,provider);
   if(!state.ok||!state.install_dir)
     throw new Error(state.reason||"Completed GOG installation not found.");
   const exe=state.candidates.find(v=>v.relative===exeRelative);
@@ -135,7 +135,7 @@ export async function configureGogPlay(
 
   const executable=state.install_dir+"/"+exe.relative;
   const workingDirectory=executable.slice(0,executable.lastIndexOf("/"));
-  const key=account+":"+product;
+  const key=provider+":"+account+":"+product;
   const pending=pendingGogShortcuts.get(key);
   let appId=old?.app_id;
   if(appId===undefined){
@@ -155,13 +155,14 @@ export async function configureGogPlay(
     try{apps.SetShortcutLaunchOptions?.(appId,"");}
     catch(error){console.warn("[morphui] unable to set shortcut options",error);}
     const registered=await registerGogShortcut(
-      account,product,state.install_dir,exe.relative,appId);
+      account,product,state.install_dir,exe.relative,appId,provider);
     if(!registered.ok)
       throw new Error((registered.reason||"Steam shortcut could not be registered.")+
         " The Steam shortcut was created; retry Set up Play without restarting MorphUI to reuse it.");
     pendingGogShortcuts.delete(key);
   }
   if(!validShortcutId(appId))throw new Error("Stored Steam shortcut ID is invalid.");
+  if(provider==="epic"){if(!state.launch_options||!apps.SetShortcutLaunchOptions)throw Error("Epic authentication launch options unavailable.");await Promise.resolve(apps.SetShortcutLaunchOptions(appId,state.launch_options));}
   if(old?.ready)return state;
 
   if(typeof apps.SpecifyCompatTool!=="function")
@@ -176,9 +177,9 @@ export async function configureGogPlay(
     console.warn("[morphui] Proton compatibility assignment failed",error);
     throw new Error("Steam created the shortcut but rejected Proton configuration. Choose Proton in Steam Properties → Compatibility, then retry.");
   }
-  const result=await finalizeGogShortcut(account,product,appId,tool);
+  const result=await finalizeGogShortcut(account,product,appId,tool,provider);
   if(!result.ok)throw new Error(result.reason||"Could not save Proton configuration.");
-  return inspectGogLaunch(account,product);
+  return inspectGogLaunch(account,product,provider);
 }
 
 export function playGogShortcut(appId:number):boolean{

@@ -9,7 +9,7 @@ export type GogSteamShortcut={
 export type GogLaunchInfo={
   ok:boolean;reason?:string;
   status:"not-installed"|"downloaded"|"registered"|"ready";
-  install_dir?:string;candidates:GogExeCandidate[];
+  launch_options?:string;install_dir?:string;candidates:GogExeCandidate[];
   shortcut?:GogSteamShortcut|null;
 };
 export type InstalledGogProtonTool={
@@ -26,9 +26,9 @@ const inspect=callable<[string,string],GogLaunchInfo>("inspect_gog_launch");
 const register=callable<[string,string,string,string,number],Reply>("register_gog_shortcut");
 const finalize=callable<[string,string,number,string],Reply>("finalize_gog_shortcut");
 
-export const inspectGogLaunch=(account:string,product:string)=>inspect(account,product);
+export const inspectGogLaunch=(account:string,product:string,provider:"gog"|"epic"="gog")=>provider==="gog"?inspect(account,product):callable<[string,string],GogLaunchInfo>("inspect_epic_launch")(account,product);
 export const registerGogShortcut=(
-  account:string,product:string,installDir:string,exeRelative:string,appId:number
-)=>register(account,product,installDir,exeRelative,appId);
-export const finalizeGogShortcut=(account:string,product:string,appId:number,tool:string)=>
-  finalize(account,product,appId,tool);
+  account:string,product:string,installDir:string,exeRelative:string,appId:number,provider:"gog"|"epic"="gog"
+)=>(provider==="gog"?register:callable<[string,string,string,string,number],Reply>("register_epic_shortcut"))(account,product,installDir,exeRelative,appId);
+export const finalizeGogShortcut=(account:string,product:string,appId:number,tool:string,provider:"gog"|"epic"="gog")=>
+  (provider==="gog"?finalize:callable<[string,string,number,string],Reply>("finalize_epic_shortcut"))(account,product,appId,tool);

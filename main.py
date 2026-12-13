@@ -253,6 +253,17 @@ class Plugin:
             self._epic_install = bundled("epic_install")
         return self._epic_install
 
+    async def inspect_epic_launch(self, account_id: str, product_id: str):
+        return await asyncio.to_thread(bundled("epic_launch").inspect, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id)
+
+    async def register_epic_shortcut(self, account_id: str, product_id: str, install_dir: str, relative: str, app_id: int):
+        return await asyncio.to_thread(bundled("epic_launch").save, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id, app_id, relative)
+
+    async def finalize_epic_shortcut(self, account_id: str, product_id: str, app_id: int, tool: str):
+        state=await self.inspect_epic_launch(account_id, product_id)
+        if not state.get("shortcut"): return {"ok":False,"reason":"Epic shortcut not registered."}
+        return await asyncio.to_thread(bundled("epic_launch").save, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id, app_id, state["shortcut"]["relative"], tool)
+
     async def preflight_epic_install(self, account_id: str, product_id: str):
         return await asyncio.to_thread(self._epic_installer().preflight, self._epic_provider(), self._gog_installer(), account_id, product_id)
 
