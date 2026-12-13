@@ -1,5 +1,4 @@
 import html
-from html.parser import HTMLParser
 import logging
 import json
 import re
@@ -116,25 +115,30 @@ def parse(data, appid):
     return result
 
 
-class StorePage(HTMLParser):
-    def __init__(self, appid):
-        super().__init__()
-        self.appid = appid
-        self.description = ""
-        self.images = []
+def page_parser(appid):
+    # Some bundled Python runtimes omit the HTML parser.
+    from html.parser import HTMLParser
 
-    def handle_starttag(self, tag, attrs):
-        fields = dict(attrs)
-        if tag == "meta" and fields.get("property") == "og:description":
-            self.description = clean(fields.get("content"))
-        if tag in ("a", "img"):
-            for key in ("data-screenshot", "href", "src"):
-                url = fields.get(key)
-                if screenshot(url) and re.search(
-                    rf"/apps/{self.appid}/(?:[^/]+/)*ss_[^/]+[.](jpg|png|webp)$",
-                    urlparse(url).path, re.I):
-                    self.images.append(url)
-                    break
+    class StorePage(HTMLParser):
+        def __init__(self, appid):
+            super().__init__()
+            self.appid = appid
+            self.description = ""
+            self.images = []
+
+        def handle_starttag(self, tag, attrs):
+            fields = dict(attrs)
+            if tag == "meta" and fields.get("property") == "og:description":
+                self.description = clean(fields.get("content"))
+            if tag in ("a", "img"):
+                for key in ("data-screenshot", "href", "src"):
+                    url = fields.get(key)
+                    if screenshot(url) and re.search(
+                        rf"/apps/{self.appid}/(?:[^/]+/)*ss_[^/]+[.](jpg|png|webp)$",
+                        urlparse(url).path, re.I):
+                        self.images.append(url)
+                        break
+    return StorePage(appid)
 
 
 def fetch(url):
@@ -163,13 +167,13 @@ def lookup(appid):
         logging.getLogger("MorphUI").warning("Steam metadata %s: %s", appid, exc)
     if retry and (not result.get("description") or not result.get("screenshots")):
         try:
-            page = StorePage(appid)
+            page = page_parser(appid)
             page.feed(fetch(f"https://store.steampowered.com/app/{appid}/?l=english"))
             if not result.get("description") and page.description:
                 result["description"] = page.description
             if not result.get("screenshots") and page.images:
                 result["screenshots"] = list(dict.fromkeys(page.images))[:12]
-        except (OSError, ValueError) as exc:
+        except (ImportError, OSError, ValueError) as exc:
             logging.getLogger("MorphUI").warning("Steam page %s: %s", appid, exc)
     ttl = 3600 if result.get("description") and result.get("screenshots") else 120
     with _lock:

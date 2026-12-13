@@ -7,7 +7,7 @@ import {
 import { MdSystemUpdate } from "react-icons/md";
 import {withRequestTimeout as limited} from "./requestDeadline";
 
-const ACTIVE_UI="0.1.21";
+const ACTIVE_UI="0.1.22";
 const PENDING="morphui.restartOffer";
 function pendingVersion(){
  try{
@@ -52,10 +52,11 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
   const [busy,setBusy]=useState(false);
   const [offer,setOffer]=useState(false);
   useEffect(()=>{
-    let active=true,timer=0;
+    let active=true,timer=0,failures=0;
     const poll=async()=>{
       try{
-        const v=await limited(getVersion());
+        const v=await limited(getVersion(),3000);
+        failures=0;
         if(!active)return;
         setInstalled(v.version||"Unknown");
         if(pending&&v.version===pending){
@@ -65,7 +66,14 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
           setMessage("Installed "+v.version+". Restart Decky below if Home still shows the previous layout.");
           return;
         }
-      }catch{if(active&&!pending)setInstalled("Unavailable");}
+      }catch{
+        if(!active)return;
+        setInstalled("Backend unavailable");
+        if(!pending){
+          if(++failures<4)timer=window.setTimeout(poll,1500);
+          return;
+        }
+      }
       if(active&&pending){
         if(pendingVersion()===pending)timer=window.setTimeout(poll,2500);
         else setPending("");

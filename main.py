@@ -42,7 +42,23 @@ def bundled(name):
 hltb = bundled("hltb")
 protondb = bundled("protondb")
 system_status = bundled("system_status")
-store_metadata = bundled("store_metadata")
+# Optional Store dependencies must never prevent Decky from starting the plugin.
+_store = None
+
+def lookup_store(appid):
+    global _store
+    if _store is None:
+        try:
+            _store = bundled("store_metadata")
+        except Exception:
+            log.exception("Store metadata unavailable, keeping Home and settings active")
+            return {}
+    try:
+        return _store.lookup(appid)
+    except Exception:
+        log.exception("Store lookup failed for %s", appid)
+        return {}
+
 cache_root = Path(os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.environ.get("DECKY_PLUGIN_SETTINGS_DIR") or str(BASE))
 hltb_service = hltb.HltbService(cache_root / "hltb.json")
 proton_service = protondb.ProtonDBService(cache_root / "proton.json")
@@ -58,7 +74,7 @@ class Plugin:
         return await asyncio.to_thread(proton_service.get, appid)
 
     async def get_store_metadata(self, appid):
-        return await asyncio.to_thread(store_metadata.lookup, appid)
+        return await asyncio.to_thread(lookup_store, appid)
 
     async def get_settings(self):
         return read_settings()
