@@ -2,16 +2,9 @@ import type {LibraryGame} from "./steam";
 import type {Point,Direction} from "./navigation";
 
 export const tabs=["All Games","Installed","Steam","Non-Steam","GOG","Favorites"];
-export const sorts=["Name A–Z","Name Z–A","Last played","Playtime"];
 export const availability=["All","Installed","Not installed"];
-export const alphabet="#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-const compare=new Intl.Collator("en",{numeric:true,sensitivity:"base"});
-export function initial(title:string){
- const letter=title.trim().normalize("NFD").charAt(0).toUpperCase();
- return /^[A-Z]$/.test(letter)?letter:"#";
-}
-export function collection(games:LibraryGame[],tab:number,filter:number,sort:number){
- const result=games.filter(g=>{
+export function collection(games:LibraryGame[],tab:number,filter:number){
+ return games.filter(g=>{
   if(filter===1&&!g.installed||filter===2&&g.installed)return false;
   switch(tab){
    case 1:return g.installed;
@@ -21,12 +14,6 @@ export function collection(games:LibraryGame[],tab:number,filter:number,sort:num
    case 5:return g.favorite;
    default:return true;
   }
- });
- return result.sort((a,b)=>{
-  const name=alphabet.indexOf(initial(a.title))-alphabet.indexOf(initial(b.title))||compare.compare(a.title,b.title);
-  if(sort===2)return b.lastPlayed-a.lastPlayed||name;
-  if(sort===3)return b.playtimeMinutes-a.playtimeMinutes||name;
-  return sort===1?-name:name;
  });
 }
 export function gridMove(p:Point,d:Direction,n:number,selected:number,tab:number,letters:number[],current:number):Point|null{

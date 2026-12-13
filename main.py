@@ -67,6 +67,9 @@ class Plugin:
     async def get_system_status(self):
         return await asyncio.to_thread(system_status.get_system_status)
 
+    async def hltb_cached_bulk(self, games):
+        return await asyncio.to_thread(hltb_service.cached_bulk, games)
+
     async def get_hltb(self, appid, title):
         return await asyncio.to_thread(hltb_service.lookup, appid, title)
 

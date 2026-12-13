@@ -138,4 +138,14 @@ export const HOME_CSS=`
 .morph-home .morph-letters span{opacity:.35}
 .morph-home .morph-letters .morph-current{color:var(--morph-accent);font-weight:700}
 .morph-home .morph-letters .morph-control.morph-focused{outline:none;background:white;color:#101316}
+.morph-home .morph-grid-row{align-items:center}
+.morph-home .morph-control.morph-tile{flex-direction:column;background:none;overflow:visible;outline:none}
+.morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:#1a222e;width:100%;height:min(17.8cqw,31.5vh);border-radius:.85cqw}
+.morph-home .morph-tile:is(.morph-focused,:focus-visible) .morph-tile-art{outline:1px solid white;outline-offset:2px}
+.morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;width:100%;height:4vh;padding-top:.45vh;font-size:min(.97cqw,1.65vh);white-space:nowrap}
+.morph-home .morph-tile-info span{display:flex;align-items:center;gap:.22cqw}
+.morph-home .morph-tile-info svg{font-size:1.16em}
+.morph-home .morph-letters{right:0;width:4.15cqw;touch-action:none;user-select:none;cursor:pointer}
+.morph-home .morph-letters>*{pointer-events:none}
+.morph-home .morph-letters .morph-preview{position:absolute;right:4.4cqw;top:45%;background:#101820;padding:.4em;font-size:3cqw;border-radius:.5cqw}
 `;

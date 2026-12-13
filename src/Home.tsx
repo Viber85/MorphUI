@@ -1,4 +1,9 @@
-import {tabs,sorts,availability,collection,alphabet,initial,gridMove} from "./libraryGrid";
+import {Menu,MenuItem,showContextMenu} from "@decky/ui";
+import {SORT_OPTIONS,sortLabel,sortForTab,type HomeSort} from "./homeSort";
+import {GridInfo,useGridInfo} from "./GridInfo";
+import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
+import type {PointerEvent as RailEvent} from "react";
+import {tabs,availability,collection,gridMove} from "./libraryGrid";
 import {MdCheckCircle,MdFilterList,MdSort} from "react-icons/md";
 import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
 import {useSteamDownloads} from "./useSteamDownloads";
@@ -47,7 +52,7 @@ const sameGames=(a:LibraryGame[],b:LibraryGame[])=>JSON.stringify(a)===JSON.stri
 export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
- const [tab,setTab]=useState(0),[sort,setSort]=useState(0),[availabilityIndex,setAvailability]=useState(0);
+ const [tab,setTab]=useState(0),[orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
  const [libraryId,setLibraryId]=useState<number>();
  const [topRow,setTopRow]=useState(0);
  const scroll=useRef<HTMLDivElement>(null);
@@ -71,14 +76,43 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const {device,time}=useStatus();
  useEffect(()=>{const refresh=()=>{try{const next=getLibraryGames();setGames(old=>sameGames(old,next)?old:next);}catch(e){console.warn("[MorphUI] Steam library unavailable",e);}};refresh();const t=window.setInterval(refresh,5000);return()=>clearInterval(t);},[]);
  const filtered=useMemo(()=>games.filter(g=>!g.nonSteam&&(filter!==0||g.installed)),[games,filter]);
- const list=useMemo(()=>library?collection(games,tab,availabilityIndex,sort):[],[games,library,tab,availabilityIndex,sort]);
+ const sort=sortForTab({id:tabs[tab],title:tabs[tab]},orders);
+ const alphabet=alphabetLetters(sort==="alphabetical-desc");
+ const matches=useMemo(()=>library?collection(games,tab,availabilityIndex):[],[games,library,tab,availabilityIndex]);
+ const {ordered:list,notice}=useGridInfo(matches,sort,grid,topRow);
+ const showSort=()=>{
+  const anchor=root.current?.querySelector('[data-morph-zone="tools"][data-morph-index="1"]');
+  if(!anchor)return;
+  showContextMenu(<Menu label="Sort games">{SORT_OPTIONS.map(o=>
+   <MenuItem key={o.id} selected={sort===o.id} onSelected={()=>{
+    setOrders(old=>({...old,[tabs[tab]]:o.id}));
+    setLibraryId(undefined);setTopRow(0);
+    if(scroll.current)scroll.current.scrollTop=0;
+    setRequest({zone:"cover",index:0});
+   }}>{o.label}</MenuItem>)}</Menu>,anchor);
+ };
  const cursor=Math.max(0,list.findIndex(g=>g.id===libraryId));
  const visible=grid?list:library?list.slice(cursor,cursor+1):filtered.slice(0,limit);
+ const targets=useMemo(()=>firstGameByLetter(list),[list]);
  const starts=useMemo(()=>{
   const map=new Map<number,number>();
-  if(sort<2)list.forEach((g,i)=>{const k=alphabet.indexOf(initial(g.title));if(!map.has(k))map.set(k,i);});
+  if(sort.startsWith("alphabetical"))alphabet.forEach((letter,i)=>{
+   const index=targets.get(letter);if(index!==undefined)map.set(i,index);
+  });
   return map;
- },[list,sort]);
+ },[targets,sort]);
+ const drag=useRef<number|null>(null);
+ const [preview,setPreview]=useState<string|null>(null);
+ function scrub(e:RailEvent<HTMLDivElement>,finish=false){
+  if(e.pointerId!==drag.current)return;
+  e.preventDefault();e.stopPropagation();
+  const box=e.currentTarget.getBoundingClientRect();
+  const letter=letterAtRailPosition(e.clientY,box.top,box.height,alphabet);
+  const target=letter&&nearestPopulatedLetter(letter,alphabet,targets);
+  if(!finish){setPreview(target);return;}
+  drag.current=null;setPreview(null);
+  if(target)jump(targets.get(target)!);
+ }
  const selectedIndex=grid?cursor:Math.max(0,visible.findIndex(g=>g.id===id));const selected=visible[selectedIndex];
  useEffect(()=>{
   const tile=root.current?.querySelector<HTMLElement>(".morph-selected");
@@ -139,7 +173,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>{
   if(!library)return;
   if(!grid&&(!selected||selected.id!==libraryId)){enterGrid(tab,true);return;}
-  if(grid&&focus.zone==="cover"&&focus.index>=list.length&&!request)jump(Math.max(0,list.length-1));
+  if(grid&&focus.zone==="cover"&&!request&&list.length&&focus.index!==cursor)jump(cursor);
+  if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
  const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
@@ -178,6 +213,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   preferredFocus={p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={activate}
+  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();showSort();}:undefined}
+  onOptionsActionDescription={grid?"Sort games":undefined}
   onCancelButton={library?e=>{e.preventDefault();e.stopPropagation();if(grid)home();else enterGrid(tab,true);}:undefined}
   onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
     let i=(tab+step+tabs.length)%tabs.length;if(i===4)i+=step;changeTab(i);return;}
@@ -233,9 +270,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"tools",index:0},<><MdFilterList/>{availabilityIndex?availability[availabilityIndex]:"Filter"}</>,()=>{
      setAvailability((availabilityIndex+1)%3);setLibraryId(undefined);setTopRow(0);if(scroll.current)scroll.current.scrollTop=0;
     },"Cycle installation filter")}
-    {control({zone:"tools",index:1},<><MdSort/>{sorts[sort]}</>,()=>{
-     setSort((sort+1)%sorts.length);setLibraryId(undefined);setTopRow(0);if(scroll.current)scroll.current.scrollTop=0;
-    },"Change sort order")}
+    {notice&&<span>{notice}</span>}
+    {control({zone:"tools",index:1},<><MdSort/>{sortLabel(sort)}</>,showSort,"Sort games")}
    </div>
    <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.floor(el.scrollTop*2/el.clientHeight));}}>
     {!list.length&&<p>No games match this filter.</p>}
@@ -244,15 +280,20 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
      <div key={row} className="morph-grid-row" style={{position:"absolute",left:0,right:0,top:row*37.5+"vh"}}>
      {list.slice(row*7,row*7+7).map((g,j)=>{
       const data=downloads.get(g.id);
-      return control({zone:"cover",index:row*7+j},<>
+      return control({zone:"cover",index:row*7+j},<><span className="morph-tile-art">
        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title} fallback={<span>{g.title}</span>}/>
        {data?.transfer?<DownloadCard snapshot={data} selected={false}/>:g.installed&&<MdCheckCircle className="morph-check" aria-label="Installed"/>}
-      </>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>setLibraryId(g.id));
+      </span><GridInfo game={g}/></>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>setLibraryId(g.id));
      })}</div>)}
     </div>
    </div>
-   {starts.size>0&&<div className="morph-letters">{alphabet.map((letter,i)=>starts.has(i)?
-    control({zone:"letter",index:i},letter,()=>jump(starts.get(i)!),"Jump to "+letter,initial(selected?.title??"")===letter?"morph-current":""):
+   {starts.size>0&&<div className="morph-letters"
+    onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;drag.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);scrub(e);}}
+    onPointerMove={e=>scrub(e)} onPointerUp={e=>scrub(e,true)}
+    onLostPointerCapture={()=>{drag.current=null;setPreview(null);}}>
+    {preview&&<b className="morph-preview">{preview}</b>}
+    {alphabet.map((letter,i)=>starts.has(i)?
+    control({zone:"letter",index:i},letter,()=>jump(starts.get(i)!),"Jump to "+letter,(preview??initial(selected?.title??""))===letter?"morph-current":""):
     <span key={letter}>{letter}</span>)}</div>}
   </section>:<>
   <div className="morph-carousel-wrap">

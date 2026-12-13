@@ -1,8 +1,10 @@
+import {sortGames} from "../src/homeSort.ts";
+import {letterForTitle as initial} from "../src/libraryAlphabet.ts";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {collection,gridMove,initial} from "../src/libraryGrid.ts";
+import {collection,gridMove} from "../src/libraryGrid.ts";
 const games=[{title:"Z",installed:true,lastPlayed:4,playtimeMinutes:1},{title:"A",favorite:true,lastPlayed:2,playtimeMinutes:3},{title:"É",nonSteam:true,lastPlayed:1,playtimeMinutes:2}];
-const titles=(tab,filter=0,sort=0)=>collection(games,tab,filter,sort).map(g=>g.title).join("");
+const titles=(tab,filter=0,sort=0)=>sortGames(collection(games,tab,filter),["alphabetical","alphabetical-desc","recent","most-played"][sort]).map(g=>g.title).join("");
 test("library tabs and install filter include both installed and uninstalled games",()=>{
  assert.deepEqual([0,1,2,3,4,5].map(t=>titles(t)),["AÉZ","Z","AZ","É","","A"]);
  assert.equal(titles(2,2),"A");
