@@ -174,6 +174,23 @@ class Plugin:
         except OSError:
             return False
 
+    async def external_game_art(self, title: str):
+        # Same title matching and cache, no invented Steam AppID.
+        if not isinstance(title, str) or not 2 <= len(title.strip()) <= 180:
+            return {"status": "invalid", "cover": None, "hero": None}
+        if _read_art_preferences().get("steamgriddb_enabled", True) is not True:
+            return {"status": "disabled", "cover": None, "hero": None}
+        try:
+            provider = _load_steamgriddb()
+            key = provider.read_key(_steamgriddb_config_dir())
+            if not key:
+                return {"status": "unavailable", "cover": None, "hero": None}
+            if not hasattr(self, "_steamgriddb_service"):
+                self._steamgriddb_service = provider.ArtworkService(_steamgriddb_cache_path())
+            return await asyncio.to_thread(self._steamgriddb_service.lookup, title, key)
+        except Exception:
+            return {"status": "unavailable", "cover": None, "hero": None}
+
     async def steamgriddb_art(self, appid: int, title: str, non_steam: bool):
         """Only missing artwork for Steam games; read-only Steam library."""
         if type(appid) is not int or not (1 <= appid <= 0xffffffff) or \
@@ -208,6 +225,9 @@ class Plugin:
 
     async def connect_epic_account(self, account_id: str, code: str):
         return await asyncio.to_thread(self._epic_provider().connect, account_id, code)
+
+    async def get_epic_library(self, account_id: str):
+        return await asyncio.to_thread(self._epic_provider().library, account_id)
 
     async def sync_epic_library(self, account_id: str):
         return await asyncio.to_thread(self._epic_provider().sync, account_id)

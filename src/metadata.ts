@@ -16,7 +16,7 @@ const cache=new Map<number,{value:Metadata,at:number}>();
 export function useMetadata(game:LibraryGame|undefined){
  const [state,setState]=useState<{id:number,value:Metadata}|null>(null);
  useEffect(()=>{
-  if(!game)return;
+  if(!game||game.provider)return;
   const id=game.id;
   const old=cache.get(id);let live=true;let value:Metadata=old?.value??{};
   setState({id,value});

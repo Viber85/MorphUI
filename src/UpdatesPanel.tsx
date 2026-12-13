@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { callable } from "@decky/api";
 import {
-  ButtonItem, ToggleField, ConfirmModal, Field, Navigation,
+  ButtonItem, ConfirmModal, Field, Navigation,
   PanelSection, PanelSectionRow, showModal,
 } from "@decky/ui";
 import { MdSystemUpdate } from "react-icons/md";
 import {withRequestTimeout as limited} from "./requestDeadline";
 
-const ACTIVE_UI="0.1.43";
+const ACTIVE_UI="0.1.44";
 const PENDING="morphui.restartOffer";
 function pendingVersion(){
  try{
@@ -37,12 +37,6 @@ const loader = ():Loader|null => (window as Window & {DeckyBackend?:Loader}).Dec
 const checkUpdates = callable<[], UpdateInfo>("check_updates");
 const validateReleases = callable<[string], UpdateInfo>("validate_github_releases");
 const getVersion = callable<[],{version:string;error?:string}>("get_installed_version");
-function RestartOption({onChange}:{onChange:(v:boolean)=>void}){
-  const [enabled,setEnabled]=useState(true);
-  return <ToggleField label="Offer Decky restart after install" checked={enabled}
-    description="Reopen MorphUI Updates after installation to confirm. No automatic restart."
-    onChange={v=>{setEnabled(v);onChange(v);}}/>;
-}
 export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
   const [installed,setInstalled] = useState("Loading…");
   const [checking,setChecking] = useState(false);
@@ -63,7 +57,8 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
           rememberOffer("");
           setPending("");
           setOffer(true);
-          setMessage("Installed "+v.version+". Restart Decky below if Home still shows the previous layout.");
+          setMessage("Installed "+v.version+". Reload MorphUI to apply the update.");
+          const modal=showModal(<ConfirmModal strTitle="Update installed" strOKButtonText="Reload MorphUI" onCancel={()=>modal.Close()} onOK={()=>{modal.Close();const host=loader();if(host?.callable)void host.callable("loader/reload_plugin")("MorphUI").catch(()=>setMessage("Reload failed. Use Reload MorphUI below."));}}>The update is installed. Reload only MorphUI, not Decky.</ConfirmModal>);
           return;
         }
       }catch{
@@ -104,7 +99,7 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
     </ConfirmModal>);
   };
 
-  const requestInstall = (release:GithubRelease,offerRestart:boolean) => {
+  const requestInstall = (release:GithubRelease) => {
     if(!release.sha256) {
       setManual(release.asset_url);
       setMessage("GitHub has not published a SHA-256 digest. Use manual Decky ZIP install.");
@@ -120,8 +115,8 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
       const install=host.callable("utilities/install_plugin");
       if(typeof install !== "function") throw new Error("Missing install route");
       setMessage("Update request sent to Decky. Confirm installation in its dialog.");
-      rememberOffer(offerRestart?release.version:"");
-      setPending(offerRestart?release.version:"");
+      rememberOffer(release.version);
+      setPending(release.version);
       setOffer(false);
       void install(release.asset_url,"MorphUI",release.version,release.sha256,2)
         .catch((e:unknown)=>{
@@ -135,11 +130,10 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
   };
 
   const confirm = (release:GithubRelease) => {
-    let offerRestart=true;
     const modal=showModal(
       <ConfirmModal strTitle={"MorphUI "+release.tag}
         strOKButtonText="Install" onCancel={()=>modal.Close()}
-        onOK={()=>{modal.Close();requestInstall(release,offerRestart);}}>
+        onOK={()=>{modal.Close();requestInstall(release);}}>
         <div style={{padding:10}}>
           <div style={{fontSize:13,marginBottom:8}}>
             New development version available. Decky will download and validate the ZIP before updating.
@@ -147,9 +141,7 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
           <div style={{fontSize:12,whiteSpace:"pre-wrap",maxHeight:210,overflowY:"auto"}}>
             {release.notes}
           </div>
-          <div style={{fontSize:12,marginTop:10}}>
-            <RestartOption onChange={v=>{offerRestart=v;}}/>
-          </div>
+
         </div>
       </ConfirmModal>
     );
@@ -199,6 +191,7 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
         <MdSystemUpdate style={{marginRight:8}} />{checking?"Checking GitHub…":"Check for updates"}
       </ButtonItem>
     </div>
+    <div className="gl-update-action"><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(false)}>{offer?"Reload MorphUI to apply update":"Reload MorphUI"}</ButtonItem></div>
     <div className="gl-update-info" role="status"><span>Update status</span><p>{message}</p></div>
     {manual&&<div className="gl-update-info"><span>Manual ZIP install</span><p>{manual}</p></div>}
     <div className="gl-update-action">
@@ -218,7 +211,7 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
       </ButtonItem>
     </PanelSectionRow>
     <PanelSectionRow><Field label="Update status" description={message}/></PanelSectionRow>
-    <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(false)}>Reload MorphUI</ButtonItem></PanelSectionRow>
+    <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(false)}>{offer?"Reload MorphUI to apply update":"Reload MorphUI"}</ButtonItem></PanelSectionRow>
     <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(true)}>{offer?"Restart Decky to apply update":"Restart Decky"}</ButtonItem></PanelSectionRow>
     {manual && <PanelSectionRow><Field label="Manual ZIP install" description={manual}/></PanelSectionRow>}
     <PanelSectionRow><ButtonItem layout="below"

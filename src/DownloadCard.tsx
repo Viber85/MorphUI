@@ -32,6 +32,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
  const resumable=transfer?.phase==="paused"||transfer?.phase==="queued";
  const launch=()=>{
   if(!game||transfer||lock.current===game.id)return;
+  if(game.provider){notice("Installation for this store is not available yet.");return;}
   if(mode==="play"){play({...game,installed:true});return;}
   const result=openSteamInstallWizard(game.id,game.nonSteam);
   if(!result.opened){notice("Steam could not open the installation dialog.");return;}

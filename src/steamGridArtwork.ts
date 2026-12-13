@@ -10,6 +10,7 @@ export type ArtworkReply = {
 };
 
 const queryArt=callable<[number,string,boolean],ArtworkReply>("steamgriddb_art");
+const queryExternal=callable<[string],ArtworkReply>("external_game_art");
 const inFlight=new Map<string,Promise<ArtworkReply>>();
 const results=new Map<string,{value:ArtworkReply;until:number}>();
 const empty:ArtworkReply={status:"unavailable",cover:null,hero:null};
@@ -30,14 +31,14 @@ export function clearArtworkLookupCache(){
 }
 
 export function getMissingSteamArt(game:LibraryGame):Promise<ArtworkReply>{
-  if(game.nonSteam||!Number.isSafeInteger(game.id)||game.id<=0||!game.title.trim())
+  if((!game.provider&&(game.nonSteam||!Number.isSafeInteger(game.id)||game.id<=0))||!game.title.trim())
     return Promise.resolve(empty);
   const key=game.id+":"+game.title.trim().toLowerCase();
   const cached=results.get(key);
   if(cached && cached.until>Date.now())return Promise.resolve(cached.value);
   const existing=inFlight.get(key);
   if(existing)return existing;
-  const job=queryArt(game.id,game.title,false).then(reply=>{
+  const job=(game.provider?queryExternal(game.title):queryArt(game.id,game.title,false)).then(reply=>{
     const safe:ArtworkReply=reply&&typeof reply==="object"?
       {status:String(reply.status||"unavailable"),
         cover:typeof reply.cover==="string"?reply.cover:null,

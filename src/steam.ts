@@ -5,6 +5,8 @@ import {readNativeSortFields} from "./nativeSortFields";
 
 export interface LibraryGame {
   id: number;
+  provider?: "gog"|"epic";
+  providerId?: string;
   title: string;
   installed: boolean;
   favorite: boolean;
@@ -209,6 +211,7 @@ export function hasLibraryStore(): boolean {
  * also picks up freshly configured SteamGridDB/Steam custom artwork.
  */
 export function heroCandidates(game: LibraryGame): string[] {
+  if(game.provider)return artList(game.hero);
   const store = globals().appStore as AnyObject | undefined;
   const details = (window as any).appDetailsStore as AnyObject | undefined;
   const overview = store?.GetAppOverviewByAppID?.(game.id);
@@ -265,6 +268,7 @@ export function logoCandidates(game: LibraryGame): string[] {
   return [...new Set(candidates)];
 }
 export function posterCandidates(game:LibraryGame): string[] {
+  if(game.provider)return artList(game.poster);
   const store = globals().appStore as AnyObject | undefined;
   const overview = store?.GetAppOverviewByAppID?.(game.id);
   const out:string[]=[];
@@ -276,6 +280,7 @@ export function posterCandidates(game:LibraryGame): string[] {
   return [...new Set(out)];
 }
 export function openDetails(game: LibraryGame): void {
+  if(game.provider)return;
   Navigation.Navigate("/library/app/"+game.id);
 }
 /** Steam's native game page owns install flows (download target, language,
@@ -284,6 +289,7 @@ export function gameActionLabel(game: LibraryGame): "Play" | "Install" {
   return game.installed ? "Play" : "Install";
 }
 export function play(game: LibraryGame): void {
+  if(game.provider)return;
   // Not installed: hand off to native Steam/Unifideck details so the real
   // install wizard can select a location and validate entitlements. The
   // dashboard does not claim installation has started until Steam does.

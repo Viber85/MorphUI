@@ -119,3 +119,12 @@ def disconnect(account):
             return {"ok": True}
         except (EpicError, OSError):
             return {"ok": False, "reason": "Could not delete Epic credentials."}
+
+
+def library(account):
+    with _LOCK:
+        if not status(account).get("connected"):
+            return {"ok": False, "games": []}
+        cache = _read(_folder(account) / "morph-library.json")
+        rows = cache.get("games", []) if isinstance(cache, dict) else []
+        return {"ok": True, "games": rows if isinstance(rows, list) else []}

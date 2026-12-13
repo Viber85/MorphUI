@@ -1,7 +1,7 @@
 import type {LibraryGame} from "./steam";
 import type {Point,Direction} from "./navigation";
 
-export const tabs=["All Games","Installed","Steam","Non-Steam","GOG","Favorites"];
+export const tabs=["All Games","Installed","Steam","Non-Steam","GOG","Favorites","Epic"];
 export const availability=["All","Installed","Not installed"];
 export function collection(games:LibraryGame[],tab:number,filter:number){
  return games.filter(g=>{
@@ -9,8 +9,9 @@ export function collection(games:LibraryGame[],tab:number,filter:number){
   switch(tab){
    case 1:return g.installed;
    case 2:return !g.nonSteam;
-   case 3:return g.nonSteam;
-   case 4:return false;
+   case 3:return g.nonSteam&&!g.provider;
+   case 4:return g.provider==="gog";
+   case 6:return g.provider==="epic";
    case 5:return g.favorite;
    default:return true;
   }
