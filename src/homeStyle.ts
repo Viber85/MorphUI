@@ -23,10 +23,10 @@ export const HOME_CSS=`
 .morph-home .morph-status small{font-size:clamp(10px,1.008cqw,15.84px);white-space:nowrap;margin-right:-.6cqw}
 .morph-home .morph-status img{width:1.9cqw;height:1.9cqw;border-radius:50%}
  .morph-home{--rail-motion:220ms cubic-bezier(.22,1,.36,1);--rail-extra:clamp(124px,10.8vw,210px);--shift:0px}
-.morph-home.morph-active-home:has(.morph-rail[aria-expanded="true"]){--shift:var(--rail-extra)}
+.morph-home:not(.morph-integrations-open):has(.morph-rail[aria-expanded="true"]){--shift:var(--rail-extra)}
 .morph-home .morph-main{--cover-start:9.8cqw;position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;transition:left var(--rail-motion)}
 .morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:4.65vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
-.morph-home.morph-active-home .morph-rail[aria-expanded="true"]{background:#0d131a}
+.morph-home:not(.morph-integrations-open) .morph-rail[aria-expanded="true"]{background:#0d131a}
 .morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(16.8px,2.16vw,32.8px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
 .morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
 .morph-home .morph-rail .morph-power{margin-top:auto}
@@ -114,7 +114,7 @@ export const HOME_CSS=`
 .morph-home .morph-status .morph-battery-control svg{transform:rotate(90deg)}
 .morph-home h1 span{display:inline-block;width:max-content;max-width:none;white-space:nowrap}
 .morph-home .morph-label{pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity 140ms ease,transform var(--rail-motion);white-space:nowrap;font-size:clamp(14px,1.35vw,25px);font-weight:400}
-.morph-home.morph-active-home .morph-rail[aria-expanded="true"] .morph-label{opacity:1;transform:none;transition:opacity 150ms ease 50ms,transform var(--rail-motion)}
+.morph-home:not(.morph-integrations-open) .morph-rail[aria-expanded="true"] .morph-label{opacity:1;transform:none;transition:opacity 150ms ease 50ms,transform var(--rail-motion)}
 .morph-home .morph-hints{display:none;position:absolute;right:9.15vw;bottom:0;height:7.25vh;align-items:center;gap:3.8vw;font-size:clamp(11px,.95vw,21px);pointer-events:none}
 .morph-home.morph-active-home .morph-hints,.morph-home .morph-hints span{display:flex;align-items:center;gap:.45vw}
 .morph-home.morph-active-home .morph-hints{gap:3.8vw}
