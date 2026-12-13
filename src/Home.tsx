@@ -1,3 +1,5 @@
+import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
+import {useSteamDownloads} from "./useSteamDownloads";
 import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
@@ -6,7 +8,7 @@ import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigati
 import {MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
-import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,play,openDetails,type LibraryGame,getActiveUserId} from "./steam";
+import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,openDetails,type LibraryGame,getActiveUserId} from "./steam";
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
 import {statusAbove,nextPoint,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
@@ -76,22 +78,32 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const setSelection=(g:LibraryGame)=>{
   if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
   setId(g.id);rememberedId=g.id;};
- const counts:Counts={rail:6,filter:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const downloads=useSteamDownloads(selected?.id??0);
+ const snapshot=selected?downloads.get(selected.id):undefined;
+ const install=useInstall(selected,snapshot);
+ const counts:Counts={transfer:snapshot?.transfer?2:0,rail:6,filter:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const activateFilter=(i:number)=>{if(i>1){unavailable();return;}rememberedFilter=i;setFilter(i);setFavorite(false);setLimit(36);};
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
-  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(p.zone!=="cover")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
+  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(p.zone!=="cover"&&p.zone!=="transfer")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
   return false;
  }
+ useEffect(()=>{
+  if(focus.zone!=="transfer"||snapshot?.transfer)return;
+  const frame=requestAnimationFrame(()=>focusPoint({zone:"cover",index:selectedIndex},GamepadButton.DIR_UP));
+  return ()=>cancelAnimationFrame(frame);
+ },[focus.zone,!!snapshot?.transfer,selectedIndex]);
+ const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
  function aboveCover(index:number){
   const home=root.current;
   const tile=home?.querySelector<HTMLElement>('[data-morph-zone="cover"][data-morph-index="'+index+'"]');
   if(!tile||!home)return;
-  const bounds=tile.getBoundingClientRect();
-  const next=tile.nextElementSibling;
-  const last=index===visible.length||!next||next.getBoundingClientRect().right>tile.parentElement!.getBoundingClientRect().right+1;
+  const card=tile.closest(".morph-cover")??tile;
+  const bounds=card.getBoundingClientRect();
+  const next=card.nextElementSibling;
+  const last=index===visible.length||!next||next.getBoundingClientRect().right>card.parentElement!.getBoundingClientRect().right+1;
   const centers=Array.from(home.querySelectorAll('[data-morph-zone="status"]'),el=>{
    const rect=el.getBoundingClientRect();
    return rect.left+rect.width/2;
@@ -160,7 +172,20 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </header>
   <div className="morph-carousel-wrap">
    <section className="morph-carousel" aria-label="Games">
-    {visible.map((g,i)=>control({zone:"cover",index:i},<Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title} fallback={<span className="morph-cover-name">{g.title}</span>}/>,()=>{setSelection(g);openDetails(g);},g.title,"morph-cover "+(i===selectedIndex?"morph-selected":""),()=>setSelection(g)))}
+    {visible.map((g,i)=>{
+     const data=downloads.get(g.id);
+     const active=i===selectedIndex;
+     return <div key={g.id} className={"morph-cover"+(active?" morph-selected":"")}>
+      {control({zone:"cover",index:i},
+        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title}
+          fallback={<span className="morph-cover-name">{g.title}</span>}/>,
+        ()=>{setSelection(g);if(data?.transfer){if(active)enterTransfer();return;}openDetails(g);},
+        data?.transfer?"Download controls":g.title,"morph-poster",()=>setSelection(g))}
+      {data?.transfer&&<DownloadCard snapshot={data} selected={active}
+        controls={active&&<DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel}
+          button={(index,icon,action,label)=>control({zone:"transfer",index},icon,action,label,"morph-transfer-button")}/>}/>}
+     </div>;
+    })}
     {!visible.length&&<p>No Steam games available.</p>}
    </section>
    {control({zone:"cover",index:visible.length},<>See all <MdChevronRight/></>,()=>nav("/library"),"See all games","morph-seeall")}
@@ -170,8 +195,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on Steam</span><ProtonDBBadge rating={meta.proton} appId={selected.id}/></div>
     <div className="morph-actions">
-     {control({zone:"action",index:0},<>{selected.installed?<MdPlayArrow/>:<MdDownload/>}{selected.installed?"Play":"Install"}</>,()=>play(selected),selected.installed?"Play":"Install","morph-primary")}
-     {!selected.installed&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
+     {control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+       snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
+       "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
+     {install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
      {control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
     </div>

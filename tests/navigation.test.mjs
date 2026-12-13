@@ -16,3 +16,11 @@ test("Up from the visible right edge targets the closest status icon even midway
  assert.deepEqual(up(100,1230,true),{zone:"status",index:4});
  assert.deepEqual(up(64,520,false),{zone:"filter",index:1});
 });
+test("download controls stay on the selected game",()=>{
+ const move=(zone,index,d)=>nextPoint({zone,index},d,{...c,transfer:2},3,1);
+ assert.deepEqual(move("cover",3,"down"),{zone:"transfer",index:0});
+ assert.deepEqual(move("transfer",0,"right"),{zone:"transfer",index:1});
+ assert.deepEqual(move("transfer",1,"up"),{zone:"cover",index:3});
+ assert.deepEqual(move("transfer",0,"down"),{zone:"action",index:0});
+ assert.equal(move("transfer",1,"right"),null);
+});

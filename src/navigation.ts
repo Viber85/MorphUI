@@ -1,5 +1,5 @@
 export type Direction="left"|"right"|"up"|"down";
-export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media";
+export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer";
 export type Point={zone:Zone,index:number};
 export type Counts=Record<Zone,number>;
 export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:number,above?:number):Point|null{
@@ -9,6 +9,13 @@ export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:nu
  if(p.zone==="rail")return d==="right"?v("cover",selected)??v("filter",filter):!h?step():null;
  if(p.zone==="filter")return d==="down"?v("cover",selected)??v("action",0):d==="right"&&p.index===c.filter-1?v("status",0):d==="left"&&p.index===0?v("rail",0):h?step():null;
  if(p.zone==="status")return d==="down"?v("cover",selected):d==="left"&&p.index===0?v("filter",c.filter-1):h?step():null;
+ if(p.zone==="transfer"){
+  if(d==="up")return v("cover",selected);
+  if(d==="down")return v("action",0);
+  return step();
+ }
+ if(c.transfer&&p.zone==="cover"&&p.index===selected&&d==="down")return v("transfer",0);
+ if(c.transfer&&p.zone==="action"&&p.index===0&&d==="up")return v("transfer",0);
  if(p.zone==="cover"&&d==="up"){
    const icon=above??(p.index===c.cover-1?c.status-1:undefined);
    return icon===undefined?v("filter",filter):v("status",icon)??v("filter",filter);

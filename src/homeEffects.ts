@@ -102,7 +102,7 @@ export function trackSelection(row:HTMLElement,tile:HTMLElement){
  };
  // Steam can scroll the focused tile flush against the edge after resizing.
  const settleUntil=performance.now()+550;
- const settle=()=>{if(performance.now()<settleUntil&&tile.matches(".morph-focused,:focus-visible"))reveal();};
+ const settle=()=>{if(performance.now()<settleUntil&&tile.querySelector(".morph-focused,:focus-visible"))reveal();};
  row.addEventListener("scrollend",settle);
  const timer=window.setTimeout(finish,210);
  return ()=>{

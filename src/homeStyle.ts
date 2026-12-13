@@ -33,11 +33,24 @@ export const HOME_CSS=`
 .morph-home .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);--cover-inset:6px;left:calc(var(--cover-start) - var(--cover-inset));right:2.5cqw;height:37vh;display:flex;gap:1cqw}
 .morph-home .morph-carousel{position:relative;display:flex;gap:.8cqw;min-width:0;flex:0 0 calc(82.25cqw + 2 * var(--cover-inset));height:100%;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px var(--cover-inset);scroll-padding-inline:var(--cover-inset);overflow-anchor:none}
 .morph-home .morph-carousel::-webkit-scrollbar{display:none}
-.morph-home .morph-cover{outline-width:1px;position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:#292d34;align-items:center;border-radius:1.3cqw}
+.morph-home .morph-cover{outline:1px solid transparent;outline-offset:2px;position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:#292d34;align-items:center;border-radius:1.3cqw}
 .morph-home .morph-cover.morph-selected{width:16.75cqw;height:34.85vh}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-carousel.morph-moving .morph-cover{transition:width 165ms cubic-bezier(.22,1,.36,1),height 165ms cubic-bezier(.22,1,.36,1)}
 }
+.morph-home .morph-cover:has(.morph-focused,:focus-visible){outline-color:white}
+.morph-home .morph-cover .morph-poster{position:absolute;inset:0;outline:none;border-radius:inherit}
+.morph-home .morph-transfer{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,.54);color:white}
+.morph-home .morph-fill{position:absolute;inset:0 auto 0 0;background:var(--morph-accent);opacity:.5}
+.morph-home .morph-stats{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:min(1.09cqw,1.9vh);font-variant-numeric:tabular-nums;line-height:1.4;font-weight:400;text-shadow:0 1px 2px #161616}
+.morph-home .morph-stats strong{font-size:1.5em;font-weight:700;line-height:1.2}
+.morph-home .morph-selected .morph-stats strong{margin-bottom:1vh}
+.morph-home .morph-stats span{font-weight:400;white-space:nowrap}
+.morph-home .morph-transfer-controls{position:absolute;left:0;right:0;bottom:1.7vh;display:flex;justify-content:center;gap:1.65cqw}
+.morph-home .morph-control.morph-transfer-button{width:min(3cqw,5.2vh);aspect-ratio:1;border:1px solid #fff;background:transparent;border-radius:50%;pointer-events:auto;font-size:1.55cqw;outline:none}
+.morph-home .morph-control.morph-transfer-button:is(.morph-focused,:focus-visible){background:rgba(255,255,255,.16);border-color:var(--morph-accent)}
+.morph-home .morph-actions .morph-primary.morph-downloading{font-size:1.42cqw;gap:.45cqw}
+@media(prefers-reduced-motion:no-preference){.morph-home .morph-fill{transition:width 180ms linear}}
 .morph-home .morph-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-cover-name{font-size:clamp(11px,1.1cqw,17px);padding:10px;text-align:center}
 .morph-home .morph-seeall{outline-width:1px;position:absolute;right:-.45cqw;margin-top:calc(12.8vh + 4px);transform:translateY(-50%);font-size:.82cqw;gap:0;white-space:nowrap}
