@@ -33,9 +33,10 @@ def _folder_name(account,product):
 
 def _config(epic,storage,account):
     home,user=storage._home()
+    home=home.resolve(strict=True)
     folder=home/".local/share/morphui/legendary"/account
-    for part in (folder,*folder.parents):
-        if part.is_symlink(): raise ValueError("Unsafe Epic configuration path.")
+    for part in (folder,folder.parent,folder.parent.parent,folder.parent.parent.parent,folder.parent.parent.parent.parent):
+        if part.is_symlink(): raise ValueError("Unsafe Epic configuration path: "+part.name)
     storage._create_user_directories(folder,user)
     if os.geteuid()==0 and folder.stat().st_uid!=user.pw_uid:
         raise ValueError("Unexpected Epic configuration owner.")
@@ -122,8 +123,11 @@ def start(epic,storage,account,product,location,mode):
         if not chosen or chosen["existing"]!=("empty" if mode=="new" else "resumable"): raise ValueError("Storage location changed.")
         if chosen["free_bytes"]<(plan["size_bytes"] if mode=="new" else 128*1024**2): raise ValueError("Not enough free storage.")
         env,opts,user=_config(epic,storage,account)
-        target=pathlib.Path(chosen["path"])/_folder_name(account,product)
-        if any(x.is_symlink() for x in (target,*target.parents)): raise ValueError("Unsafe Epic storage path.")
+        root=pathlib.Path(chosen["path"])
+        if root.is_symlink() or root.parent.is_symlink(): raise ValueError("Unsafe Epic storage path.")
+        root=root.resolve()
+        target=root/_folder_name(account,product)
+        if target.is_symlink(): raise ValueError("Unsafe Epic game directory.")
         storage._create_user_directories(target,user)
         key=(account,product)
         with _LOCK:
