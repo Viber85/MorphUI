@@ -30,6 +30,9 @@ const DIR:Partial<Record<number,Direction>>={[GamepadButton.DIR_LEFT]:"left",[Ga
 const code:Record<Direction,GamepadButton>={left:GamepadButton.DIR_LEFT,right:GamepadButton.DIR_RIGHT,up:GamepadButton.DIR_UP,down:GamepadButton.DIR_DOWN};
 type Device={battery?:{percent:number,charging:boolean}|null,wifi?:{connected:boolean,enabled:boolean}|null};
 const readStatus=callable<[],Device>("get_system_status");
+const sgdbStatus=callable<[],{configured:boolean}>("get_sgdb_status");
+const sgdbConnect=callable<[string],{ok:boolean,error?:string}>("connect_sgdb");
+const sgdbDisconnect=callable<[],{ok:boolean}>("disconnect_sgdb");
 function Asset({urls,alt,className,fallback}:{urls:string[],alt:string,className?:string,fallback?:ReactNode}){
  const [i,setI]=useState(0);const src=urls[i];
  return src?<img className={className} src={src} alt={alt} draggable={false} onError={()=>setI(n=>n+1)}/>:<>{fallback}</>;
@@ -53,7 +56,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
  const [morphOpen,setMorphOpen]=useState(false);
- const closeMorph=()=>{setMorphOpen(false);setRequest({zone:"rail",index:4});};
+ const [sgdbOpen,setSgdbOpen]=useState(false),[sgdbConfigured,setSgdbConfigured]=useState(false),[sgdbKey,setSgdbKey]=useState(""),[sgdbBusy,setSgdbBusy]=useState(false),[sgdbMessage,setSgdbMessage]=useState("");
+ const closeMorph=()=>{if(sgdbOpen){if(sgdbBusy)return;setSgdbOpen(false);setSgdbKey("");setRequest({zone:"integration",index:0});return;}setMorphOpen(false);setRequest({zone:"rail",index:4});};
+ useEffect(()=>{if(morphOpen)void sgdbStatus().then(s=>setSgdbConfigured(s.configured)).catch(()=>setSgdbMessage("Settings unavailable"));},[morphOpen]);
+ const connect=()=>{if(sgdbBusy)return;setSgdbBusy(true);setSgdbMessage("Connecting…");void sgdbConnect(sgdbKey.trim()).then(s=>{setSgdbMessage(s.ok?"Connection verified":s.error??"Connection failed");if(s.ok){setSgdbConfigured(true);setSgdbKey("");}}).catch(()=>setSgdbMessage("Connection failed")).finally(()=>setSgdbBusy(false));};
+ const disconnect=()=>{if(sgdbBusy)return;setSgdbBusy(true);void sgdbDisconnect().then(s=>{if(s.ok){setSgdbConfigured(false);setSgdbMessage("Disconnected");setRequest({zone:"integration",index:0});}}).catch(()=>setSgdbMessage("Could not disconnect")).finally(()=>setSgdbBusy(false));};
  const [tab,setTab]=useState(0),[orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
  const [libraryId,setLibraryId]=useState<number>();
  const [topRow,setTopRow]=useState(0);
@@ -244,7 +251,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
+  preferredFocus={morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{if(sgdbBusy)return;setSgdbOpen(false);setSgdbKey("");setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
   onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid?"Sort games":undefined}
   onCancelButton={morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
@@ -391,10 +398,15 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </div>
   {morphOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
    <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
-   <h2>Integrations</h2>
-   <div className="morph-integration-list">
-   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">Unavailable</span><FiChevronRight className="morph-integration-chevron"/></>,unavailable,item.name+" (not available)","morph-integration-row"))}
-   </div>
+   <h2>{sgdbOpen?"SteamGridDB":"Integrations"}</h2>
+   {sgdbOpen?<div className="morph-integration-list">
+    {control({zone:"integration",index:0},<><span className="morph-integration-name"><strong>API key</strong><small>{sgdbConfigured?"Key saved on this device":"Enter your personal SteamGridDB API key"}</small></span><input aria-label="SteamGridDB API key" type="password" autoComplete="off" maxLength={64} value={sgdbKey} onChange={e=>setSgdbKey(e.target.value)} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()} className="morph-sgdb-input"/></>,()=>{root.current?.querySelector<HTMLInputElement>(".morph-sgdb-input")?.focus();const steam=(window as any).SteamClient;steam?.Input?.ShowKeyboard?.();},"Enter API key","morph-integration-row")}
+    {control({zone:"integration",index:1},<span>{sgdbBusy?"Connecting…":"Verify and connect"}</span>,connect,"Verify and connect","morph-integration-row")}
+    {control({zone:"integration",index:2},<span>{sgdbConfigured?"Disconnect":"Get API key"}</span>,()=>{if(sgdbConfigured)disconnect();else Navigation.NavigateToExternalWeb("https://www.steamgriddb.com/profile/preferences/api");},sgdbConfigured?"Disconnect":"Get API key","morph-integration-row")}
+    <p role="status" className="morph-sgdb-message">{sgdbMessage||(sgdbConfigured?"Connected previously":"Not connected")}</p>
+   </div>:<div className="morph-integration-list">
+   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{index===0?(sgdbConfigured?"Configured":"Not connected"):"Unavailable"}</span><FiChevronRight className="morph-integration-chevron"/></>,index===0?()=>{setSgdbOpen(true);setSgdbMessage("");setRequest({zone:"integration",index:0});}:unavailable,item.name,"morph-integration-row"))}
+   </div>}
   </section>}
   {!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">

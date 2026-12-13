@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import tempfile
 import logging
+import urllib.request
+import urllib.error
+import re
 
 BASE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("morphui_updates", BASE / "updates.py")
@@ -63,7 +66,59 @@ cache_root = Path(os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.environ.get("
 hltb_service = hltb.HltbService(cache_root / "hltb.json")
 proton_service = protondb.ProtonDBService(cache_root / "proton.json")
 
+def sgdb_path():
+    return settings_path().with_name("steamgriddb.key")
+
+def sgdb_status():
+    try:
+        return {"configured": bool(sgdb_path().read_text().strip())}
+    except FileNotFoundError:
+        return {"configured": False}
+
+def sgdb_verify(key):
+    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9]{32}", key):
+        return {"ok": False, "error": "Enter a valid 32-character API key."}
+    request = urllib.request.Request(
+        "https://www.steamgriddb.com/api/v2/search/autocomplete/Half-Life",
+        headers={"Authorization": "Bearer " + key, "User-Agent": "MorphUI/0.1.34"})
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            result = json.loads(response.read(256 * 1024))
+        if result.get("success") is not True:
+            return {"ok": False, "error": "SteamGridDB did not confirm the connection."}
+    except urllib.error.HTTPError as error:
+        return {"ok": False, "error": "Invalid API key." if error.code in (401, 403) else "SteamGridDB HTTP " + str(error.code)}
+    except Exception:
+        return {"ok": False, "error": "Could not reach SteamGridDB."}
+    return {"ok": True}
+
+def sgdb_save(key):
+    result = sgdb_verify(key)
+    if not result["ok"]:
+        return result
+    path = sgdb_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".sgdb-")
+    try:
+        with os.fdopen(fd, "w") as file:
+            file.write(key)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return {"ok": True}
+
 class Plugin:
+    async def get_sgdb_status(self):
+        return await asyncio.to_thread(sgdb_status)
+
+    async def connect_sgdb(self, key):
+        return await asyncio.to_thread(sgdb_save, key.strip() if isinstance(key, str) else key)
+
+    async def disconnect_sgdb(self):
+        await asyncio.to_thread(lambda: sgdb_path().unlink(missing_ok=True))
+        return {"ok": True}
+
     async def get_system_status(self):
         return await asyncio.to_thread(system_status.get_system_status)
 

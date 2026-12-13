@@ -168,7 +168,8 @@ export const HOME_CSS=`
 .morph-home.morph-integrations-open .morph-rail{background:#0b0e12;width:5.1vw;transition:none}
 .morph-home.morph-integrations-open .morph-label{display:none}
 .morph-home.morph-integrations-open .morph-rail .morph-control.morph-active{color:#fff;border-left:2px solid var(--morph-accent)}
-.morph-home.morph-integrations-open .morph-rail .morph-control.morph-focused{outline:1px solid #fff;outline-offset:0;border-radius:4px}
+.morph-home .morph-rail .morph-control:is(.morph-focused,:focus-visible){outline:none!important;box-shadow:none!important}
+.morph-home.morph-integrations-open .morph-rail .morph-control.morph-active{border-left:0}
 .morph-home .morph-integration-page{position:absolute;inset:0 0 0 5.1vw;padding:4.5vh 4.5vw 9vh;overflow:auto;background:#101419;color:#fff}
 .morph-home .morph-integration-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4vh}
 .morph-home .morph-integration-header h1{font-size:clamp(24px,3vw,48px);font-weight:600;margin:0}
@@ -184,4 +185,6 @@ export const HOME_CSS=`
 .morph-home .morph-integration-row .morph-integration-chevron{width:1.4vw;height:1.4vw;color:#a8adb5}
 .morph-home .morph-integration-row:is(.morph-focused,:focus-visible){background:rgba(255,255,255,.035);outline-color:#fff}
 .morph-home.morph-integrations-open .morph-hints{display:flex;right:4.5vw;z-index:4}
+.morph-home .morph-sgdb-input{width:32%;min-width:0;background:#0b0e12;color:white;border:1px solid #565b62;padding:.6em;font:inherit;border-radius:4px}
+.morph-home .morph-sgdb-message{color:#b9bdc4;font-size:clamp(12px,1.3vw,20px);margin:1vh 1.8vw}
 `;
