@@ -170,6 +170,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const activeDownloads=[...downloads.values()].filter(d=>d.transfer&&d.transfer.phase!=="queued"&&d.transfer.phase!=="paused");
  const trayDownload=activeDownloads[0];
  const trayPercent=trayDownload?.transfer?.percent;
+ const trayGame=trayDownload?games.find(g=>g.id===trayDownload.appId):undefined;
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
  const gogLaunch=useGogLaunch(selected,getActiveUserId()||"",!!snapshot?.transfer);
@@ -330,7 +331,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"status",index:3},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings")}
     <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
     {control({zone:"status",index:4},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
-    {trayDownload&&control({zone:"status",index:5},<span className="morph-tray-download"><FiDownload/><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,"Downloads"+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
+    {trayDownload&&control({zone:"status",index:5},<span className="morph-tray-download"><span className="morph-tray-art">{trayGame?<Asset key={trayGame.id+":"+(trayGame.poster||"")} game={trayGame} urls={[...posterCandidates(trayGame),...heroCandidates(trayGame)]} alt={trayGame.title} fallback={<FiDownload/>}/>:<FiDownload/>}</span><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,(trayGame?.title||"Downloads")+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
    </div>
   </header>
   {grid?<section aria-label="Library">

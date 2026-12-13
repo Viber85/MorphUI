@@ -105,7 +105,9 @@ export const HOME_CSS=`
 .morph-home .morph-status time{font-weight:700}
 .morph-home .morph-status .morph-tray-control{border-radius:4px}
 .morph-home .morph-tray-download{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%}
-.morph-home .morph-tray-track{display:block;width:70%;height:2px;background:rgba(255,255,255,.25);overflow:hidden}
+.morph-home .morph-tray-art{display:flex;align-items:center;justify-content:center;width:75%;aspect-ratio:1;min-height:0;overflow:hidden;border-radius:2px}
+.morph-home .morph-status .morph-tray-art img{width:100%;height:100%;object-fit:cover;border-radius:0}
+.morph-home .morph-tray-track{display:block;width:75%;height:2px;background:rgba(255,255,255,.25);overflow:hidden}
 .morph-home .morph-tray-track>span{display:block;height:100%;background:var(--morph-accent)}
 .morph-home:has(.morph-tray-control) .morph-filters{margin-right:4cqw}
 .morph-home.morph-collection:has(.morph-tray-control) .morph-filters{margin-right:9cqw}

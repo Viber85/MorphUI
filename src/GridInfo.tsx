@@ -5,11 +5,13 @@ import {withRequestTimeout} from "./requestDeadline";
 import {requestNativeRequiredInstallBytes,readNativeRequiredInstallBytes} from "./steamNativeRequiredSize";
 import {cardHltbHours,getSortData,startSortMetadata,sortMetadataProgress,subscribeCardHltb} from "./sortMetadata";
 import {sortGames,externalSortKind,type HomeSort} from "./homeSort";
-import type {LibraryGame} from "./steam";
+import {getActiveUserId,type LibraryGame} from "./steam";
+import {readExternalSize,requestExternalSize} from "./useGogSpace";
 
 const estimates=callable<[number],{estimated_gb?:number}>("get_store_metadata");
 const sizes=new Map<number,number>();
 function bytes(g:LibraryGame){
+ if(g.provider&&g.providerId)return readExternalSize(getActiveUserId()||"",g.providerId,g.provider)||0;
  return (g.installed&&g.sizeBytes)||g.requiredBytes||sizes.get(g.id)||0;
 }
 function displaySize(n:number){
@@ -64,7 +66,15 @@ export function useGridInfo(games:LibraryGame[],sort:HomeSort,grid:boolean,row:n
     let changed=false;
     for(const g of visible){
      if(!live)return;
-     if(g.nonSteam||bytes(g)||(checked.get(g.id)??0)>Date.now())continue;
+     if(bytes(g))continue;
+     if(g.provider&&g.providerId){
+      const n=await requestExternalSize(getActiveUserId()||"",g.providerId,g.provider);
+      if(n&&live){changed=true;redraw(v=>v+1);}
+      if(!live)return;
+      await new Promise(resolve=>setTimeout(resolve,300));
+      continue;
+     }
+     if(g.nonSteam||(checked.get(g.id)??0)>Date.now())continue;
      checked.set(g.id,Date.now()+120000);
      try{
       let n=readNativeRequiredInstallBytes(g.id)??await withRequestTimeout(requestNativeRequiredInstallBytes(g.id),3500);
