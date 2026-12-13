@@ -1,4 +1,11 @@
-import html
+try:
+    from html import unescape
+except ImportError:
+    def unescape(text):
+        for entity, char in (("&nbsp;", " "), ("&quot;", '"'), ("&#39;", "'"),
+                             ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")):
+            text = text.replace(entity, char)
+        return text
 import logging
 import json
 import re
@@ -24,7 +31,7 @@ def parse_required_gb(requirements):
     """
     if not isinstance(requirements, str) or len(requirements) > 80_000:
         return None
-    text = html.unescape(requirements)
+    text = unescape(requirements)
     text = re.sub(r"(?i)<\s*br\s*/?\s*>|</(?:li|p|div|ul)>", "\n", text)
     text = _TAGS.sub(" ", text).replace("\xa0", " ")
     for line in text.splitlines():
@@ -78,7 +85,7 @@ def parse_store_response(payload, appid):
 def clean(value):
     if not isinstance(value, str):
         return ""
-    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())[:1300]
+    return " ".join(unescape(re.sub(r"<[^>]*>", " ", value)).split())[:1300]
 
 
 def screenshot(url):
@@ -164,6 +171,8 @@ def lookup(appid):
         result = parse(json.loads(raw), appid)
     except (OSError, ValueError, TypeError) as exc:
         retry = getattr(exc, "code", None) != 429
+        if not retry:
+            result["error"] = "HTTP 429"
         logging.getLogger("MorphUI").warning("Steam metadata %s: %s", appid, exc)
     if retry and (not result.get("description") or not result.get("screenshots")):
         try:

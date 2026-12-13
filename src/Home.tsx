@@ -175,7 +175,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
      {control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
     </div>
-    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||"Description unavailable."}</p>
+    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"No Steam description."}</p>
     {control({zone:"action",index:3},<>Steam page <FiExternalLink/></>,storePage,"Steam store page","morph-accent-button")}
    </div>
    <div className="morph-metrics">
@@ -194,7 +194,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h2><MdMovie/>Media &amp; Screenshots</h2>
     <div className="morph-media-row">
      {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-soft-focus morph-prev")}
-     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?"No store screenshots available.":"Loading…"}</p>}</div>
+     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?(meta.store.error||"No Steam screenshots."):"Loading…"}</p>}</div>
      {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-soft-focus morph-next")}
     </div>
     {control({zone:"media",index:2},"Steam media gallery",()=>openDetails(selected),"Open Steam game media","morph-accent-button")}

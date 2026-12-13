@@ -23,3 +23,15 @@ class StoreMetadataTest(unittest.TestCase):
             result=store.lookup(42)
             self.assertEqual(result["description"],"Test & game")
             self.assertEqual(len(result["screenshots"]),1)
+
+    def test_parse_without_html_package(self):
+        import runpy
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.dict(sys.modules, {"html": None, "html.parser": None}):
+            module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "store_metadata.py"))
+            payload = {"1":{"success":True,"data":{"short_description":"A &amp; B","screenshots":[{"path_full":"https://shared.fastly.steamstatic.com/a.jpg"}]}}}
+            result = module["parse"](payload, 1)
+            self.assertEqual(result["description"], "A & B")
+            self.assertEqual(len(result["screenshots"]), 1)

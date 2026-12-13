@@ -1,10 +1,12 @@
 import {requestNativeRequiredInstallBytes,subscribeNativeRequiredInstallBytes} from "./steamNativeRequiredSize";
-import {callable} from "@decky/api";
+import {resolveStore,type Store} from "./steamStore";
+import {withRequestTimeout} from "./requestDeadline";
+import {callable,fetchNoCors} from "@decky/api";
 import {useEffect,useState} from "react";
 import {loadAchievements,type AchievementResult} from "./achievements";
 import type {LibraryGame} from "./steam";
 type Hltb={status:string,data?:{main:number|null,extras:number|null,completionist:number|null,url:string|null}};
-type Store={estimated_gb?:number,description?:string,screenshots?:string[]};
+
 export type Proton={status:string,tier?:string|null};
 const hltb=callable<[number,string],Hltb>("get_hltb");
 const proton=callable<[number],Proton>("get_proton");
@@ -25,7 +27,9 @@ export function useMetadata(game:LibraryGame|undefined){
     void Promise.allSettled([
       hltb(id,game.title).then(v=>merge({hltb:v})),
       proton(id).then(v=>merge({proton:v}),()=>merge({proton:{status:"error"}})),
-      store(id).then(v=>merge({store:v??{}}),()=>merge({store:{}})),
+      resolveStore(id,()=>withRequestTimeout(store(id),7000),
+        ()=>withRequestTimeout(fetchNoCors("https://store.steampowered.com/api/appdetails?appids="+id+"&l=english"),7000),
+        ()=>live).then(v=>merge({store:v})),
       loadAchievements(id,native.SteamClient,native.appDetailsStore).then(ach=>merge({ach}))
     ]).then(()=>{if(live){if(cache.size>=128)cache.delete(cache.keys().next().value!);cache.set(id,{value,at:Date.now()});}});
   },400);
