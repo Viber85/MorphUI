@@ -14,6 +14,7 @@ import {SteamGridDBPanel} from "./SteamGridDBPanel";
 import {GogIntegrationPanel} from "./GogIntegrationPanel";
 import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {externalLibrary} from "./externalLibrary";
+import {GogDownloadPanel} from "./GogDownloadPanel";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
@@ -93,7 +94,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [filter,setFilter]=useState(rememberedFilter);
 
  const [id,setId]=useState(rememberedId);
- const [limit,setLimit]=useState(36);
+
  const [focus,setFocus]=useState<Point>({zone:"cover",index:0});
  const [media,setMedia]=useState(0);
  const {device,time}=useStatus();
@@ -123,7 +124,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   setRequest({zone:"cover",index:0});
  };
  const cursor=Math.max(0,list.findIndex(g=>g.id===libraryId));
- const visible=grid?list:library?list.slice(cursor,cursor+1):filtered.slice(0,limit);
+ const visible=grid?list:library?list.slice(cursor,cursor+1):filtered.slice(0,10);
  const targets=useMemo(()=>firstGameByLetter(list),[list]);
  const starts=useMemo(()=>{
   const map=new Map<number,number>();
@@ -180,7 +181,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   else if((row-1)*step>el.scrollTop+.5)el.scrollTop=(row-1)*step;
  }
  const changeTab=(i:number)=>enterGrid(i);
- const activateFilter=(i:number)=>{rememberedFilter=i;setFilter(i);setLimit(36);};
+ const activateFilter=(i:number)=>{rememberedFilter=i;setFilter(i);};
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
@@ -282,7 +283,6 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   };
   el.addEventListener("vgp_ondirection",handler,true);return()=>el.removeEventListener("vgp_ondirection",handler,true);
  });
- useEffect(()=>{if(!library&&focus.zone==="cover"&&selectedIndex>=limit-8&&filtered.length>limit)setLimit(n=>Math.min(n+36,filtered.length));},[selectedIndex,focus.zone,limit,filtered.length]);
  const hero=useMemo(()=>selected?[...new Set([...heroCandidates(selected),...heroFallbackCandidates(selected),...posterCandidates(selected)])]:[],[selected]);
  const nav=(route:string)=>Navigation.Navigate(route);
  const profile=()=>{const account=getActiveUserId();if(/^\d{1,10}$/.test(account))Navigation.NavigateToSteamWeb("https://steamcommunity.com/profiles/"+(76561197960265728n+BigInt(account)).toString());else Navigation.OpenMainMenu();};
@@ -370,7 +370,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </section>
    {control({zone:"cover",index:visible.length},<>{library?"Library":"See all"} <MdChevronRight/></>,()=>enterGrid(library?tab:filter===2?4:filter===3?6:filter===0?1:2,library),"Open library","morph-seeall")}
   </div>
-  {selected?.provider&&<section className="morph-detail"><div className="morph-gameinfo"><h1 key={selected.id} ref={title}><span>{selected.title}</span></h1><div className="morph-owned">Owned on {selected.provider==="gog"?"GOG":"Epic Games"}</div><div className="morph-actions">{control({zone:"action",index:0},<>Installation unavailable</>,unavailable,"Installation unavailable","morph-primary")}</div><p>Library preview · installation and launch are not available yet.</p></div></section>}
+  {selected?.provider&&<section className="morph-detail"><div className="morph-gameinfo"><h1 key={selected.id} ref={title}><span>{selected.title}</span></h1><div className="morph-owned">Owned on {selected.provider==="gog"?"GOG":"Epic Games"}</div><div className="morph-actions">{control({zone:"action",index:0},<>{selected.provider==="gog"?"Install / Downloads":"Installation unavailable"}</>,()=>{if(selected.provider!=="gog"||!selected.providerId){unavailable();return;}const modal=showModal(<ConfirmModal strTitle="GOG installation" strOKButtonText="Done" onOK={()=>modal.Close()} onCancel={()=>modal.Close()}><GogDownloadPanel account={getActiveUserId()||""} product={selected.providerId} title={selected.title}/></ConfirmModal>);},"Installation","morph-primary")}</div><p>{selected.provider==="gog"?"GOG download available · launch setup coming next.":"Library preview · installation and launch are not available yet."}</p></div></section>}
    {selected&&!selected.provider&&<section className="morph-detail">
    <div className="morph-gameinfo">
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
