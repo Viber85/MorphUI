@@ -4,7 +4,7 @@ import {ButtonItem,PanelSectionRow} from "@decky/ui";
 
 export type GogPhoneStatus={
   ok:boolean;phase?:"idle"|"waiting"|"error"|"exchanging"|"connected"|"expired"|"cancelled";
-  message?:string;reason?:string;url?:string;qr?:string;expires_at?:number;count?:number;
+  message?:string;reason?:string;url?:string;qr?:string;local_url?:string;local_qr?:string;mdns_available?:boolean;expires_at?:number;count?:number;
 };
 const startPairing=callable<[string],GogPhoneStatus>("start_gog_phone_pairing");
 const readPairing=callable<[string],GogPhoneStatus>("get_gog_phone_status");
@@ -23,6 +23,8 @@ export function GogMobilePairingPanel({accountId,onConnected}:{
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [showDetails,setShowDetails]=useState(false);
+  const [useIp,setUseIp]=useState(false);
+  const local=!!(pair.mdns_available&&pair.local_qr&&!useIp);
   const lastPhase=useRef("");
   useEffect(()=>{
     let active=true;
@@ -49,7 +51,7 @@ export function GogMobilePairingPanel({accountId,onConnected}:{
 
   const start=()=>{
     if(!accountId||busy)return;
-    setBusy(true);setError("");setShowDetails(false);
+    setBusy(true);setError("");setShowDetails(false);setUseIp(false);
     const prepare=pair.phase==="error"||pair.phase==="expired"||
       pair.phase==="cancelled" ? cancelPairing(accountId) : Promise.resolve({ok:true});
     void prepare.then(()=>startPairing(accountId)).then(value=>{
@@ -85,18 +87,20 @@ export function GogMobilePairingPanel({accountId,onConnected}:{
       {pair.url&&pair.qr&&<PanelSectionRow>
         <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:12,
           border:"1px solid #32618d",background:"#102c47",padding:"18px 14px",borderRadius:12}}>
-          <img src={"data:image/svg+xml;base64,"+pair.qr} alt="Scan on your phone to connect GOG"
+          <img src={"data:image/svg+xml;base64,"+(local?pair.local_qr:pair.qr)} alt="Scan on your phone to connect GOG"
             style={{width:224,height:224,maxWidth:"100%",background:"white",
               borderRadius:9,padding:7,imageRendering:"pixelated"}}/>
           <div style={{fontSize:13,textAlign:"center",lineHeight:1.5}}>
             Scan this QR code using your phone camera.
             <div style={{opacity:.75}}>Both devices must use the same trusted Wi-Fi.</div>
           </div>
+          <div style={{fontSize:12,textAlign:"center"}}>{local?"Local hostname (mDNS)":pair.mdns_available?"IP address fallback":"mDNS publisher unavailable — using IP address"}</div>
+          {pair.mdns_available&&<ButtonItem layout="below" onClick={()=>setUseIp(v=>!v)}>{local?"Use IP address instead":"Use local hostname"}</ButtonItem>}
           <ButtonItem layout="below" onClick={()=>setShowDetails(v=>!v)}>
             {showDetails?"Hide local URL":"Show local URL if you cannot scan"}
           </ButtonItem>
           {showDetails&&<div style={{maxWidth:"100%",overflowWrap:"anywhere",
-            fontSize:12,color:"#e7f4ff"}}>{pair.url}</div>}
+            fontSize:12,color:"#e7f4ff"}}>{local?pair.local_url:pair.url}</div>}
         </div>
       </PanelSectionRow>}
       <PanelSectionRow><div style={{fontSize:12,lineHeight:1.6}}>

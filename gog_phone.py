@@ -22,6 +22,8 @@ import re
 import secrets
 import socket
 import struct
+import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -70,6 +72,27 @@ def _lan_ipv4():
     return sorted(candidates)[0][2] if candidates else None
 
 
+def _publish_local_name(ip):
+    """Use existing Avahi service only; do not install or change system services."""
+    if ipaddress.ip_address(ip).is_loopback:
+        return None
+    publisher = shutil.which("avahi-publish-address")
+    if not publisher:
+        return None
+    try:
+        # Unique per session to avoid collisions between handhelds.
+        name = "morphui-" + secrets.token_hex(3) + ".local"
+        process = subprocess.Popen([publisher, "-R", name, ip],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            process.wait(timeout=0.4)
+            return None
+        except subprocess.TimeoutExpired:
+            return name, process
+    except OSError:
+        return None
+
+
 def _validated_code(raw):
     if not isinstance(raw, str) or len(raw) > 2048:
         raise ValueError("Paste the complete GOG login-success URL.")
@@ -107,27 +130,22 @@ def _svg_qr(text):
     return base64.b64encode(svg.encode("ascii")).decode("ascii")
 
 
-# JavaScript attempts an automatic new tab, with a real user tap fallback, and opens the
+# JavaScript opens a new tab only after a real user tap, and opens the
 # official GOG URL in a new browsing context. We deliberately keep the local
 # pairing page open, so the user can return and submit the one-use code.
 _GOG_NEW_TAB_JS = r"""(() => {
   const link = document.getElementById("gog-login-link");
   const status = document.getElementById("gog-tab-status");
   if (!link || !status) return;
-  let attempted = false;
-  try { attempted = sessionStorage.getItem("morph-gog-opened:" + location.pathname) === "1"; } catch (_) {}
   const openLogin = () => {
     let opened = null;
     try {
       opened = window.open(link.href, "_blank");
       if (opened) opened.opener = null;
     } catch (_) {}
-    if (opened) {
-      try { sessionStorage.setItem("morph-gog-opened:" + location.pathname, "1"); } catch (_) {}
-    }
     status.textContent = opened
       ? "GOG opened in a new tab. After signing in, return to this MorphUI tab."
-      : "Automatic opening was blocked. Tap the GOG button, or open this page in Chrome or Safari.";
+      : "Opening a new tab was blocked. Tap the GOG button, or open this page in Chrome or Safari.";
   };
   link.addEventListener("click", event => {
     // Preserve native modified clicks and long-press "Open in new tab".
@@ -136,7 +154,6 @@ _GOG_NEW_TAB_JS = r"""(() => {
     event.preventDefault();
     openLogin();
   });
-  if (!attempted) openLogin();
 })();"""
 
 
@@ -169,7 +186,7 @@ background:#154e5a}.alert.error{background:#713640}
 <p class="step">1 · Open GOG in another browser tab</p>
 <a id="gog-login-link" class="button" href="%s" target="_blank" rel="noopener noreferrer">Open GOG sign-in in new tab</a>
 <p id="gog-tab-status" class="hint" role="status" aria-live="polite">
-GOG sign-in opens automatically in a separate tab when supported. If blocked, tap the button.
+Tap the button to open GOG sign-in in a separate tab.
 If your QR scanner uses an in-app preview, first choose Open in Chrome or Safari.
 </p>
 <p>Log in using your normal phone browser. Never enter your password in this page.</p>
@@ -220,7 +237,7 @@ class _Handler(BaseHTTPRequestHandler):
         and cross-site requests remain forbidden. No Origin header is common
         in some older browsers and must also provide the page token."""
         origin = self.headers.get("Origin", "")
-        expected = "http://" + self.session.host
+        expected = "http://" + self.headers.get("Host", "")
         fetch_site = self.headers.get("Sec-Fetch-Site", "").lower()
         if fetch_site == "cross-site":
             return False
@@ -232,7 +249,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _permitted(self, suffix):
         session = self.session
-        if self.headers.get("Host") != session.host:
+        if self.headers.get("Host") not in session.allowed_hosts:
             return False
         addr = self.client_address[0]
         try:
@@ -326,6 +343,15 @@ class _Session:
         self.host = "%s:%d" % (ip, self.port)
         self.url = "http://%s/%s/" % (self.host, self.secret)
         self.qr = _svg_qr(self.url)
+        self.allowed_hosts = {self.host}
+        self.mdns = _publish_local_name(ip)
+        self.local_url = ""
+        self.local_qr = ""
+        if self.mdns:
+            local_host = "%s:%d" % (self.mdns[0], self.port)
+            self.allowed_hosts.add(local_host)
+            self.local_url = "http://%s/%s/" % (local_host, self.secret)
+            self.local_qr = _svg_qr(self.local_url)
         self.thread = threading.Thread(target=self.server.serve_forever,
                                        name="game-library-gog-mobile", daemon=True)
         self.thread.start()
@@ -339,10 +365,24 @@ class _Session:
                     "expires_at": int(self.expires_at),
                     "url": self.url if self.phase in ("waiting", "error") else "",
                     "qr": self.qr if self.phase in ("waiting", "error") else "",
+                    "local_url": self.local_url if self.phase in ("waiting", "error") else "",
+                    "local_qr": self.local_qr if self.phase in ("waiting", "error") else "",
+                    "mdns_available": bool(self.mdns and self.mdns[1].poll() is None),
                     "count": self.count}
 
     def _close_listener(self):
         # Called off the HTTP handler thread, or from the backend RPC thread.
+        if self.mdns:
+            process = self.mdns[1]
+            self.mdns = None
+            try:
+                process.terminate()
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            except OSError:
+                pass
         try:
             self.server.shutdown()
             self.server.server_close()

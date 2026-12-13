@@ -103,8 +103,7 @@ class GogPhoneTests(unittest.TestCase):
                 self.assertIn('window.open(link.href, "_blank")', script)
                 self.assertIn("opened.opener = null", script)
                 self.assertIn("event.preventDefault()", script)
-                self.assertIn("if (!attempted) openLogin();", script)
-                self.assertIn("sessionStorage.setItem", script)
+                self.assertNotIn("if (!attempted) openLogin();", script)
                 self.assertEqual(script_response.headers.get("Cache-Control"),
                                  "no-store, max-age=0")
                 self.assertIn("application/javascript",
@@ -256,3 +255,19 @@ class QrHostnameDiagnosticsTest(unittest.TestCase):
         self.assertIn("http://claw.local:8765/", urls)
         self.assertIn("http://claw:8765/", urls)
         self.assertIn("http://192.168.1.5:8765/", urls)
+
+
+class MdnsPairingTests(GogPhoneTests):
+    def test_alias_host_is_allowed_only_for_current_session(self):
+        process = mock.Mock()
+        process.poll.return_value = None
+        with mock.patch.object(phone, "_publish_local_name", return_value=("morphui-test.local", process)):
+            pair = phone.start("123")
+        self.assertTrue(pair["mdns_available"])
+        alias = "morphui-test.local:" + str(phone._ACTIVE.port)
+        self.assertIn(alias, pair["local_url"])
+        request = urllib.request.Request(pair["url"], headers={"Host": alias})
+        with urllib.request.urlopen(request, timeout=4) as response:
+            self.assertEqual(response.status, 200)
+        phone.cancel("123")
+        process.terminate.assert_called_once()
