@@ -91,8 +91,11 @@ export const HOME_CSS=`
 .morph-home .morph-media-frame{position:relative;width:100%;height:24.1vh;background:#15191c;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .morph-home .morph-media-frame img{width:100%;height:100%;object-fit:cover}
 .morph-home .morph-media-frame p{padding:10px;text-align:center}
-.morph-home .morph-media-row{display:grid;grid-template-columns:var(--arrow-slot) minmax(0,1fr) var(--arrow-slot);align-items:center;position:relative;margin-bottom:1.2vh}
-.morph-home .morph-media-arrow{width:100%;height:var(--arrow-slot);font-size:min(2.3cqw,34px)}
+.morph-home .morph-media-row{position:relative;margin-bottom:1.2vh}
+.morph-home .morph-media-frame:has(img)::after{content:"";position:absolute;inset:0;pointer-events:none;--fade:calc(1.2 * var(--arrow-slot));background:linear-gradient(to right,rgba(0,0,0,.62),transparent var(--fade),transparent calc(100% - var(--fade)),rgba(0,0,0,.62))}
+.morph-home .morph-media-arrow{position:absolute;z-index:1;top:50%;transform:translateY(-50%);width:var(--arrow-slot);height:var(--arrow-slot);font-size:min(2.3cqw,34px)}
+.morph-home .morph-media-row .morph-prev{left:0}
+.morph-home .morph-media-row .morph-next{right:0}
 .morph-home .morph-gameinfo>.morph-accent-button,.morph-home .morph-media>.morph-accent-button{position:absolute;top:34.7vh}
 .morph-home .morph-achievements h2{margin-bottom:.8vh}
 .morph-home .morph-latest{display:flex;gap:.45cqw;align-items:center;margin-top:.55vh;height:2.65vh}
