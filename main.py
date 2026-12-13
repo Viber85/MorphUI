@@ -80,13 +80,13 @@ def _load_gog():
 
 def _read_art_preferences():
     try:
-        value = json.loads(settings_path().with_name("artwork.json").read_text())
+        value = json.loads((_steamgriddb_config_dir() / "artwork.json").read_text())
         return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
 
 def _write_art_preferences(saved):
-    path = settings_path().with_name("artwork.json")
+    path = (_steamgriddb_config_dir() / "artwork.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".artwork-")
     try:

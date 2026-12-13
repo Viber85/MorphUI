@@ -95,7 +95,7 @@ class GogPhoneTests(unittest.TestCase):
             self.assertIn("Open GOG sign-in in new tab", content)
             self.assertIn('target="_blank"', content)
             self.assertIn('rel="noopener noreferrer"', content)
-            self.assertIn("Connect GOG to Game Library", content)
+            self.assertIn("Connect GOG to MorphUI", content)
             self.assertIn("/new-tab.js", content)
             script_url = pair["url"] + "new-tab.js"
             with urllib.request.urlopen(script_url, timeout=4) as script_response:
