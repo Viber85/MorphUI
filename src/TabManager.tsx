@@ -1,3 +1,4 @@
+import {carouselOrder,carouselOrders} from "./carousel";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Focusable,GamepadButton,TextField,type GamepadEvent} from "@decky/ui";
 import {MdAdd,MdArrowBack,MdArrowDownward,MdArrowUpward,MdCheckBox,
@@ -89,6 +90,12 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       setError(e instanceof Error?e.message:"Unable to save tabs");
       return false;
     }finally{setBusy(false);}
+  };
+  const orderIndex=selected?carouselOrders.findIndex(([id])=>id===carouselOrder(selected)):0;
+  const cycleOrder=()=>{
+    if(!selected)return;
+    const carouselSort=carouselOrders[(orderIndex+1)%carouselOrders.length][0];
+    void commit(changeLibraryTab(items,selected.id,{carouselSort}));
   };
   const changeName=()=>{
     const title=draft.trim();
@@ -340,6 +347,9 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             <p>{selected?.kind==="custom"?(selected.mode==="manual"?"Manual Tab":"Smart Tab"):"Built-in tab"}
               {" · "+(selected?.visible?(selected.showOnHome===false?"Library only":"Home & Library"):"Hidden")}</p>
             {selected&&<Focusable className="morph-tab-manager-action morph-tab-home-checkbox" focusClassName="morph-focused" noFocusRing onActivate={()=>void commit(changeLibraryTab(items,selected.id,{showOnHome:selected.showOnHome===false}))} onCancelButton={onClose} onButtonDown={editorDpad} onOKActionDescription={selected.showOnHome===false?"Show on Home":"Hide from Home"}>{selected.showOnHome!==false?<MdCheckBox/>:<MdCheckBoxOutlineBlank/>} Show on Home</Focusable>}
+            {selected&&<Focusable className="morph-tab-manager-action" focusClassName="morph-focused" noFocusRing
+              onActivate={cycleOrder} onCancelButton={onClose} onButtonDown={editorDpad}
+              onOKActionDescription="Change carousel order">Carousel sort · {carouselOrders[orderIndex][1]}</Focusable>}
             <div className="morph-tab-manager-actions">
               <Focusable ref={editorRef} className="morph-tab-manager-action"
                 focusClassName="morph-focused" noFocusRing

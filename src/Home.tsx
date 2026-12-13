@@ -1,3 +1,4 @@
+import {carouselGames} from "./carousel";
 
 import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,type HomeSort} from "./homeSort";
 import {GridInfo,useGridInfo} from "./GridInfo";
@@ -143,7 +144,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [media,setMedia]=useState(0);
  const {device,time}=useStatus();
  useEffect(()=>{const refresh=()=>{try{const next=getLibraryGames();setGames(old=>sameGames(old,next)?old:next);}catch(e){console.warn("[MorphUI] Steam library unavailable",e);}};refresh();const t=window.setInterval(refresh,5000);return()=>clearInterval(t);},[]);
- const filtered=useMemo(()=>gamesForLibraryTab(homeTab,games).games,[games,homeTab]);
+ const filtered=useMemo(()=>carouselGames(homeTab,gamesForLibraryTab(homeTab,games).games),[games,homeTab]);
  const sort=sortForTab({id:currentTab.id,title:currentTab.title},orders);
  const alphabet=alphabetLetters(sort==="alphabetical-desc");
  const matches=useMemo(()=>library?gamesForLibraryTab(currentTab,games).games.filter(g=>availabilityIndex===0||(availabilityIndex===1?g.installed:!g.installed)):[],[games,library,currentTab,availabilityIndex]);
@@ -168,7 +169,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   setRequest({zone:"cover",index:0});
  };
  const cursor=Math.max(0,list.findIndex(g=>g.id===libraryId));
- const visible=grid?list:library?list.slice(cursor,cursor+1):filtered.slice(0,10);
+ const visible=grid?list:library?list.slice(cursor,cursor+1):filtered;
  const targets=useMemo(()=>firstGameByLetter(list),[list]);
  const starts=useMemo(()=>{
   const map=new Map<number,number>();
@@ -340,7 +341,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(library){if(tabs.length>1)changeTab((tab+step+tabs.length)%tabs.length);return true;}
   if(homeTabs.length<2)return true;
   const next=(filter+step+homeTabs.length)%homeTabs.length;
-  const nextGame=gamesForLibraryTab(homeTabs[next],games).games[0];
+  const nextGame=carouselGames(homeTabs[next],gamesForLibraryTab(homeTabs[next],games).games)[0];
   activateFilter(next);
   if(p.zone==="filter"||!nextGame)setRequest({zone:"filter",index:next});
   else if(p.zone==="cover"||p.zone==="transfer"||p.zone==="action"||p.zone==="timing"||p.zone==="media"){
@@ -509,7 +510,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:4},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.76</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.77</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

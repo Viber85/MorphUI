@@ -8,7 +8,7 @@ export type SmartRuleType=Exclude<TabFilter,"all">|"not-favorites"|"played";
 export type SmartJoin="all"|"any";
 export type SmartRule={type:SmartRuleType};
 export type LibraryTab={
-  id:string;title:string;position:number;visible:boolean;showOnHome?:boolean;
+  id:string;title:string;position:number;visible:boolean;showOnHome?:boolean;carouselSort?:import("./carousel").CarouselOrder;
   kind:TabKind;filter:TabFilter;
   mode?:TabMode;members?:string[];
   rules?:SmartRule[];ruleJoin?:SmartJoin;
@@ -129,7 +129,7 @@ export function moveLibraryTab(tabs:readonly LibraryTab[],id:string,offset:numbe
   return ordered.map((tab,i)=>({...tab,position:i}));
 }
 export function changeLibraryTab(tabs:readonly LibraryTab[],id:string,
-  patch:Partial<Pick<LibraryTab,"title"|"visible"|"showOnHome"|"filter"|"mode"|"members"|
+  patch:Partial<Pick<LibraryTab,"title"|"visible"|"showOnHome"|"carouselSort"|"filter"|"mode"|"members"|
     "rules"|"ruleJoin"|"forceInclude"|"forceExclude">>):LibraryTab[]{
   return tabs.map(tab=>tab.id===id?{...tab,...patch}:tab);
 }
