@@ -33,7 +33,7 @@ def validate(tabs):
         if i in built and (f!=kind or mode!="smart" or join!="all" or rules or any(groups)): raise ValueError("Invalid built-in tab")
         seen.add(i); result.append(dict(id=i,title=title.strip(),position=row["position"],visible=row["visible"],showOnHome=row.get("showOnHome",True),kind=kind,filter=f,mode=mode,ruleJoin=join,rules=rules,members=groups[0],forceInclude=groups[1],forceExclude=groups[2]))
         if "carouselSort" in row:
-            if row["carouselSort"] not in ("alphabetical","alphabetical-desc","recent","most-played","least-played","installed"):
+            if row["carouselSort"] not in ("alphabetical","alphabetical-desc","recent","most-played","least-played"):
                 raise ValueError("Invalid carousel order")
             result[-1]["carouselSort"] = row["carouselSort"]
     if not set(built)<=seen or not any(x["visible"] for x in result) or len({x["position"] for x in result})!=len(result): raise ValueError("Invalid tab layout")

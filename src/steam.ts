@@ -9,7 +9,6 @@ export interface LibraryGame {
   providerId?: string;
   title: string;
   installed: boolean;
-  installedAt?: number;
   favorite: boolean;
   nonSteam: boolean;
   lastPlayed: number;
@@ -90,7 +89,6 @@ function gameFromRow(row: unknown): LibraryGame | null {
       ["is_favorite","favorite","bIsFavorite","BIsFavorite"]) ??
       nativeBooleanFlag(candidate,["is_favorite","favorite","bIsFavorite","BIsFavorite"]) ?? false,
     nonSteam,
-    installedAt: finite(overview.rt_time_installed ?? overview.rt_install_time ?? candidate.rt_time_installed),
     lastPlayed: finite(overview.rt_last_time_played ?? overview.rt_last_time_locally_played),
     playtimeMinutes: finite(overview.minutes_playtime_forever),
     // Optional proto field may be absent on non-Steam shortcuts. Never
