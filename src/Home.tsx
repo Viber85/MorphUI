@@ -52,6 +52,8 @@ const sameGames=(a:LibraryGame[],b:LibraryGame[])=>JSON.stringify(a)===JSON.stri
 export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
+ const [morphOpen,setMorphOpen]=useState(false);
+ const closeMorph=()=>{setMorphOpen(false);setRequest({zone:"rail",index:4});};
  const [tab,setTab]=useState(0),[orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
  const [libraryId,setLibraryId]=useState<number>();
  const [topRow,setTopRow]=useState(0);
@@ -140,7 +142,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const downloads=useSteamDownloads(selected?.id??0);
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
- const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:6,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -209,6 +211,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
+  if(morphOpen){
+   const index=p.zone==="sort"?p.index:0;
+   if(d==="up"||d==="down")focusPoint({zone:"sort",index:Math.max(0,Math.min(3,index+(d==="up"?-1:1)))},code[d]);
+   return true;
+  }
   if(sortOrigin){
    const current=p.zone==="sort"?p.index:sortRowIndex(sort);
    if(d==="left"||d==="right"){
@@ -237,13 +244,13 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(!sortOrigin||p.zone==="sort")activate();}}
-  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
+  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if((!sortOrigin&&!morphOpen)||p.zone==="sort")activate();}}
+  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid?"Sort games":undefined}
-  onCancelButton={library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
+  onCancelButton={morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin||morphOpen)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
     let i=(tab+step+tabs.length)%tabs.length;if(i===4)i+=step;changeTab(i);return;}
-   const next=1-filter;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Settings","Power"][p.index]}</span>}</Focusable>);
+   const next=1-filter;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -273,8 +280,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    {control({zone:"rail",index:1},<LuLibrary/>,()=>enterGrid(),"Library",library?"morph-active":"")}
    {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
    {control({zone:"rail",index:3},<FiStar/>,()=>enterGrid(5),"Favorites")}
-   {control({zone:"rail",index:4},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
-   {control({zone:"rail",index:5},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
+   {control({zone:"rail",index:4},<svg viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M12 80V34Q12 17 29 17H34Q43 17 50 30L60 48L70 30Q77 17 86 17H91Q108 17 108 34V80L89 69V38Q89 33 85 39L68 66Q60 78 52 66L35 39Q31 33 31 38V69Z"/></svg>,()=>{setMorphOpen(true);setRequest({zone:"sort",index:0});},"Morph")}
+   {control({zone:"rail",index:5},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
+   {control({zone:"rail",index:6},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
    <span className="morph-indicator" aria-hidden="true" hidden/>
   </nav>
   <div className="morph-main">
@@ -381,6 +389,13 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
+  {morphOpen&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeMorph();}}>
+   <section role="dialog" aria-modal="true" aria-label="Morph integrations" className="morph-sort-panel morph-integrations">
+    <h2>Morph — Integrations</h2>
+    {["SteamGridDB","GOG","Epic Games"].map((name,index)=><div className="morph-sort-row" key={name}>{control({zone:"sort",index},name,unavailable,name+" (not available)","morph-sort-choice")}<span>Not available</span></div>)}
+    {control({zone:"sort",index:3},"Back",closeMorph,"Back","morph-sort-choice")}
+   </section>
+  </div>}
   {sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
     <h2><MdSort/> Sort games</h2>
