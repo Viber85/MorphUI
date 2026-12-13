@@ -317,4 +317,9 @@ export const HOME_CSS=`
 .morph-home .morph-header .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center}
 .morph-home .morph-tab-shell{flex:0 1 auto;width:max-content;max-width:var(--morph-tab-max,56%);min-width:0;justify-content:center}
 .morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;min-width:0;max-width:100%}
+
+/* Center navigation between first cover and the fixed system tray. */
+.morph-home .morph-header{justify-content:center;padding-left:var(--morph-tab-left,9.8cqw);padding-right:0}
+.morph-home .morph-tab-shell{position:absolute;left:var(--morph-tab-left,9.8cqw);width:var(--morph-tab-max,62%);max-width:var(--morph-tab-max,62%);justify-content:center}
+.morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;max-width:100%}
 `;
