@@ -24,6 +24,10 @@ import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,g
 import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
+import {SiSteam,SiGogdotcom,SiEpicgames} from "react-icons/si";
+import {formatDownloadSpeed,formatDownloadTime,formatDownloadBytes} from "./steamDownloadMetrics";
+import {transferLabel} from "./steamDownloadProgressCore";
+import type {GameDownloadSnapshot} from "./useSteamDownloads";
 import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,openDetails,type LibraryGame,getActiveUserId} from "./steam";
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
 import {statusAbove,nextPoint,integrationMove,type Point,type Direction,type Counts} from "./navigation";
@@ -49,6 +53,17 @@ function Asset({urls,alt,className,fallback,game,kind="cover"}:{urls:string[],al
  const src=urls[i]??external;
  return src?<img className={className} src={src} alt={alt} draggable={false} onError={()=>{if(i<urls.length)setI(n=>n+1);else setExternal(null);}}/>:<>{fallback}</>;
 }
+function StoreMark({game}:{game:LibraryGame}){
+ const name=game.provider==="gog"?"GOG":game.provider==="epic"?"Epic Games":game.nonSteam?"Non-Steam":"Steam";
+ return <span className="morph-store-mark" title={name} aria-label={name}>{game.provider==="gog"?<SiGogdotcom/>:game.provider==="epic"?<SiEpicgames/>:game.nonSteam?<FiShoppingBag/>:<SiSteam/>}</span>;
+}
+function DownloadRow({game,snapshot,button,offset}:{game:LibraryGame;snapshot:GameDownloadSnapshot;button:(index:number,icon:ReactNode,action:()=>void,label:string)=>ReactNode;offset:number}){
+ const install=useInstall(game,snapshot);
+ const t=snapshot.transfer;if(!t)return null;
+ const m=snapshot.metrics;
+ const rate=formatDownloadSpeed(m.networkBytesPerSecond),eta=formatDownloadTime(m.remainingSeconds);
+ return <div className="morph-download-row"><div className="morph-download-art"><Asset game={game} urls={[...posterCandidates(game),...heroCandidates(game)]} alt={game.title} fallback={<FiDownload/>}/></div><div className="morph-download-data"><strong>{game.title}</strong><div className="morph-download-meta"><span>{transferLabel(t)}{t.percent!==null?" · "+t.percent+"%":""}</span><span>{m.totalBytes!==null?formatDownloadBytes(m.downloadedBytes)+" / "+formatDownloadBytes(m.totalBytes):""}</span></div><div className="morph-download-progress"><span style={{width:(t.percent??0)+"%"}}/></div><div className="morph-download-meta"><span>{rate!=="—"?rate:""}</span><span>{t.phase==="downloading"||t.phase==="updating"?eta==="Estimating"?"Estimating…":eta+" left":""}</span></div></div><StoreMark game={game}/><div className="morph-download-buttons"><DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel} button={(i,icon,action,label)=>button(offset+i,icon,action,label)}/></div></div>;
+}
 function useStatus(){
  const [device,setDevice]=useState<Device>({});const [time,setTime]=useState(new Date());
  useEffect(()=>{let live=true,pending=false;const refresh=()=>{if(pending)return;pending=true;void readStatus().then(d=>{if(live)setDevice(d);}).catch(()=>{}).finally(()=>{pending=false;});};refresh();const t=window.setInterval(refresh,15000),clock=window.setInterval(()=>setTime(new Date()),15000);return()=>{live=false;clearInterval(t);clearInterval(clock);};},[]);
@@ -68,6 +83,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
  const [morphOpen,setMorphOpen]=useState(false);
+ const [downloadsOpen,setDownloadsOpen]=useState(false);
  const [sgdbConfigured,setSgdbConfigured]=useState(false),[gogConnected,setGogConnected]=useState(false),[epicConnected,setEpicConnected]=useState(false);
  const closeMorph=()=>{setMorphOpen(false);setRequest({zone:"rail",index:4});};
  const refreshProviders=()=>{void sgdbStatus().then(s=>setSgdbConfigured(s.has_key)).catch(()=>{});const id=getActiveUserId();if(id){void gogStatus(id).then(s=>setGogConnected(s.connected)).catch(()=>{});void epicStatus(id).then(s=>setEpicConnected(s.connected)).catch(()=>{});}};
@@ -167,6 +183,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const steamDownloads=useSteamDownloads(selected?.provider?0:selected?.id??0);
  const gogDownloads=useGogDownloads(getActiveUserId()||"",externalGames);
  const downloads=new Map([...steamDownloads,...gogDownloads]);
+ const downloadRows=[...downloads.values()].filter(d=>d.transfer).map(snapshot=>({snapshot,game:games.find(g=>g.id===snapshot.appId)})).filter((row):row is {snapshot:GameDownloadSnapshot;game:LibraryGame}=>!!row.game);
  const activeDownloads=[...downloads.values()].filter(d=>d.transfer&&d.transfer.phase!=="queued"&&d.transfer.phase!=="paused");
  const trayDownload=activeDownloads[0];
  const trayPercent=trayDownload?.transfer?.percent;
@@ -228,7 +245,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
  useEffect(()=>{if(!trayDownload&&focus.zone==="status"&&focus.index===5)setRequest({zone:"status",index:4});},[!!trayDownload,focus.zone,focus.index]);
- const openTrayDownload=()=>{if(!trayDownload)return;const game=games.find(g=>g.id===trayDownload.appId);if(game?.provider){setTab(game.provider==="gog"?4:6);setLibraryId(game.id);setAvailability(0);setScreen("detail");setRequest({zone:"action",index:0});}else Navigation.Navigate("/downloads");};
+ const openDownloads=()=>{setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest({zone:"integration",index:0});};
+ const closeDownloads=()=>{setDownloadsOpen(false);setRequest({zone:"rail",index:2});};
+ useEffect(()=>{if(downloadsOpen&&focus.zone==="integration"&&focus.index>downloadRows.length*2)setRequest({zone:"integration",index:Math.max(0,downloadRows.length*2)});},[downloadsOpen,downloadRows.length,focus.zone,focus.index]);
+ const openTrayDownload=openDownloads;
  const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
  function aboveCover(index:number){
@@ -247,6 +267,12 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
+  if(downloadsOpen){
+   let target:Point|null=null;const last=downloadRows.length*2;
+   if(p.zone==="rail"){if(d==="right")target={zone:"integration",index:0};else if(d==="up"&&p.index>0||d==="down"&&p.index<6)target={zone:"rail",index:p.index+(d==="up"?-1:1)};}
+   else if(p.zone==="integration"){if(d==="left"&&(p.index===0||p.index%2===1))target={zone:"rail",index:2};else if(d==="right"&&p.index%2===1)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:Math.max(0,Math.min(last,p.index+(d==="up"?-2:2)))};}
+   if(target)focusPoint(target,code[d]);return true;
+  }
   if(morphOpen){
    const target=integrationMove(p,d);
    if(target)focusPoint(target,code[d]);
@@ -280,11 +306,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
-  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
-  onOptionsActionDescription={grid?"Sort games":undefined}
-  onCancelButton={morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin||morphOpen)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
+  preferredFocus={downloadsOpen?p.zone==="integration"&&p.index===0:morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==2)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
+  onOptionsButton={grid&&!downloadsOpen?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
+  onOptionsActionDescription={grid&&!downloadsOpen?"Sort games":undefined}
+  onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin||morphOpen||downloadsOpen)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
     let i=(tab+step+tabs.length)%tabs.length;changeTab(i);return;}
    const next=(filter+(b===GamepadButton.BUMPER_LEFT?-1:1)+FILTERS.length)%FILTERS.length;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
@@ -306,32 +332,33 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const storePage=()=>{if(selected?.provider){if(meta.externalUrl)Navigation.NavigateToExternalWeb(meta.externalUrl);else unavailable();}else if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
  const ach=meta.ach;const avatarUrl=avatar();
- return <div ref={root} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen?" morph-integrations-open":"")}>
+ return <div ref={root} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen||downloadsOpen?" morph-integrations-open":"")}>
   <style>{HOME_CSS}</style>
-  {!morphOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
-  {!morphOpen&&<div className="morph-scrim"/>}
+  {!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
+  {!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}
   <nav className="morph-rail" aria-label="Navigation" aria-expanded={focus.zone==="rail"}>
    {control({zone:"rail",index:0},<FiHome/>,()=>{activateFilter(0);home();},"Home")}
-   {control({zone:"rail",index:1},<LuLibrary/>,()=>enterGrid(),"Library",library?"morph-active":"")}
-   {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
+   {control({zone:"rail",index:1},<LuLibrary/>,()=>enterGrid(),"Library",library&&!downloadsOpen?"morph-active":"")}
+   {control({zone:"rail",index:2},<FiDownload/>,openDownloads,"Downloads",downloadsOpen?"morph-active":"")}
    {control({zone:"rail",index:3},<FiStar/>,()=>enterGrid(5),"Favorites")}
    {control({zone:"rail",index:4},<svg viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M12 80V34Q12 17 29 17H34Q43 17 50 30L60 48L70 30Q77 17 86 17H91Q108 17 108 34V80L89 69V38Q89 33 85 39L68 66Q60 78 52 66L35 39Q31 33 31 38V69Z"/></svg>,()=>{setMorphOpen(true);setRequest({zone:"integration",index:0});},"Morph",morphOpen?"morph-active":"")}
    {control({zone:"rail",index:5},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
    {control({zone:"rail",index:6},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
    <span className="morph-indicator" aria-hidden="true" hidden/>
   </nav>
-  <div className="morph-main" style={morphOpen?{display:"none"}:undefined}>
+  <div className="morph-main" style={morphOpen||downloadsOpen?{display:"none"}:undefined}>
   <header className="morph-header">
    <div className="morph-filters"><span className="morph-bumper">L1</span>{library?tabs.map((name,i)=>control({zone:"filter",index:i},name,()=>changeTab(i),name,i===tab?"morph-active":"")):FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),name,i===filter?"morph-active":""))}<span className="morph-bumper">R1</span><span className="morph-indicator" aria-hidden="true" hidden/></div>
    <div className="morph-status">
-    {control({zone:"status",index:0},<MdSearch/>,()=>nav("/library"),"Open Steam Library for search")}
-    {control({zone:"status",index:1},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}
-    {control({zone:"status",index:2},device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>,()=>nav("/settings"),device.wifi?"Network settings":"Network status unavailable")}
+    {trayDownload&&control({zone:"status",index:0},<span className="morph-tray-download"><span className="morph-tray-art">{trayGame?<Asset key={trayGame.id+":"+(trayGame.poster||"")} game={trayGame} urls={[...posterCandidates(trayGame),...heroCandidates(trayGame)]} alt={trayGame.title} fallback={<FiDownload/>}/>:<FiDownload/>}</span><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,(trayGame?.title||"Downloads")+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
+    {control({zone:"status",index:0+(trayDownload?1:0)},<MdSearch/>,()=>nav("/library"),"Open Steam Library for search")}
+    {control({zone:"status",index:1+(trayDownload?1:0)},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}
+    {control({zone:"status",index:2+(trayDownload?1:0)},device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>,()=>nav("/settings"),device.wifi?"Network settings":"Network status unavailable")}
     {device.battery&&<small>{device.battery.percent}%</small>}
-    {control({zone:"status",index:3},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings")}
+    {control({zone:"status",index:3+(trayDownload?1:0)},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings","morph-battery-control")}
     <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
-    {control({zone:"status",index:4},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
-    {trayDownload&&control({zone:"status",index:5},<span className="morph-tray-download"><span className="morph-tray-art">{trayGame?<Asset key={trayGame.id+":"+(trayGame.poster||"")} game={trayGame} urls={[...posterCandidates(trayGame),...heroCandidates(trayGame)]} alt={trayGame.title} fallback={<FiDownload/>}/>:<FiDownload/>}</span><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,(trayGame?.title||"Downloads")+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
+    {control({zone:"status",index:4+(trayDownload?1:0)},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
+
    </div>
   </header>
   {grid?<section aria-label="Library">
@@ -352,6 +379,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
       return control({zone:"cover",index:row*7+j},<><span className="morph-tile-art">
        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} game={g} alt={g.title} fallback={<span>{g.title}</span>}/>
        {data?.transfer?<DownloadCard snapshot={data} selected={false}/>:g.installed&&<MdCheckCircle className="morph-check" aria-label="Installed"/>}
+       {(tab===0||tab===1)&&<StoreMark game={g}/>}
       <GridInfo game={g}/></span></>,()=>{if(g.nonSteam&&!g.provider){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>{setLibraryId(g.id);revealCard(row*7+j);});
      })}</div>)}
     </div>
@@ -426,6 +454,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
+  {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1><span>{downloadRows.length?downloadRows.length+" in queue":""}</span></header>{control({zone:"integration",index:0},<>Back <MdChevronLeft/></>,closeDownloads,"Back","morph-download-back")}{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={1+i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
    <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2>Integrations</h2>

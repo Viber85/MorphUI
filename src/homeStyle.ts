@@ -111,7 +111,7 @@ export const HOME_CSS=`
 .morph-home .morph-tray-track>span{display:block;height:100%;background:var(--morph-accent)}
 .morph-home:has(.morph-tray-control) .morph-filters{margin-right:4cqw}
 .morph-home.morph-collection:has(.morph-tray-control) .morph-filters{margin-right:9cqw}
-.morph-home .morph-status [data-morph-index="3"] svg{transform:rotate(90deg)}
+.morph-home .morph-status .morph-battery-control svg{transform:rotate(90deg)}
 .morph-home h1 span{display:inline-block;width:max-content;max-width:none;white-space:nowrap}
 .morph-home .morph-label{pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity 140ms ease,transform var(--rail-motion);white-space:nowrap;font-size:clamp(14px,1.35vw,25px);font-weight:400}
 .morph-home.morph-active-home .morph-rail[aria-expanded="true"] .morph-label{opacity:1;transform:none;transition:opacity 150ms ease 50ms,transform var(--rail-motion)}
@@ -157,6 +157,20 @@ export const HOME_CSS=`
 .morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:auto 0 0;padding:2.1cqw .48cqw .52cqw;background:linear-gradient(transparent,rgba(0,0,0,.78) 63%,rgba(0,0,0,.9));color:white;pointer-events:none;font-size:min(.92cqw,1.6vh);line-height:1.2;white-space:nowrap}
 .morph-home .morph-tile-info span{display:flex;align-items:center;gap:.22cqw}
 .morph-home .morph-tile-info svg{font-size:1.16em}
+.morph-home .morph-store-mark{display:grid;place-items:center;flex:none;color:#fff;background:rgba(0,0,0,.72);width:clamp(20px,2.1vw,36px);height:clamp(20px,2.1vw,36px);border-radius:3px;font-size:clamp(13px,1.3vw,23px)}
+.morph-home .morph-tile-art>.morph-store-mark{position:absolute;top:.45cqw;left:.45cqw;z-index:2;pointer-events:none}
+.morph-home .morph-download-list{display:flex;flex-direction:column;gap:2vh}
+.morph-home .morph-download-row{display:flex;align-items:center;gap:2vw;padding:1.5vh 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.morph-home .morph-download-art{width:7vw;height:13vh;flex:none;display:grid;place-items:center;background:#20252c;overflow:hidden}
+.morph-home .morph-download-art img{width:100%;height:100%;object-fit:cover}
+.morph-home .morph-download-data{flex:1;min-width:0;display:flex;flex-direction:column;gap:.8vh}
+.morph-home .morph-download-data strong{font-size:clamp(14px,1.7vw,28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.morph-home .morph-download-meta{display:flex;justify-content:space-between;color:#b9bdc4;font-size:clamp(11px,1vw,17px)}
+.morph-home .morph-download-progress{height:4px;background:#353a42}
+.morph-home .morph-download-progress>span{display:block;height:100%;background:var(--morph-accent)}
+.morph-home .morph-download-buttons{display:flex;gap:1vw}
+.morph-home .morph-download-back{margin-bottom:2vh;padding:.7vh 1vw;font-size:clamp(12px,1vw,18px)}
+.morph-home .morph-download-page .morph-integration-header{margin-bottom:1.5vh}
 .morph-home .morph-letters{touch-action:none;user-select:none;cursor:pointer}
 .morph-home .morph-letters>*{pointer-events:none}
 .morph-home .morph-letters .morph-preview{position:absolute;right:4.4cqw;top:45%;background:#101820;padding:.4em;font-size:3cqw;border-radius:.5cqw}
