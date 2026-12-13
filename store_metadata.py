@@ -12,6 +12,8 @@ import re
 import threading
 import time
 import urllib.request
+import subprocess
+import os
 from urllib.parse import urlparse
 _cache = {}
 _lock = threading.Lock()
@@ -192,7 +194,7 @@ def lookup(appid):
     return result
 
 
-def lookup_title(title):
+def lookup_title(title, transport=None):
     import unicodedata
     from urllib.parse import urlencode
     def norm(value):
@@ -200,10 +202,24 @@ def lookup_title(title):
     if not isinstance(title, str) or not 2 <= len(title) <= 180:
         return {}
     try:
-        data=json.loads(fetch("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":title,"l":"english","cc":"us"})))
+        read=transport or fetch
+        data=json.loads(read("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":title,"l":"english","cc":"us"})))
         matches=[row for row in data.get("items",[]) if isinstance(row,dict) and isinstance(row.get("name"),str) and norm(row["name"])==norm(title) and type(row.get("id")) is int and row.get("type","app") in ("app",None)]
         if len({row["id"] for row in matches})!=1: return {}
         appid=matches[0]["id"]
-        result=lookup(appid)
+        result=lookup(appid) if transport is None else parse(json.loads(read(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")),appid)
         return {**result,"steam_appid":appid}
-    except (OSError,ValueError,TypeError,AttributeError): return {}
+    except (OSError,ValueError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
+        logging.getLogger("MorphUI").warning("Steam title metadata: %s",str(exc)[:240])
+        return {}
+
+def system_curl(url):
+    parsed=urlparse(url)
+    if parsed.scheme!="https" or parsed.netloc!="store.steampowered.com" or parsed.path not in ("/api/storesearch/","/api/appdetails"):
+        raise ValueError("Invalid public Steam API URL")
+    env={k:v for k,v in os.environ.items() if k not in ("LD_LIBRARY_PATH","LD_PRELOAD","SSL_CERT_FILE","SSL_CERT_DIR","CURL_CA_BUNDLE","PYTHONHOME","PYTHONPATH")}
+    proc=subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error","--max-time","15","--max-filesize","3000000","--proto","=https",url],capture_output=True,timeout=18,env=env)
+    if proc.returncode:
+        raise ValueError("curl exit "+str(proc.returncode)+": "+proc.stderr.decode("utf-8",errors="replace")[:200])
+    if len(proc.stdout)>3000000: raise ValueError("Steam response too large")
+    return proc.stdout.decode("utf-8")

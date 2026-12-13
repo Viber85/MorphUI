@@ -4,6 +4,11 @@ import urllib.parse
 import json
 import logging
 import urllib.request
+import threading
+import time
+
+_EPIC_CACHE={}
+_EPIC_LOCK=threading.Lock()
 
 def _text(v):
     return html.unescape(re.sub(r"<[^>]*>", " ", v))[:1300] if isinstance(v,str) else ""
@@ -48,54 +53,24 @@ def _epic_page(data, title):
         return result
     url="https://store.epicgames.com/en-US/p/"+slug
     result["url"]=url
-    try:
-        req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0","Accept-Language":"en-US,en;q=0.9"})
-        with urllib.request.urlopen(req,timeout=8) as response:
-            raw=response.read(5000001)
-        if len(raw)>5000000: return result
-        from html.parser import HTMLParser
-        class Page(HTMLParser):
-            def handle_starttag(self,tag,attrs):
-                a=dict(attrs)
-                if tag=="meta" and a.get("property")=="og:description":
-                    desc=_text(a.get("content"))
-                    if len(desc)>len(result.get("description","")) and desc.casefold()!=title.casefold(): result["description"]=desc
-        Page().feed(raw.decode("utf-8",errors="replace"))
-    except Exception as exc:
-        logging.getLogger("MorphUI").warning("Epic public page metadata: %s",type(exc).__name__)
+
     return result
 
 def _norm(value):
     import unicodedata
     return "".join(c for c in unicodedata.normalize("NFKC",str(value)).casefold() if c.isalnum())
 
-def _epic_catalog(data,title):
-    namespace=data.get("namespace")
-    if not isinstance(namespace,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}",namespace):
-        return {}
-    query="""query MorphMedia($ns:String,$country:String!,$locale:String){
-      Catalog{searchStore(namespace:$ns,country:$country,locale:$locale,count:40){
-        elements{title description keyImages{type url} items{id} namespace}
-      }}
-    }"""
-    params=urllib.parse.urlencode({"query":query,"variables":json.dumps({"ns":namespace,"country":"US","locale":"en-US"})})
-    req=urllib.request.Request("https://store.epicgames.com/graphql?"+params,headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
-    try:
-        with urllib.request.urlopen(req,timeout=8) as response:
-            payload=json.loads(response.read(3000001))
-        rows=payload.get("data",{}).get("Catalog",{}).get("searchStore",{}).get("elements",[])
-        matches=[row for row in rows if isinstance(row,dict) and row.get("namespace")==namespace and _norm(row.get("title",""))==_norm(title)]
-        itemid=data.get("id")
-        exact=[row for row in matches if itemid and any(x.get("id")==itemid for x in row.get("items",[]) if isinstance(x,dict))]
-        selected=exact or matches
-        if len(selected)!=1: return {}
-        row=selected[0]
-        desc=_text(row.get("description"))
-        images=[v for x in row.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))]
-        return {"description":desc if _norm(desc)!=_norm(title) else "", "screenshots":list(dict.fromkeys(images))[:12]}
-    except Exception as exc:
-        logging.getLogger("MorphUI").warning("Epic catalog metadata: %s",type(exc).__name__)
-        return {}
+def _steam_epic_media(steam,title):
+    key=_norm(title)
+    if not key or not steam: return {}
+    with _EPIC_LOCK:
+        cached=_EPIC_CACHE.get(key)
+        if cached and time.monotonic()<cached[0]: return cached[1]
+        result=steam.lookup_title(title,transport=steam.system_curl)
+        ttl=3600 if result.get("description") and result.get("screenshots") else 120
+        if len(_EPIC_CACHE)>=128: _EPIC_CACHE.pop(next(iter(_EPIC_CACHE)))
+        _EPIC_CACHE[key]=(time.monotonic()+ttl,result)
+        return result
 
 def lookup(provider, account, product, gog, installer, epic, achievements, steam=None):
     out={"description":"","screenshots":[]}
@@ -126,9 +101,11 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             out["description"]=_text(data.get("longDescription") or data.get("description"))
             if out["description"].casefold().strip()==title.casefold().strip(): out["description"]=""
             out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
-            catalog=_epic_catalog(data,title)
+            catalog=_steam_epic_media(steam,title)
             if catalog.get("description"): out["description"]=catalog["description"]
-            if catalog.get("screenshots"): out["screenshots"]=catalog["screenshots"]
+            if catalog.get("screenshots"):
+                out["screenshots"]=catalog["screenshots"]
+                out["media_source"]="Steam"
             page=_epic_page(data,title)
             if page.get("url"): out["url"]=page["url"]
             if len(page.get("description",""))>len(out["description"]): out["description"]=page["description"]
@@ -145,7 +122,7 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
                     if out["screenshots"]: out["media_source"]="GOG catalog"
                     break
         except Exception: pass
-    if steam and title and (not out["screenshots"] or not out["description"]):
+    if provider!="epic" and steam and title and (not out["screenshots"] or not out["description"]):
         fallback=steam.lookup_title(title)
         if not out["screenshots"] and fallback.get("screenshots"):
             out["screenshots"]=fallback["screenshots"]
