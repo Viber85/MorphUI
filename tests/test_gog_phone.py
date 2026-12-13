@@ -103,6 +103,8 @@ class GogPhoneTests(unittest.TestCase):
                 self.assertIn('window.open(link.href, "_blank")', script)
                 self.assertIn("opened.opener = null", script)
                 self.assertIn("event.preventDefault()", script)
+                self.assertIn("if (!attempted) openLogin();", script)
+                self.assertIn("sessionStorage.setItem", script)
                 self.assertEqual(script_response.headers.get("Cache-Control"),
                                  "no-store, max-age=0")
                 self.assertIn("application/javascript",

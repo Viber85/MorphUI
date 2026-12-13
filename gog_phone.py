@@ -107,27 +107,36 @@ def _svg_qr(text):
     return base64.b64encode(svg.encode("ascii")).decode("ascii")
 
 
-# JavaScript runs only on the phone after a real user tap, and opens the
+# JavaScript attempts an automatic new tab, with a real user tap fallback, and opens the
 # official GOG URL in a new browsing context. We deliberately keep the local
 # pairing page open, so the user can return and submit the one-use code.
 _GOG_NEW_TAB_JS = r"""(() => {
   const link = document.getElementById("gog-login-link");
   const status = document.getElementById("gog-tab-status");
   if (!link || !status) return;
-  link.addEventListener("click", event => {
-    // Preserve native modified clicks and long-press "Open in new tab".
-    if (event.defaultPrevented || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+  let attempted = false;
+  try { attempted = sessionStorage.getItem("morph-gog-opened:" + location.pathname) === "1"; } catch (_) {}
+  const openLogin = () => {
     let opened = null;
     try {
       opened = window.open(link.href, "_blank");
       if (opened) opened.opener = null;
     } catch (_) {}
+    if (opened) {
+      try { sessionStorage.setItem("morph-gog-opened:" + location.pathname, "1"); } catch (_) {}
+    }
     status.textContent = opened
       ? "GOG opened in a new tab. After signing in, return to this MorphUI tab."
-      : "The QR scanner browser blocked a new tab. Open this QR page in Chrome or Safari, or long-press the GOG button and choose Open in new tab.";
+      : "Automatic opening was blocked. Tap the GOG button, or open this page in Chrome or Safari.";
+  };
+  link.addEventListener("click", event => {
+    // Preserve native modified clicks and long-press "Open in new tab".
+    if (event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openLogin();
   });
+  if (!attempted) openLogin();
 })();"""
 
 
@@ -160,7 +169,7 @@ background:#154e5a}.alert.error{background:#713640}
 <p class="step">1 · Open GOG in another browser tab</p>
 <a id="gog-login-link" class="button" href="%s" target="_blank" rel="noopener noreferrer">Open GOG sign-in in new tab</a>
 <p id="gog-tab-status" class="hint" role="status" aria-live="polite">
-This button opens GOG separately and keeps this MorphUI form open.
+GOG sign-in opens automatically in a separate tab when supported. If blocked, tap the button.
 If your QR scanner uses an in-app preview, first choose Open in Chrome or Safari.
 </p>
 <p>Log in using your normal phone browser. Never enter your password in this page.</p>
