@@ -14,7 +14,7 @@ import {SteamGridDBPanel} from "./SteamGridDBPanel";
 import {GogIntegrationPanel} from "./GogIntegrationPanel";
 import {EpicIntegrationPanel} from "./EpicIntegrationPanel";
 import {externalLibrary} from "./externalLibrary";
-import {GogDownloadPanel} from "./GogDownloadPanel";
+import {openGogInstallWizard} from "./GogDownloadPanel";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
@@ -376,7 +376,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic Games":"Steam"}</span>{!selected.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<><MdDownload/>Install</>,()=>{if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}const modal=showModal(<ConfirmModal strTitle={"Install "+selected.title} strOKButtonText="Done" onOK={()=>modal.Close()} onCancel={()=>modal.Close()}><GogDownloadPanel account={getActiveUserId()||""} product={selected.providerId} title={selected.title}/></ConfirmModal>);},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+     {selected.provider?control({zone:"action",index:0},<><MdDownload/>Install</>,()=>{if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}openGogInstallWizard(getActiveUserId()||"",selected.providerId,selected.title);},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
      {!selected.provider&&install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
