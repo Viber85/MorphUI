@@ -181,7 +181,10 @@ export const HOME_CSS=`
 .morph-home .morph-integration-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:.5vh}
 .morph-home .morph-integration-name strong{font-size:clamp(15px,1.9vw,30px);font-weight:500}
 .morph-home .morph-integration-name small,.morph-home .morph-integration-state{font-size:clamp(11px,1.3vw,22px);color:#a8adb5}
-.morph-home .morph-integration-state{flex:none;white-space:nowrap}
+.morph-home .morph-integration-state{flex:none;white-space:nowrap;display:flex;align-items:center;gap:.55em}
+.morph-home .morph-integration-state svg{width:1.15em;height:1.15em;flex:none}
+.morph-home .morph-provider-connected{color:#fff}
+.morph-home .morph-provider-disconnected{color:#a8adb5}
 .morph-home .morph-integration-row .morph-integration-chevron{width:1.4vw;height:1.4vw;color:#a8adb5}
 .morph-home .morph-integration-row:is(.morph-focused,:focus-visible){background:rgba(255,255,255,.035);outline-color:#fff}
 .morph-home.morph-integrations-open .morph-hints{display:flex;right:4.5vw;z-index:4}

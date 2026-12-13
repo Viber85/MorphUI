@@ -4,7 +4,7 @@ import {GridInfo,useGridInfo} from "./GridInfo";
 import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
 import {tabs,availability,collection,gridMove,libraryCount} from "./libraryGrid";
-import {MdCheckCircle,MdFilterList,MdSort} from "react-icons/md";
+import {MdCheckCircle,MdClose,MdFilterList,MdSort} from "react-icons/md";
 import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
 import {useSteamDownloads} from "./useSteamDownloads";
 import {ProtonDBBadge} from "./ProtonDBBadge";
@@ -408,7 +408,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2>Integrations</h2>
    <div className="morph-integration-list">
-   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{index===0?(sgdbConfigured?"Configured":"Not connected"):index===1?(gogConnected?"Connected":"Not connected"):"Unavailable"}</span><FiChevronRight className="morph-integration-chevron"/></>,index<2?()=>openProvider(index):unavailable,item.name,"morph-integration-row"))}
+   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{index<2?<>{(index===0?sgdbConfigured:gogConnected)?<MdCheck className="morph-provider-connected" aria-hidden="true"/>:<MdClose className="morph-provider-disconnected" aria-hidden="true"/>}{(index===0?sgdbConfigured:gogConnected)?"Connected":"Not connected"}</>:<> <MdClose className="morph-provider-disconnected" aria-hidden="true"/>Unavailable</>}</span><FiChevronRight className="morph-integration-chevron"/></>,index<2?()=>openProvider(index):unavailable,item.name,"morph-integration-row"))}
    </div>
   </section>}
   {!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
