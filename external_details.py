@@ -65,6 +65,38 @@ def _epic_page(data, title):
         logging.getLogger("MorphUI").warning("Epic public page metadata: %s",type(exc).__name__)
     return result
 
+def _norm(value):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKC",str(value)).casefold() if c.isalnum())
+
+def _epic_catalog(data,title):
+    namespace=data.get("namespace")
+    if not isinstance(namespace,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}",namespace):
+        return {}
+    query="""query MorphMedia($ns:String,$country:String!,$locale:String){
+      Catalog{searchStore(namespace:$ns,country:$country,locale:$locale,count:40){
+        elements{title description keyImages{type url} items{id} namespace}
+      }}
+    }"""
+    params=urllib.parse.urlencode({"query":query,"variables":json.dumps({"ns":namespace,"country":"US","locale":"en-US"})})
+    req=urllib.request.Request("https://store.epicgames.com/graphql?"+params,headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
+    try:
+        with urllib.request.urlopen(req,timeout=8) as response:
+            payload=json.loads(response.read(3000001))
+        rows=payload.get("data",{}).get("Catalog",{}).get("searchStore",{}).get("elements",[])
+        matches=[row for row in rows if isinstance(row,dict) and row.get("namespace")==namespace and _norm(row.get("title",""))==_norm(title)]
+        itemid=data.get("id")
+        exact=[row for row in matches if itemid and any(x.get("id")==itemid for x in row.get("items",[]) if isinstance(x,dict))]
+        selected=exact or matches
+        if len(selected)!=1: return {}
+        row=selected[0]
+        desc=_text(row.get("description"))
+        images=[v for x in row.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))]
+        return {"description":desc if _norm(desc)!=_norm(title) else "", "screenshots":list(dict.fromkeys(images))[:12]}
+    except Exception as exc:
+        logging.getLogger("MorphUI").warning("Epic catalog metadata: %s",type(exc).__name__)
+        return {}
+
 def lookup(provider, account, product, gog, installer, epic, achievements, steam=None):
     out={"description":"","screenshots":[]}
     title=""
@@ -94,6 +126,9 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             out["description"]=_text(data.get("longDescription") or data.get("description"))
             if out["description"].casefold().strip()==title.casefold().strip(): out["description"]=""
             out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
+            catalog=_epic_catalog(data,title)
+            if catalog.get("description"): out["description"]=catalog["description"]
+            if catalog.get("screenshots"): out["screenshots"]=catalog["screenshots"]
             page=_epic_page(data,title)
             if page.get("url"): out["url"]=page["url"]
             if len(page.get("description",""))>len(out["description"]): out["description"]=page["description"]
@@ -116,4 +151,6 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             out["screenshots"]=fallback["screenshots"]
             out["media_source"]="Steam"
         if not out["description"]: out["description"]=fallback.get("description","")
+    if provider=="epic":
+        logging.getLogger("MorphUI").info("Epic media result: description=%s screenshots=%d",bool(out["description"]),len(out["screenshots"]))
     return out
