@@ -10,7 +10,7 @@ import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,p
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
 import {statusAbove,nextPoint,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
-import {useMetadata} from "./metadata";
+import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions} from "./nativeGameContextMenu";
 import {readLiveSteamClockPreference} from "./steamClock";
@@ -71,7 +71,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>{
   if(title.current)return animateTitle(title.current);
  },[selected?.id,selected?.title]);
- const meta=useMetadata(selected);const images=meta.store?.screenshots??[];
+ const meta=useMetadata(selected);const space=useInstallSpace(selected,meta.store?.estimated_gb);const images=meta.store?.screenshots??[];
  useEffect(()=>setMedia(0),[selected?.id]);
  const setSelection=(g:LibraryGame)=>{
   if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
@@ -171,11 +171,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <div className="morph-owned"><span>Owned on Steam</span><ProtonDBBadge rating={meta.proton} appId={selected.id}/></div>
     <div className="morph-actions">
      {control({zone:"action",index:0},<>{selected.installed?<MdPlayArrow/>:<MdDownload/>}{selected.installed?"Play":"Install"}</>,()=>play(selected),selected.installed?"Play":"Install","morph-primary")}
-     {!selected.installed&&<span className="morph-space">Space required:<br/>{selected.requiredBytes?(selected.requiredBytes/1024**3).toFixed(1)+" GB":"—"}</span>}
+     {!selected.installed&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>nav(controllerSettingsRoute(selected.id)),"Controller settings","morph-soft-focus")}
      {control({zone:"action",index:2},<MdSettings/>,()=>{const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(selected.id,anchor))openDetails(selected);},"Game options","morph-soft-focus")}
     </div>
-    <p>Description:</p><p className="morph-description">{meta.store?.description||"Description unavailable."}</p>
+    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||"Description unavailable."}</p>
     {control({zone:"action",index:3},<>Steam page <FiExternalLink/></>,storePage,"Steam store page","morph-accent-button")}
    </div>
    <div className="morph-metrics">
@@ -194,7 +194,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h2><MdMovie/>Media &amp; Screenshots</h2>
     <div className="morph-media-row">
      {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-soft-focus morph-prev")}
-     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>No store screenshots available.</p>}</div>
+     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media} urls={[images[media%images.length]]} alt="Official Steam screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?"No store screenshots available.":"Loading…"}</p>}</div>
      {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-soft-focus morph-next")}
     </div>
     {control({zone:"media",index:2},"Steam media gallery",()=>openDetails(selected),"Open Steam game media","morph-accent-button")}

@@ -7,3 +7,19 @@ class StoreMetadataTest(unittest.TestCase):
         self.assertIn("& world",result["description"])
         self.assertEqual(len(result["screenshots"]),1)
         self.assertEqual(parse(payload,2),{})
+
+    def test_requirements(self):
+        data={"pc_requirements":{"minimum":"<li>Memory: 16 GB</li><li><strong>Storage:</strong> 70 GB available space</li>"}}
+        result=parse({"42":{"success":True,"data":data}},42)
+        self.assertEqual(result["estimated_gb"],70)
+        data["pc_requirements"]["minimum"]="Memory: 16 GB RAM"
+        self.assertNotIn("estimated_gb",parse({"42":{"success":True,"data":data}},42))
+
+    def test_web_fallback(self):
+        from unittest.mock import patch
+        import store_metadata as store
+        page='<meta property="og:description" content="Test &amp; game"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/42/ss_test.jpg"><img src="https://shared.fastly.steamstatic.com/apps/77/ss_other.jpg">'
+        with patch.object(store,"_cache",{}),patch.object(store,"fetch",side_effect=["{}",page]):
+            result=store.lookup(42)
+            self.assertEqual(result["description"],"Test & game")
+            self.assertEqual(len(result["screenshots"]),1)

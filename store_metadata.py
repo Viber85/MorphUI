@@ -1,4 +1,6 @@
 import html
+from html.parser import HTMLParser
+import logging
 import json
 import re
 import threading
@@ -7,41 +9,171 @@ import urllib.request
 from urllib.parse import urlparse
 _cache = {}
 _lock = threading.Lock()
+_STORAGE_ROW = re.compile(
+    r"(?:^|[\n;])\s*(?:storage|hard\s+drive|disk\s+space|hard\s+disk\s+space)"
+    r"\s*:?\s*(.{0,110})", re.I)
+_AMOUNT = re.compile(
+    r"\b(\d{1,5}(?:[.,]\d{1,2})?)\s*(TiB|GiB|MiB|TB|GB|MB)\b", re.I)
+_TAGS = re.compile(r"<[^>]{0,500}>")
+
+
+def parse_required_gb(requirements):
+    """Read the labeled minimum Storage row only, never RAM, VRAM or disk art.
+
+    Store values are requirements, not verified installed bytes. Return GB
+    with decimal units in the source as an estimate for display.
+    """
+    if not isinstance(requirements, str) or len(requirements) > 80_000:
+        return None
+    text = html.unescape(requirements)
+    text = re.sub(r"(?i)<\s*br\s*/?\s*>|</(?:li|p|div|ul)>", "\n", text)
+    text = _TAGS.sub(" ", text).replace("\xa0", " ")
+    for line in text.splitlines():
+        match = _STORAGE_ROW.search(line)
+        if not match:
+            continue
+        found = _AMOUNT.search(match.group(1))
+        if not found:
+            continue
+        try:
+            number = float(found.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        unit = found.group(2).upper()
+        factor = {"MB": .001, "MIB": 1024**2 / 1_000_000_000,
+                  "GB": 1, "GIB": 1024**3 / 1_000_000_000,
+                  "TB": 1000, "TIB": 1024**4 / 1_000_000_000}[unit]
+        value = number * factor
+        if .05 <= value <= 3000:
+            return round(value, 2)
+    return None
+
+
+def parse_store_response(payload, appid):
+    """Return conservative estimate, preserving platform and requirement type."""
+    if not isinstance(payload, dict):
+        return None
+    item = payload.get(str(appid))
+    if not isinstance(item, dict) or item.get("success") is not True:
+        return None
+    data = item.get("data")
+    if not isinstance(data, dict):
+        return None
+    # On SteamOS Windows build via Proton is the primary relevant estimate.
+    for platform in ("pc", "linux"):
+        req = data.get(platform + "_requirements")
+        if not isinstance(req, dict):
+            continue
+        for category in ("minimum", "recommended"):
+            gb = parse_required_gb(req.get(category))
+            if gb is not None:
+                name = data.get("name")
+                title = name.strip() if isinstance(name, str) else ""
+                return {"status": "estimated", "estimated_gb": gb,
+                        "platform": platform, "requirement": category,
+                        "source": "steam_store",
+                        "steam_title": title[:180] if 0 < len(title) <= 200 else ""}
+    return None
+
+
+def clean(value):
+    if not isinstance(value, str):
+        return ""
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())[:1300]
+
+
+def screenshot(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        p = urlparse(url)
+        return p.scheme == "https" and p.hostname and p.hostname.endswith(
+            (".steamstatic.com", ".akamaihd.net", ".steamusercontent.com"))
+    except ValueError:
+        return False
+
+
 def parse(data, appid):
-    entry = data.get(str(appid), {})
-    if not entry.get("success") or not isinstance(entry.get("data"), dict):
+    entry = data.get(str(appid)) if isinstance(data, dict) else None
+    if not isinstance(entry, dict) or entry.get("success") is not True:
         return {}
-    game = entry["data"]
-    desc = html.unescape(re.sub(r"<[^>]*>", " ", str(game.get("short_description") or ""))).strip()[:1300]
+    game = entry.get("data")
+    if not isinstance(game, dict) or game.get("steam_appid", appid) != appid:
+        return {}
+    desc = clean(game.get("short_description")) or clean(game.get("about_the_game"))
     images = []
     for item in game.get("screenshots") or []:
-        if not isinstance(item, dict):
-            continue
-        url = item.get("path_full")
-        if not isinstance(url, str):
-            continue
-        parsed = urlparse(url)
-        if parsed.scheme == "https" and parsed.hostname and (parsed.hostname.endswith(".steamstatic.com") or parsed.hostname.endswith(".akamaihd.net")):
-            images.append(url)
-    return {"description": desc, "screenshots": list(dict.fromkeys(images))[:12]}
+        if isinstance(item, dict):
+            for key in ("path_full", "path_thumbnail"):
+                url = item.get(key)
+                if screenshot(url):
+                    images.append(url)
+                    break
+    result = {"description": desc, "screenshots": list(dict.fromkeys(images))[:12]}
+    size = parse_store_response(data, appid)
+    if size:
+        result["estimated_gb"] = size["estimated_gb"]
+    return result
+
+
+class StorePage(HTMLParser):
+    def __init__(self, appid):
+        super().__init__()
+        self.appid = appid
+        self.description = ""
+        self.images = []
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if tag == "meta" and fields.get("property") == "og:description":
+            self.description = clean(fields.get("content"))
+        if tag in ("a", "img"):
+            for key in ("data-screenshot", "href", "src"):
+                url = fields.get(key)
+                if screenshot(url) and re.search(
+                    rf"/apps/{self.appid}/(?:[^/]+/)*ss_[^/]+[.](jpg|png|webp)$",
+                    urlparse(url).path, re.I):
+                    self.images.append(url)
+                    break
+
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "MorphUI/0.1 (public Steam metadata)"})
+    with urllib.request.urlopen(req, timeout=6) as response:
+        payload = response.read(3000001)
+    if len(payload) > 3000000:
+        raise ValueError("Steam response too large")
+    return payload.decode("utf-8")
+
+
 def lookup(appid):
     if type(appid) is not int or not 0 < appid < 2**31:
         return {}
     with _lock:
         item = _cache.get(appid)
-        if item and time.monotonic() - item[0] < 3600:
+        if item and time.monotonic() < item[0]:
             return item[1]
+    result = {}
+    retry = True
     try:
-        req = urllib.request.Request("https://store.steampowered.com/api/appdetails?appids=" + str(appid) + "&l=english", headers={"User-Agent":"MorphUI/0.1"})
-        with urllib.request.urlopen(req, timeout=8) as response:
-            payload = response.read(1500001)
-        if len(payload)>1500000:
-            return {}
-        result = parse(json.loads(payload), appid)
-    except (OSError, ValueError, TypeError, AttributeError):
-        return {}
+        raw = fetch(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")
+        result = parse(json.loads(raw), appid)
+    except (OSError, ValueError, TypeError) as exc:
+        retry = getattr(exc, "code", None) != 429
+        logging.getLogger("MorphUI").warning("Steam metadata %s: %s", appid, exc)
+    if retry and (not result.get("description") or not result.get("screenshots")):
+        try:
+            page = StorePage(appid)
+            page.feed(fetch(f"https://store.steampowered.com/app/{appid}/?l=english"))
+            if not result.get("description") and page.description:
+                result["description"] = page.description
+            if not result.get("screenshots") and page.images:
+                result["screenshots"] = list(dict.fromkeys(page.images))[:12]
+        except (OSError, ValueError) as exc:
+            logging.getLogger("MorphUI").warning("Steam page %s: %s", appid, exc)
+    ttl = 3600 if result.get("description") and result.get("screenshots") else 120
     with _lock:
-        if len(_cache)>=128:
+        if len(_cache) >= 128:
             _cache.pop(next(iter(_cache)))
-        _cache[appid] = (time.monotonic(), result)
+        _cache[appid] = (time.monotonic() + ttl, result)
     return result
