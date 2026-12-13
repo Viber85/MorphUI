@@ -164,4 +164,24 @@ export const HOME_CSS=`
 .morph-home .morph-direction button svg{font-size:1.45em}
 .morph-home .morph-applied{margin-left:.5vw;color:var(--morph-accent);font-size:1.35em}
 .morph-home .morph-sort-layer + .morph-hints{z-index:6;right:2.2vw}
+.morph-home.morph-integrations-open{background:#101419}
+.morph-home.morph-integrations-open .morph-rail{background:#0b0e12;width:5.1vw;transition:none}
+.morph-home.morph-integrations-open .morph-label{display:none}
+.morph-home.morph-integrations-open .morph-rail .morph-control.morph-active{color:#fff;border-left:2px solid var(--morph-accent)}
+.morph-home.morph-integrations-open .morph-rail .morph-control.morph-focused{outline:1px solid #fff;outline-offset:0;border-radius:4px}
+.morph-home .morph-integration-page{position:absolute;inset:0 0 0 5.1vw;padding:4.5vh 4.5vw 9vh;overflow:auto;background:#101419;color:#fff}
+.morph-home .morph-integration-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4vh}
+.morph-home .morph-integration-header h1{font-size:clamp(24px,3vw,48px);font-weight:600;margin:0}
+.morph-home .morph-integration-status{display:flex;align-items:center;gap:.8vw;color:#b9bdc4;font-size:clamp(12px,1.4vw,24px)}
+.morph-home .morph-integration-page h2{margin:0 0 1.8vh;color:#a8adb5;font-size:clamp(12px,1.3vw,22px);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.morph-home .morph-integration-list{display:flex;flex-direction:column;gap:1.3vh;max-width:100%}
+.morph-home .morph-integration-row{display:flex;justify-content:flex-start;align-items:center;gap:1.7vw;padding:1.8vh 1.8vw;min-height:12vh;width:100%;outline-width:1px;outline-offset:0;background:transparent;text-align:left;border-radius:4px}
+.morph-home .morph-integration-row>svg{flex:none;width:2.4vw;height:2.4vw}
+.morph-home .morph-integration-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:.5vh}
+.morph-home .morph-integration-name strong{font-size:clamp(15px,1.9vw,30px);font-weight:500}
+.morph-home .morph-integration-name small,.morph-home .morph-integration-state{font-size:clamp(11px,1.3vw,22px);color:#a8adb5}
+.morph-home .morph-integration-state{flex:none;white-space:nowrap}
+.morph-home .morph-integration-row .morph-integration-chevron{width:1.4vw;height:1.4vw;color:#a8adb5}
+.morph-home .morph-integration-row:is(.morph-focused,:focus-visible){background:rgba(255,255,255,.035);outline-color:#fff}
+.morph-home.morph-integrations-open .morph-hints{display:flex;right:4.5vw;z-index:4}
 `;

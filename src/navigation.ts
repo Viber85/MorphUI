@@ -1,11 +1,16 @@
 export type Direction="left"|"right"|"up"|"down";
-export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter"|"sort";
+export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter"|"sort"|"integration";
 export type Point={zone:Zone,index:number};
-export type Counts=Record<Zone,number>;
+export type Counts=Record<Exclude<Zone,"integration">,number>&{integration?:number};
+export function integrationMove(p:Point,d:Direction):Point|null{
+ if(p.zone==="rail")return d==="right"?{zone:"integration",index:0}:d==="up"&&p.index>0?{zone:"rail",index:p.index-1}:d==="down"&&p.index<6?{zone:"rail",index:p.index+1}:null;
+ if(p.zone==="integration"){if(d==="left")return {zone:"rail",index:4};if(d==="up"||d==="down")return {zone:"integration",index:Math.max(0,Math.min(2,p.index+(d==="up"?-1:1)))};}
+ return null;
+}
 export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:number,above?:number):Point|null{
- const v=(zone:Zone,index:number):Point|null=>c[zone]>0?{zone,index:Math.max(0,Math.min(c[zone]-1,index))}:null;
+ const v=(zone:Zone,index:number):Point|null=>(c[zone]??0)>0?{zone,index:Math.max(0,Math.min((c[zone]??0)-1,index))}:null;
  const h=d==="left"||d==="right",delta=d==="left"||d==="up"?-1:1;
- const step=()=>p.index+delta>=0&&p.index+delta<c[p.zone]?v(p.zone,p.index+delta):null;
+ const step=()=>p.index+delta>=0&&p.index+delta<(c[p.zone]??0)?v(p.zone,p.index+delta):null;
  if(p.zone==="rail")return d==="right"?v("cover",selected)??v("filter",filter):!h?step():null;
  if(p.zone==="filter")return d==="down"?v("cover",selected)??v("action",0):d==="right"&&p.index===c.filter-1?v("status",0):d==="left"&&p.index===0?v("rail",0):h?step():null;
  if(p.zone==="status")return d==="down"?v("cover",selected):d==="left"&&p.index===0?v("filter",c.filter-1):h?step():null;

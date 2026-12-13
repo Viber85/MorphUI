@@ -13,11 +13,11 @@ import {callable,toaster} from "@decky/api";
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {footerClasses,Focusable,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdBatteryFull,MdBatteryChargingFull,MdBatteryUnknown,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
-import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar} from "react-icons/fi";
+import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiStar,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,openDetails,type LibraryGame,getActiveUserId} from "./steam";
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
-import {statusAbove,nextPoint,type Point,type Direction,type Counts} from "./navigation";
+import {statusAbove,nextPoint,integrationMove,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
 import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
@@ -67,7 +67,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>{
   const cleanups=Array.from(root.current!.querySelectorAll<HTMLElement>(".morph-rail,.morph-filters"),bindMenuLine);
   return ()=>cleanups.forEach(cleanup=>cleanup());
- },[library]);
+ },[library,morphOpen]);
  const [games,setGames]=useState(()=>getLibraryGames());
  const [filter,setFilter]=useState(rememberedFilter);
 
@@ -212,8 +212,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
   if(morphOpen){
-   const index=p.zone==="sort"?p.index:0;
-   if(d==="up"||d==="down")focusPoint({zone:"sort",index:Math.max(0,Math.min(3,index+(d==="up"?-1:1)))},code[d]);
+   const target=integrationMove(p,d);
+   if(target)focusPoint(target,code[d]);
    return true;
   }
   if(sortOrigin){
@@ -244,7 +244,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if((!sortOrigin&&!morphOpen)||p.zone==="sort")activate();}}
+  preferredFocus={morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
   onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid?"Sort games":undefined}
   onCancelButton={morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
@@ -271,21 +271,21 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const storePage=()=>{if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
  const ach=meta.ach;const avatarUrl=avatar();
- return <div ref={root} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")}>
+ return <div ref={root} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen?" morph-integrations-open":"")}>
   <style>{HOME_CSS}</style>
-  {selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} alt="" className="morph-hero"/>}
-  <div className="morph-scrim"/>
+  {!morphOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} alt="" className="morph-hero"/>}
+  {!morphOpen&&<div className="morph-scrim"/>}
   <nav className="morph-rail" aria-label="Navigation" aria-expanded={focus.zone==="rail"}>
    {control({zone:"rail",index:0},<FiHome/>,()=>{activateFilter(0);home();},"Home")}
    {control({zone:"rail",index:1},<LuLibrary/>,()=>enterGrid(),"Library",library?"morph-active":"")}
    {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
    {control({zone:"rail",index:3},<FiStar/>,()=>enterGrid(5),"Favorites")}
-   {control({zone:"rail",index:4},<svg viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M12 80V34Q12 17 29 17H34Q43 17 50 30L60 48L70 30Q77 17 86 17H91Q108 17 108 34V80L89 69V38Q89 33 85 39L68 66Q60 78 52 66L35 39Q31 33 31 38V69Z"/></svg>,()=>{setMorphOpen(true);setRequest({zone:"sort",index:0});},"Morph")}
+   {control({zone:"rail",index:4},<svg viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M12 80V34Q12 17 29 17H34Q43 17 50 30L60 48L70 30Q77 17 86 17H91Q108 17 108 34V80L89 69V38Q89 33 85 39L68 66Q60 78 52 66L35 39Q31 33 31 38V69Z"/></svg>,()=>{setMorphOpen(true);setRequest({zone:"integration",index:0});},"Morph",morphOpen?"morph-active":"")}
    {control({zone:"rail",index:5},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
    {control({zone:"rail",index:6},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
    <span className="morph-indicator" aria-hidden="true" hidden/>
   </nav>
-  <div className="morph-main">
+  <div className="morph-main" style={morphOpen?{display:"none"}:undefined}>
   <header className="morph-header">
    <div className="morph-filters"><span className="morph-bumper">L1</span>{library?tabs.map((name,i)=>control({zone:"filter",index:i},name,()=>changeTab(i),name,i===tab?"morph-active":i===4?"morph-disabled":"")):FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>1?name+" (not available)":name,i===filter?"morph-active":i>1?"morph-disabled":""))}<span className="morph-bumper">R1</span><span className="morph-indicator" aria-hidden="true" hidden/></div>
    <div className="morph-status">
@@ -389,14 +389,14 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
-  {morphOpen&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeMorph();}}>
-   <section role="dialog" aria-modal="true" aria-label="Morph integrations" className="morph-sort-panel morph-integrations">
-    <h2>Morph — Integrations</h2>
-    {["SteamGridDB","GOG","Epic Games"].map((name,index)=><div className="morph-sort-row" key={name}>{control({zone:"sort",index},name,unavailable,name+" (not available)","morph-sort-choice")}<span>Not available</span></div>)}
-    {control({zone:"sort",index:3},"Back",closeMorph,"Back","morph-sort-choice")}
-   </section>
-  </div>}
-  {sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
+  {morphOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
+   <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <h2>Integrations</h2>
+   <div className="morph-integration-list">
+   {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">Unavailable</span><FiChevronRight className="morph-integration-chevron"/></>,unavailable,item.name+" (not available)","morph-integration-row"))}
+   </div>
+  </section>}
+  {!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
     <h2><MdSort/> Sort games</h2>
     {sortRows.map((row,index)=>{
