@@ -43,8 +43,8 @@ test("Cancel initial install invokes the native Steam Uninstall confirmation dir
   };
   const installs={OpenUninstallWizard:(...args)=>calls.push(["uninstall",...args])};
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",downloads,installs),
-    {ok:true,uninstallRequested:false});
-  assert.deepEqual(calls,[["remove",730,"0"]]);
+    {ok:true,uninstallRequested:true});
+  assert.deepEqual(calls,[["uninstall",[730],true]]);
 });
 
 test("native Uninstall can open even when Steam rejects Pause and has no Downloads API",async()=>{

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {toaster,callable} from "@decky/api";
-import {ConfirmModal,showModal} from "@decky/ui";
+import {ConfirmModal,showModal,Navigation} from "@decky/ui";
+import {showNativeGameOptions} from "./nativeGameContextMenu";
 import {MdPause,MdPlayArrow,MdClose} from "react-icons/md";
 import {nativeDownloadAction} from "./steamDownloadActionsCore";
 import {formatDownloadBytes,formatDownloadSpeed,formatDownloadTime} from "./steamDownloadMetrics";
@@ -43,7 +44,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
  const dispatch=async(cancel:boolean)=>{
   if(!game||!snapshot||!snapshot.transfer||busy.current)return;
   const live=current.current;
-  if(!live?.transfer||live.appId!==game.id||(cancel&&snapshot.downloadNature==="initial"&&(live.downloadNature!=="initial"||live.installed===true))){
+  if(!live?.transfer||live.appId!==game.id||(cancel&&snapshot.downloadNature==="initial"&&(live.downloadNature!=="initial"||live.installed!==false))){
     notice("Download changed. Check its current state.");return;
   }
   const action=cancel?"cancel":resumable?"resume":"pause";
@@ -58,11 +59,17 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
  };
  const cancel=()=>{
   if(!game||!snapshot?.transfer||busy.current)return;
-  const initial=snapshot.downloadNature==="initial";
+  const initial=snapshot.downloadNature==="initial"&&snapshot.installed===false;
+  if(!game.provider&&!initial&&snapshot.downloadNature!=="update"){
+   // Steam reports some partial installations as unknown. Do not guess or
+   // silently uninstall an existing game. Use the actual Steam Manage menu.
+   if(!showNativeGameOptions(game.id,document.activeElement))Navigation.Navigate("/library/app/"+game.id);
+   return;
+  }
   const modal=showModal(<ConfirmModal strTitle="Cancel download?"
     strOKButtonText="Cancel download" strCancelButtonText="Keep downloading"
     onCancel={()=>modal.Close()} onOK={()=>{modal.Close();void dispatch(true);}}>
-    {game.provider?"Cancel download? Partial files will be kept.":initial?"Cancel the download of "+game.title+"? Steam may retain partial files."
+    {game.provider?"Cancel download? Partial files will be kept.":initial?"Cancel the installation of "+game.title+"? Steam will remove the partial installation."
       :"Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
   </ConfirmModal>);
  };

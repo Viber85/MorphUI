@@ -77,7 +77,7 @@ export async function nativeDownloadAction(
   installs?:NativeUninstallClient|null,ackTimeoutMs=DEFAULT_NATIVE_ACK_MS
 ):Promise<ActionResult>{
   if(!valid(appId,nonSteam))return {ok:false,uninstallRequested:false,reason:"invalid-app"};
-  const requestedUninstall=action==="cancel"&&nature==="initial"&&typeof downloads?.RemoveFromDownloadList!=="function";
+  const requestedUninstall=action==="cancel"&&nature==="initial";
   const method=action==="resume"?"ResumeAppUpdate":"PauseAppUpdate";
   if((action!=="cancel"&&typeof downloads?.[method]!=="function")||
      (requestedUninstall&&typeof installs?.OpenUninstallWizard!=="function")||
