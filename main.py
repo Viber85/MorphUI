@@ -66,58 +66,182 @@ cache_root = Path(os.environ.get("DECKY_PLUGIN_RUNTIME_DIR") or os.environ.get("
 hltb_service = hltb.HltbService(cache_root / "hltb.json")
 proton_service = protondb.ProtonDBService(cache_root / "proton.json")
 
-def sgdb_path():
-    return settings_path().with_name("steamgriddb.key")
+def _steamgriddb_config_dir():
+    return settings_path().parent
 
-def sgdb_status():
+def _steamgriddb_cache_path():
+    return cache_root / "steamgriddb_artwork_cache.json"
+
+def _load_steamgriddb():
+    return _sgdb
+
+def _load_gog():
+    return _gog
+
+def _read_art_preferences():
     try:
-        return {"configured": bool(sgdb_path().read_text().strip())}
-    except FileNotFoundError:
-        return {"configured": False}
+        value = json.loads(settings_path().with_name("artwork.json").read_text())
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
-def sgdb_verify(key):
-    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9]{32}", key):
-        return {"ok": False, "error": "Enter a valid 32-character API key."}
-    request = urllib.request.Request(
-        "https://www.steamgriddb.com/api/v2/search/autocomplete/Half-Life",
-        headers={"Authorization": "Bearer " + key, "User-Agent": "MorphUI/0.1.34"})
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            result = json.loads(response.read(256 * 1024))
-        if result.get("success") is not True:
-            return {"ok": False, "error": "SteamGridDB did not confirm the connection."}
-    except urllib.error.HTTPError as error:
-        return {"ok": False, "error": "Invalid API key." if error.code in (401, 403) else "SteamGridDB HTTP " + str(error.code)}
-    except Exception:
-        return {"ok": False, "error": "Could not reach SteamGridDB."}
-    return {"ok": True}
-
-def sgdb_save(key):
-    result = sgdb_verify(key)
-    if not result["ok"]:
-        return result
-    path = sgdb_path()
+def _write_art_preferences(saved):
+    path = settings_path().with_name("artwork.json")
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".sgdb-")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".artwork-")
     try:
         with os.fdopen(fd, "w") as file:
-            file.write(key)
+            json.dump(saved, file)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return {"ok": True}
+
+_sgdb = bundled("steamgriddb")
+_gog = bundled("gog")
+_phone = None
 
 class Plugin:
-    async def get_sgdb_status(self):
-        return await asyncio.to_thread(sgdb_status)
+    _steamgriddb_service = None
 
-    async def connect_sgdb(self, key):
-        return await asyncio.to_thread(sgdb_save, key.strip() if isinstance(key, str) else key)
+    def _phone_provider(self):
+        global _phone
+        if _phone is None:
+            _phone = bundled("gog_phone")
+        return _phone
 
-    async def disconnect_sgdb(self):
-        await asyncio.to_thread(lambda: sgdb_path().unlink(missing_ok=True))
-        return {"ok": True}
+    async def get_steamgriddb_settings(self):
+        """Never expose the actual key to CEF, even during diagnostics."""
+        try:
+            provider = _load_steamgriddb()
+            configured = bool(provider.read_key(_steamgriddb_config_dir()))
+            enabled = _read_art_preferences().get("steamgriddb_enabled", True) is True
+            return {"enabled": enabled, "has_key": configured}
+        except (OSError, RuntimeError):
+            return {"enabled": False, "has_key": False}
+
+    async def set_steamgriddb_key(self, key: str):
+        if type(key) is not str:
+            return {"ok": False, "code": "invalid_format", "reason": "Key format invalid"}
+        try:
+            provider = _load_steamgriddb()
+        except (OSError, RuntimeError, ValueError):
+            return {"ok": False, "code": "plugin_error",
+                    "reason": "SteamGridDB backend unavailable. Reinstall plugin"}
+        token = key.strip()
+        if not provider.valid_key(token):
+            return {"ok": False, "code": "invalid_format", "reason": "Key format invalid"}
+        explanations = {
+            "invalid_key": "SteamGridDB rejected the API key (HTTP 401). Generate a new key",
+            "access_forbidden": "SteamGridDB refused API access (HTTP 403). Check permissions or service status",
+            "rate_limited": "SteamGridDB rate limit (HTTP 429). Try again later",
+            "api_not_found": "SteamGridDB API endpoint not found (HTTP 404)",
+            "provider_unavailable": "SteamGridDB server temporarily unavailable (HTTP 5xx)",
+            "api_http_error": "SteamGridDB returned an unexpected HTTP error",
+            "ssl_certificate": "SSL certificate verification failed. Check system date/time and Decky CA trust",
+            "timeout": "SteamGridDB connection timed out",
+            "connection": "Connection to SteamGridDB was interrupted",
+            "network": "Could not reach SteamGridDB. Check the network or DNS",
+            "invalid_response": "SteamGridDB response was not valid JSON",
+            "api_rejected": "SteamGridDB API rejected the verification request",
+            "unknown": "SteamGridDB verification failed",
+        }
+        try:
+            await asyncio.to_thread(provider.verify_key, token)
+            saved = await asyncio.to_thread(provider.save_key,
+                                              _steamgriddb_config_dir(), token)
+            return {"ok": bool(saved), "code": "" if saved else "save_failed",
+                    "reason": "" if saved else "Unable to save key"}
+        except provider.KeyVerificationError as error:
+            code = error.code if error.code in explanations else "unknown"
+            return {"ok": False, "code": code, "reason": explanations[code]}
+        except (OSError, RuntimeError, ValueError):
+            return {"ok": False, "code": "plugin_error",
+                    "reason": "SteamGridDB verification failed inside plugin"}
+
+    async def clear_steamgriddb_key(self):
+        return await asyncio.to_thread(_load_steamgriddb().delete_key,
+                                        _steamgriddb_config_dir())
+
+    async def set_steamgriddb_enabled(self, enabled: bool):
+        if type(enabled) is not bool:
+            return False
+        try:
+            saved = _read_art_preferences()
+            saved["steamgriddb_enabled"] = enabled
+            _write_art_preferences(saved)
+            return True
+        except OSError:
+            return False
+
+    async def steamgriddb_art(self, appid: int, title: str, non_steam: bool):
+        """Only missing artwork for Steam games; read-only Steam library."""
+        if type(appid) is not int or not (1 <= appid <= 0xffffffff) or \
+                type(non_steam) is not bool or non_steam or \
+                type(title) is not str or not (2 <= len(title.strip()) <= 180):
+            return {"status": "invalid", "cover": None, "hero": None}
+        if _read_art_preferences().get("steamgriddb_enabled", True) is not True:
+            return {"status": "disabled", "cover": None, "hero": None}
+        try:
+            provider = _load_steamgriddb()
+            key = provider.read_key(_steamgriddb_config_dir())
+            if not key:
+                return {"status": "needs_key", "cover": None, "hero": None}
+            if self._steamgriddb_service is None:
+                self._steamgriddb_service = provider.ArtworkService(_steamgriddb_cache_path())
+            return await asyncio.to_thread(self._steamgriddb_service.lookup, title, key)
+        except (OSError, RuntimeError, ValueError):
+            return {"status": "error", "cover": None, "hero": None}
+
+    async def start_gog_phone_pairing(self, account_id: str):
+        """Start a 15-minute LAN-only one-use GOG authorization handoff."""
+        try:
+            return await asyncio.to_thread(self._phone_provider().start, account_id)
+        except Exception:
+            return {"ok": False, "reason": "Could not start mobile GOG pairing."}
+
+    async def get_gog_phone_status(self, account_id: str):
+        """Return safe pairing status, never OAuth codes, passwords or tokens."""
+        try:
+            return await asyncio.to_thread(self._phone_provider().status, account_id)
+        except Exception:
+            return {"ok": False, "reason": "Mobile pairing service unavailable."}
+
+    async def cancel_gog_phone_pairing(self, account_id: str):
+        """Stop only this plugin's local temporary pairing listener."""
+        try:
+            return await asyncio.to_thread(self._phone_provider().cancel, account_id)
+        except Exception:
+            return {"ok": False, "reason": "Could not cancel mobile pairing."}
+
+    async def get_gog_account(self, account_id: str = ""):
+        """Return sanitized auth state only; never return GOG credentials."""
+        return await asyncio.to_thread(_load_gog().status, account_id)
+
+    async def get_gog_library(self, account_id: str = ""):
+        """Owned GOG products read from Game Library's own local cache."""
+        return await asyncio.to_thread(_load_gog().library, account_id)
+
+    async def connect_gog_account(self, account_id: str, code_or_url: str):
+        """Explicit user-approved code exchange; no password ever enters Decky."""
+        if not hasattr(self, "_gog_lock"):
+            self._gog_lock = asyncio.Lock()
+        async with self._gog_lock:
+            return await asyncio.to_thread(_load_gog().connect, account_id, code_or_url)
+
+    async def sync_gog_library(self, account_id: str):
+        """Refresh complete owned-library snapshot without touching Steam."""
+        if not hasattr(self, "_gog_lock"):
+            self._gog_lock = asyncio.Lock()
+        async with self._gog_lock:
+            return await asyncio.to_thread(_load_gog().sync, account_id)
+
+    async def disconnect_gog_account(self, account_id: str):
+        """Forget only Game Library's own GOG session and cached library."""
+        if not hasattr(self, "_gog_lock"):
+            self._gog_lock = asyncio.Lock()
+        async with self._gog_lock:
+            return await asyncio.to_thread(_load_gog().disconnect, account_id)
 
     async def get_system_status(self):
         return await asyncio.to_thread(system_status.get_system_status)
@@ -172,4 +296,6 @@ class Plugin:
         log.info("MorphUI started")
 
     async def _unload(self):
+        if _phone is not None:
+            await asyncio.to_thread(_phone.shutdown)
         log.info("MorphUI unloaded")
