@@ -7,7 +7,7 @@ import {
 import { MdSystemUpdate } from "react-icons/md";
 import {withRequestTimeout as limited} from "./requestDeadline";
 
-const ACTIVE_UI="0.1.48";
+const ACTIVE_UI="0.1.49";
 const PENDING="morphui.restartOffer";
 function pendingVersion(){
  try{
@@ -57,8 +57,8 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
           rememberOffer("");
           setPending("");
           setOffer(true);
-          setMessage("Installed "+v.version+". Reload MorphUI to apply the update.");
-          const modal=showModal(<ConfirmModal strTitle="Update installed" strOKButtonText="Reload MorphUI" onCancel={()=>modal.Close()} onOK={()=>{modal.Close();const host=loader();if(host?.callable)void host.callable("loader/reload_plugin")("MorphUI").catch(()=>setMessage("Reload failed. Use Reload MorphUI below."));}}>The update is installed. Reload only MorphUI, not Decky.</ConfirmModal>);
+          setMessage("Installed "+v.version+". Restart Decky to apply the update.");
+          const modal=showModal(<ConfirmModal strTitle="Update installed" strOKButtonText="Restart Decky" onCancel={()=>modal.Close()} onOK={()=>{modal.Close();const host=loader();if(host?.callable)void host.callable("updater/do_restart")().catch(()=>setMessage("Restart could not be confirmed. Use Restart Decky below."));}}>The update is installed. Restart Decky to apply the new code. Active MorphUI downloads will stop; partial files are retained.</ConfirmModal>);
           return;
         }
       }catch{
@@ -191,7 +191,7 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
         <MdSystemUpdate style={{marginRight:8}} />{checking?"Checking GitHub…":"Check for updates"}
       </ButtonItem>
     </div>
-    <div className="gl-update-action"><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(false)}>{offer?"Reload MorphUI to apply update":"Reload MorphUI"}</ButtonItem></div>
+    <div className="gl-update-action"><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(true)}>{offer?"Restart Decky to apply update":"Restart Decky"}</ButtonItem></div>
     <div className="gl-update-info" role="status"><span>Update status</span><p>{message}</p></div>
     {manual&&<div className="gl-update-info"><span>Manual ZIP install</span><p>{manual}</p></div>}
     <div className="gl-update-action">
@@ -211,7 +211,6 @@ export function UpdatesPanel({standalone=false}:{standalone?:boolean}={}) {
       </ButtonItem>
     </PanelSectionRow>
     <PanelSectionRow><Field label="Update status" description={message}/></PanelSectionRow>
-    <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(false)}>{offer?"Reload MorphUI to apply update":"Reload MorphUI"}</ButtonItem></PanelSectionRow>
     <PanelSectionRow><ButtonItem layout="below" disabled={busy} onClick={()=>refresh(true)}>{offer?"Restart Decky to apply update":"Restart Decky"}</ButtonItem></PanelSectionRow>
     {manual && <PanelSectionRow><Field label="Manual ZIP install" description={manual}/></PanelSectionRow>}
     <PanelSectionRow><ButtonItem layout="below"

@@ -231,6 +231,23 @@ class Plugin:
             self._gog_install = bundled("gog_install")
         return self._gog_install
 
+    def _gog_launcher(self):
+        if not hasattr(self, "_gog_launch"):
+            self._gog_launch = bundled("gog_launch")
+        return self._gog_launch
+
+    async def inspect_gog_launch(self, account_id: str, product_id: str):
+        return await asyncio.to_thread(self._gog_launcher().inspect, self._gog_installer(), _load_gog(), account_id, product_id)
+
+    async def get_gog_proton_tools(self):
+        return await asyncio.to_thread(bundled("gog_proton").discover, self._gog_installer())
+
+    async def register_gog_shortcut(self, account_id: str, product_id: str, install_dir: str, relative: str, app_id: int):
+        return await asyncio.to_thread(self._gog_launcher().register, self._gog_installer(), _load_gog(), account_id, product_id, install_dir, relative, app_id)
+
+    async def finalize_gog_shortcut(self, account_id: str, product_id: str, app_id: int, tool: str):
+        return await asyncio.to_thread(self._gog_launcher().finalize, self._gog_installer(), _load_gog(), account_id, product_id, app_id, tool)
+
     async def preflight_gog_install(self, account_id: str, product_id: str):
         return await asyncio.to_thread(self._gog_installer().preflight, _load_gog(), BASE, account_id, product_id)
 
