@@ -245,9 +245,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
  useEffect(()=>{if(!trayDownload&&focus.zone==="status"&&focus.index===5)setRequest({zone:"status",index:4});},[!!trayDownload,focus.zone,focus.index]);
- const openDownloads=()=>{setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest({zone:"integration",index:0});};
+ const openDownloads=()=>{setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest(downloadRows.length?{zone:"integration",index:0}:{zone:"rail",index:2});};
  const closeDownloads=()=>{setDownloadsOpen(false);setRequest({zone:"rail",index:2});};
- useEffect(()=>{if(downloadsOpen&&focus.zone==="integration"&&focus.index>downloadRows.length*2)setRequest({zone:"integration",index:Math.max(0,downloadRows.length*2)});},[downloadsOpen,downloadRows.length,focus.zone,focus.index]);
+ useEffect(()=>{if(downloadsOpen&&focus.zone==="integration"&&focus.index>=downloadRows.length*2)setRequest(downloadRows.length?{zone:"integration",index:downloadRows.length*2-1}:{zone:"rail",index:2});},[downloadsOpen,downloadRows.length,focus.zone,focus.index]);
  const openTrayDownload=openDownloads;
  const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
@@ -268,9 +268,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
   if(downloadsOpen){
-   let target:Point|null=null;const last=downloadRows.length*2;
-   if(p.zone==="rail"){if(d==="right")target={zone:"integration",index:0};else if(d==="up"&&p.index>0||d==="down"&&p.index<6)target={zone:"rail",index:p.index+(d==="up"?-1:1)};}
-   else if(p.zone==="integration"){if(d==="left"&&(p.index===0||p.index%2===1))target={zone:"rail",index:2};else if(d==="right"&&p.index%2===1)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:Math.max(0,Math.min(last,p.index+(d==="up"?-2:2)))};}
+   let target:Point|null=null;const last=downloadRows.length*2-1;
+   if(p.zone==="rail"){if(d==="right"&&last>=0)target={zone:"integration",index:0};else if(d==="up"&&p.index>0||d==="down"&&p.index<6)target={zone:"rail",index:p.index+(d==="up"?-1:1)};}
+   else if(p.zone==="integration"){if(d==="left"&&p.index%2===0)target={zone:"rail",index:2};else if(d==="right"&&p.index%2===0)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:Math.max(0,Math.min(last,p.index+(d==="up"?-2:2)))};}
    if(target)focusPoint(target,code[d]);return true;
   }
   if(morphOpen){
@@ -306,7 +306,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={downloadsOpen?p.zone==="integration"&&p.index===0:morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==2)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
+  preferredFocus={downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===2):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==2)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
   onOptionsButton={grid&&!downloadsOpen?e=>{e.preventDefault();e.stopPropagation();if(morphOpen)return;if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid&&!downloadsOpen?"Sort games":undefined}
   onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
@@ -454,7 +454,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
-  {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1><span>{downloadRows.length?downloadRows.length+" in queue":""}</span></header>{control({zone:"integration",index:0},<>Back <MdChevronLeft/></>,closeDownloads,"Back","morph-download-back")}{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={1+i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
+  {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
    <header className="morph-integration-header"><h1>Morph</h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}{device.battery?.charging?<MdBatteryChargingFull/>:device.battery?<MdBatteryFull/>:<MdBatteryUnknown/>}<time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2>Integrations</h2>

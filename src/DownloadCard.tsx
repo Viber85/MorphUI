@@ -16,7 +16,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
  const lock=useRef<number|null>(null);
  const current=useRef(snapshot);
  current.current=snapshot;
- useEffect(()=>{current.current=snapshot;return ()=>{current.current=undefined;};},[snapshot]);
+ useEffect(()=>()=>{current.current=undefined;},[]);
  const busy=useRef(false);
  const transfer=snapshot?.transfer;
  useEffect(()=>{
@@ -43,8 +43,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
  const dispatch=async(cancel:boolean)=>{
   if(!game||!snapshot||!snapshot.transfer||busy.current)return;
   const live=current.current;
-  if(!live?.transfer||live.appId!==game.id||live.downloadNature!==snapshot.downloadNature||
-     (cancel&&live.downloadNature==="initial"&&live.installed===true&&snapshot.installed!==true)){
+  if(!live?.transfer||live.appId!==game.id||(cancel&&snapshot.downloadNature==="initial"&&(live.downloadNature!=="initial"||live.installed===true))){
     notice("Download changed. Check its current state.");return;
   }
   const action=cancel?"cancel":resumable?"resume":"pause";
@@ -52,7 +51,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   busy.current=true;
   try{
    if(game.provider&&game.providerId){const fn=game.provider==="epic"?callable<[string,string],{ok:boolean;reason?:string}>((cancel?"cancel":resumable?"resume":"pause")+"_epic_install"):cancel?gogCancel:resumable?gogResume:gogPause;const result=await fn(getActiveUserId()||"",game.providerId);if(!result.ok)notice(result.reason||"GOG download action failed.");return;}
-   const result=await nativeDownloadAction(action,game.id,game.nonSteam,live.downloadNature,
+   const result=await nativeDownloadAction(action,game.id,game.nonSteam,cancel&&snapshot.downloadNature!=="initial"?"unknown":live.downloadNature,
       client?.Downloads,client?.Installs);
    if(!result.ok)notice("Steam could not "+action+" this download. Check Steam Downloads.");
   }finally{busy.current=false;}
@@ -63,7 +62,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   const modal=showModal(<ConfirmModal strTitle="Cancel download?"
     strOKButtonText="Cancel download" strCancelButtonText="Keep downloading"
     onCancel={()=>modal.Close()} onOK={()=>{modal.Close();void dispatch(true);}}>
-    {game.provider?"Cancel download? Partial files will be kept.":initial?"Steam will remove the partial installation of "+game.title+"."
+    {game.provider?"Cancel download? Partial files will be kept.":initial?"Cancel the download of "+game.title+"? Steam may retain partial files."
       :"Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
   </ConfirmModal>);
  };

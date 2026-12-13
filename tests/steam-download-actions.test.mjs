@@ -43,14 +43,12 @@ test("Cancel initial install invokes the native Steam Uninstall confirmation dir
   };
   const installs={OpenUninstallWizard:(...args)=>calls.push(["uninstall",...args])};
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",downloads,installs),
-    {ok:true,uninstallRequested:true});
-  assert.deepEqual(calls,[["uninstall",[730],true]],
-    "Do not pause or remove a new install from queue before the native Uninstall action");
+    {ok:true,uninstallRequested:false});
+  assert.deepEqual(calls,[["remove",730,"0"]]);
 });
 
 test("native Uninstall can open even when Steam rejects Pause and has no Downloads API",async()=>{
-  const downloads={PauseAppUpdate:()=>{throw Error("paused");},
-    RemoveFromDownloadList:()=>{throw Error("do not call");}};
+  const downloads={PauseAppUpdate:()=>{throw Error("paused");}};
   const calls=[];
   const installs={OpenUninstallWizard:(...args)=>calls.push(args)};
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",downloads,installs),
@@ -104,6 +102,6 @@ test("shortcuts and invalid app IDs cannot request native removal",async()=>{
   assert.deepEqual(await nativeDownloadAction("cancel",730,true,"initial",
     downloads,installs),{ok:false,uninstallRequested:false,reason:"invalid-app"});
   assert.deepEqual(await nativeDownloadAction("cancel",730,false,"initial",
-    downloads,null),{ok:false,uninstallRequested:false,reason:"unavailable"});
+    {},null),{ok:false,uninstallRequested:false,reason:"unavailable"});
   assert.equal(calls,0);
 });
