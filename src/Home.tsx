@@ -7,6 +7,7 @@ import {tabs,availability,collection,gridMove,libraryCount} from "./libraryGrid"
 import {MdCheckCircle,MdClose,MdFilterList,MdSort} from "react-icons/md";
 import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
 import {useSteamDownloads} from "./useSteamDownloads";
+import {useGogDownloads} from "./useGogDownloads";
 import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
@@ -161,8 +162,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
   if(library){setLibraryId(g.id);return;}
   setId(g.id);rememberedId=g.id;};
- const downloads=useSteamDownloads(selected?.provider?0:selected?.id??0);
- const snapshot=selected&&!selected.provider?downloads.get(selected.id):undefined;
+ const steamDownloads=useSteamDownloads(selected?.provider?0:selected?.id??0);
+ const gogDownloads=useGogDownloads(getActiveUserId()||"",externalGames);
+ const downloads=new Map([...steamDownloads,...gogDownloads]);
+ const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
  const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?(selected.provider?2:4):0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
@@ -376,7 +379,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic Games":"Steam"}</span>{!selected.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<><MdDownload/>Install</>,()=>{if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}openGogInstallWizard(getActiveUserId()||"",selected.providerId,selected.title);},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
+     {selected.provider?control({zone:"action",index:0},<><MdDownload/>{snapshot?.transfer?install.label:"Install"}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId||selected.provider!=="gog"){unavailable();return;}openGogInstallWizard(getActiveUserId()||"",selected.providerId,selected.title);},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
        snapshot?.transfer?enterTransfer:install.launch,snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
      {!selected.provider&&install.mode==="install"&&<span className="morph-space">Space required:<br/>{space==="Unavailable"&&!meta.store?"…":space}</span>}

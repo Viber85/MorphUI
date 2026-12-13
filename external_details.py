@@ -7,13 +7,15 @@ def _text(v):
 
 def _image(v):
     if isinstance(v,dict):
-        v=v.get("url") or v.get("image") or v.get("path_full")
+        v=v.get("url") or v.get("image") or v.get("path_full") or v.get("formatter") or v.get("thumbnail")
     if not isinstance(v,str):
         return None
     if v.startswith("//"): v="https:"+v
+    v=v.replace("{formatter}", "1920").replace("{width}", "1920").replace("{height}", "1080")
+    if v.endswith(".jpg") is False and re.search(r"\.jpg$",v) is None and "gog-statics.com" in v and re.search(r"_[a-f0-9]{32}$",v): v += ".jpg"
     try:
         p=urllib.parse.urlsplit(v)
-        if p.scheme=="https" and not p.username and not p.password and p.hostname and (p.hostname.endswith(".gog.com") or p.hostname.endswith(".gog-statics.com") or p.hostname.endswith(".epicgames.com") or p.hostname.endswith(".epicgames.dev") or p.hostname.endswith(".akamaized.net")):
+        if p.scheme=="https" and not p.username and not p.password and p.hostname and (p.hostname.endswith(".gog.com") or p.hostname.endswith(".gog-statics.com") or p.hostname.endswith(".gogstatic.com") or p.hostname.endswith(".epicgames.com") or p.hostname.endswith(".epicgames.dev") or p.hostname.endswith(".akamaized.net")):
             return v
     except ValueError: pass
     return None
@@ -27,7 +29,9 @@ def lookup(provider, account, product, gog, installer, epic, achievements):
             if str(data.get("id"))!=product: return out
             desc=data.get("description",{})
             out["description"]=_text(desc.get("lead") or desc.get("full")) if isinstance(desc,dict) else _text(desc)
-            out["screenshots"]=[v for x in data.get("screenshots",[]) if (v:=_image(x))][:12]
+            raw=data.get("screenshots",[])
+            if isinstance(raw,dict): raw=raw.get("items",[]) or raw.get("screenshots",[])
+            out["screenshots"]=[v for x in raw if (v:=_image(x))][:12] if isinstance(raw,list) else []
             slug=data.get("slug","")
             if isinstance(slug,str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,199}",slug): out["url"]="https://www.gog.com/en/game/"+slug
             out["ach"]=achievements.get_summary(gog,installer,account,product)

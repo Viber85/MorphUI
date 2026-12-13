@@ -1,12 +1,13 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {toaster} from "@decky/api";
+import {toaster,callable} from "@decky/api";
 import {ConfirmModal,showModal} from "@decky/ui";
 import {MdPause,MdPlayArrow,MdClose} from "react-icons/md";
 import {nativeDownloadAction} from "./steamDownloadActionsCore";
 import {formatDownloadBytes,formatDownloadSpeed,formatDownloadTime} from "./steamDownloadMetrics";
 import {resolveInstallMode,transferLabel} from "./steamDownloadProgressCore";
 import {openSteamInstallWizard} from "./steamInstallWizard";
-import {play,type LibraryGame} from "./steam";
+import {play,getActiveUserId,type LibraryGame} from "./steam";
+const gogPause=callable<[string,string],{ok:boolean;reason?:string}>("pause_gog_install"),gogResume=callable<[string,string],{ok:boolean;reason?:string}>("resume_gog_install"),gogCancel=callable<[string,string],{ok:boolean;reason?:string}>("cancel_gog_install");
 import type {GameDownloadSnapshot} from "./useSteamDownloads";
 
 const notice=(body:string)=>toaster.toast({title:"MorphUI",body});
@@ -50,6 +51,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   const client=(window as any).SteamClient;
   busy.current=true;
   try{
+   if(game.provider==="gog"&&game.providerId){const fn=cancel?gogCancel:resumable?gogResume:gogPause;const result=await fn(getActiveUserId()||"",game.providerId);if(!result.ok)notice(result.reason||"GOG download action failed.");return;}
    const result=await nativeDownloadAction(action,game.id,game.nonSteam,live.downloadNature,
       client?.Downloads,client?.Installs);
    if(!result.ok)notice("Steam could not "+action+" this download. Check Steam Downloads.");
@@ -61,7 +63,7 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   const modal=showModal(<ConfirmModal strTitle="Cancel download?"
     strOKButtonText="Cancel download" strCancelButtonText="Keep downloading"
     onCancel={()=>modal.Close()} onOK={()=>{modal.Close();void dispatch(true);}}>
-    {initial?"Steam will remove the partial installation of "+game.title+"."
+    {game.provider==="gog"?"Cancel download? Partial files will be kept.":initial?"Steam will remove the partial installation of "+game.title+"."
       :"Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
   </ConfirmModal>);
  };

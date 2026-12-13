@@ -166,7 +166,7 @@ class HltbService:
                 if not isinstance(game, dict):
                     continue
                 appid, title = game.get("id"), game.get("title")
-                if (type(appid) is not int or not (0 < appid <= 0xffffffff)
+                if (type(appid) is not int or not (-0xffffffff <= appid <= 0xffffffff and appid != 0)
                         or not isinstance(title, str)):
                     continue
                 title = title.strip()
@@ -198,7 +198,7 @@ class HltbService:
         return {"entries": entries}
 
     def lookup(self, appid, name):
-        if type(appid) is not int or appid <= 0 or not isinstance(name, str):
+        if type(appid) is not int or appid == 0 or abs(appid) > 0xffffffff or not isinstance(name, str):
             return {"status": "unavailable", "reason": "Invalid game"}
         name = name.strip()
         if not name or len(name) > 160:
