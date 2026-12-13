@@ -1,5 +1,5 @@
 export type Direction="left"|"right"|"up"|"down";
-export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter";
+export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter"|"sort";
 export type Point={zone:Zone,index:number};
 export type Counts=Record<Zone,number>;
 export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:number,above?:number):Point|null{

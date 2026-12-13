@@ -96,3 +96,29 @@ export function sortGames(games:readonly LibraryGame[],mode:HomeSort,
     return alphabet(a,b);
   });
 }
+
+type SortRow={title:string;choices:[HomeSort,string][]};
+export const sortRows:SortRow[]=[
+ {title:"Recently Played",choices:[["recent",""]]},
+ {title:"Alphabetical",choices:[["alphabetical","A–Z"],["alphabetical-desc","Z–A"]]},
+ {title:"Most Played",choices:[["most-played",""]]},
+ {title:"Least Played",choices:[["least-played",""]]},
+ {title:"Never Played",choices:[["never-played",""]]},
+ {title:"Recently Added",choices:[["recently-added",""]]},
+ {title:"Release Date",choices:[["release-new","Newest"],["release-old","Oldest"]]},
+ {title:"HLTB · Main + Extras",choices:[["hltb-short","Shortest"],["hltb-long","Longest"]]},
+ {title:"ProtonDB",choices:[["proton-high","Best"],["proton-low","Lowest"]]},
+ {title:"Achievements",choices:[["achievement-high","Most"],["achievement-low","Least"]]},
+ {title:"Game Size",choices:[["size-small","Smallest"],["size-large","Largest"]]}
+];
+export const sortIndex=(id:HomeSort)=>SORT_OPTIONS.findIndex(option=>option.id===id);
+export function moveSort(index:number,direction:"up"|"down"|"left"|"right"){
+ const id=SORT_OPTIONS[index]?.id;
+ const row=sortRows.findIndex(r=>r.choices.some(([key])=>key===id));
+ if(row<0)return index;
+ const column=sortRows[row].choices.findIndex(([key])=>key===id);
+ const next=sortRows[row+(direction==="up"?-1:direction==="down"?1:0)];
+ if(!next)return index;
+ const slot=direction==="left"?0:direction==="right"?1:column;
+ return sortIndex((next.choices[slot]??next.choices[0])[0]);
+}

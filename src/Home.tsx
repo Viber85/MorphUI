@@ -1,5 +1,5 @@
-import {Menu,MenuItem,showContextMenu} from "@decky/ui";
-import {SORT_OPTIONS,sortLabel,sortForTab,type HomeSort} from "./homeSort";
+
+import {SORT_OPTIONS,sortRows,sortIndex,moveSort,sortLabel,sortForTab,type HomeSort} from "./homeSort";
 import {GridInfo,useGridInfo} from "./GridInfo";
 import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
@@ -80,16 +80,22 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const alphabet=alphabetLetters(sort==="alphabetical-desc");
  const matches=useMemo(()=>library?collection(games,tab,availabilityIndex):[],[games,library,tab,availabilityIndex]);
  const {ordered:list,notice}=useGridInfo(matches,sort,grid,topRow);
- const showSort=()=>{
-  const anchor=root.current?.querySelector('[data-morph-zone="tools"][data-morph-index="1"]');
-  if(!anchor)return;
-  showContextMenu(<Menu label="Sort games">{SORT_OPTIONS.map(o=>
-   <MenuItem key={o.id} selected={sort===o.id} onSelected={()=>{
-    setOrders(old=>({...old,[tabs[tab]]:o.id}));
-    setLibraryId(undefined);setTopRow(0);
-    if(scroll.current)scroll.current.scrollTop=0;
-    setRequest({zone:"cover",index:0});
-   }}>{o.label}</MenuItem>)}</Menu>,anchor);
+ const [sortOrigin,setSortOrigin]=useState<Point|null>(null);
+ const showSort=(origin:Point={zone:"tools",index:1})=>{
+  setSortOrigin(origin);
+  setRequest({zone:"sort",index:sortIndex(sort)});
+ };
+ const closeSort=()=>{
+  setSortOrigin(null);
+  setRequest(sortOrigin??{zone:"tools",index:1});
+ };
+ const chooseSort=(id:HomeSort)=>{
+  if(id===sort){closeSort();return;}
+  setSortOrigin(null);
+  setOrders(old=>({...old,[tabs[tab]]:id}));
+  setLibraryId(undefined);setTopRow(0);
+  if(scroll.current)scroll.current.scrollTop=0;
+  setRequest({zone:"cover",index:0});
  };
  const cursor=Math.max(0,list.findIndex(g=>g.id===libraryId));
  const visible=grid?list:library?list.slice(cursor,cursor+1):filtered.slice(0,limit);
@@ -132,7 +138,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const downloads=useSteamDownloads(selected?.id??0);
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
- const counts:Counts={tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:6,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const counts:Counts={sort:SORT_OPTIONS.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:6,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -201,6 +207,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
+  if(sortOrigin){
+   const index=p.zone==="sort"?moveSort(p.index,d):sortIndex(sort);
+   focusPoint({zone:"sort",index},code[d]);
+   return true;
+  }
   if(grid){
    const dest=gridMove(p,d,list.length,cursor,tab,[...starts.keys()],alphabet.indexOf(initial(selected?.title??"")));
    if(dest){
@@ -219,11 +230,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
-  preferredFocus={p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={activate}
-  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();showSort();}:undefined}
+  preferredFocus={sortOrigin?p.zone==="sort"&&p.index===sortIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(!sortOrigin||p.zone==="sort")activate();}}
+  onOptionsButton={grid?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid?"Sort games":undefined}
-  onCancelButton={library?e=>{e.preventDefault();e.stopPropagation();if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
+  onCancelButton={library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
     let i=(tab+step+tabs.length)%tabs.length;if(i===4)i+=step;changeTab(i);return;}
    const next=1-filter;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
@@ -363,6 +374,19 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
+  {sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
+   <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
+    <h2><MdSort/> Sort games</h2>
+    {sortRows.map(row=><div key={row.title} className="morph-sort-row">
+     {row.choices.length>1&&<span>{row.title}</span>}
+     {row.choices.map(([id,text])=>{
+      const index=sortIndex(id);
+      return control({zone:"sort",index},text||row.title,()=>chooseSort(id),
+       SORT_OPTIONS[index].label+(id===sort?" (selected)":""),id===sort?"morph-chosen":"");
+     })}
+    </div>)}
+   </section>
+  </div>}
   <div className="morph-hints" aria-hidden="true"><span><b>A</b> Select</span><span><b>B</b> Back</span></div>
  </div>;
 }
