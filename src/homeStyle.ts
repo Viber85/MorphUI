@@ -6,7 +6,10 @@ export const HOME_CSS=`
 .morph-home .morph-scrim{background:radial-gradient(ellipse 52% 54% at 50% 46%,rgba(0,0,0,.60),rgba(0,0,0,.72) 48%,rgba(0,0,0,.92) 85%,#000 100%)}
 .morph-home .morph-control{cursor:pointer;outline:2px solid transparent;outline-offset:2px;border-radius:4px;display:flex;align-items:center;justify-content:center;min-width:0;flex-shrink:0}
 .morph-home .morph-control.morph-focused,.morph-home .morph-control:focus-visible{outline-color:#fff}
-.morph-home .morph-header{position:relative;height:9vh;display:flex;align-items:center;justify-content:center}
+.morph-home .morph-header .morph-control>*{pointer-events:none}
+.morph-home .morph-header .morph-control{pointer-events:auto}
+.morph-home .morph-header .morph-status{z-index:2;touch-action:manipulation}
+.morph-home .morph-header{position:relative;z-index:2;height:9vh;display:flex;align-items:center;justify-content:center}
 .morph-home .morph-filters{position:relative;display:flex;gap:1.1cqw;align-items:center;font-size:1.17cqw;white-space:nowrap;text-transform:uppercase}
 .morph-home .morph-filters .morph-control{padding:.5vh .18cqw;color:#eee;border-radius:0;outline:none;border-bottom:var(--morph-line) solid transparent}
 .morph-home .morph-indicator{position:absolute;background:var(--morph-accent);pointer-events:none;border-radius:0}
