@@ -128,14 +128,17 @@ export const HOME_CSS=`
 .morph-home .morph-toolbar strong{font-size:1.8cqw}
 .morph-home .morph-toolbar small{margin-right:auto;font-size:1.1cqw}
 .morph-home .morph-toolbar .morph-control{gap:.5em;padding:.35em}
-.morph-home.morph-library .morph-main{--grid-gap:1cqw;--grid-step:calc(min(17.8cqw,31.5vh) + var(--grid-gap))}
-.morph-home .morph-grid{position:absolute;inset:calc(53vh - var(--grid-step)) 4.25cqw auto 6.85cqw;height:calc(2 * var(--grid-step));overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding:5px}
+.morph-home.morph-library .morph-main{--grid-gap:1cqw;--grid-step:calc(min(17.8cqw,31.5vh) + var(--grid-gap));
+ --grid-top:calc((14.5vh + 53vh - var(--grid-step)) / 2);
+ --grid-full:calc(2 * var(--grid-step));
+ --grid-preview:clamp(0px,calc(93vh - var(--grid-top) - var(--grid-full)),calc(.42 * var(--grid-step)))}
+.morph-home .morph-grid{position:absolute;inset:var(--grid-top) 4.25cqw auto 6.85cqw;height:calc(var(--grid-full) + var(--grid-preview));mask-image:linear-gradient(to bottom,#000 var(--grid-full),transparent 100%);overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding:0 0 var(--grid-preview)}
 .morph-home .morph-grid::-webkit-scrollbar{display:none}
 .morph-home .morph-grid-row{height:var(--grid-step);padding:calc(var(--grid-gap) / 2) .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--grid-gap)}
 .morph-home .morph-tile{position:relative;overflow:hidden;border-radius:.9cqw;background:#1a222e;outline-width:1px;text-align:center;font-size:1.12cqw}
 .morph-home .morph-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-check{position:absolute;top:.6cqw;right:.6cqw;font-size:1.55cqw;border-radius:50%;background:#111b}
-.morph-home .morph-letters{position:absolute;inset:calc(53vh - var(--grid-step)) 0 auto auto;height:calc(2 * var(--grid-step));width:4.15cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
+.morph-home .morph-letters{position:absolute;inset:var(--grid-top) 0 auto auto;height:var(--grid-full);width:4.15cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
 .morph-home .morph-letters span{opacity:.35}
 .morph-home .morph-letters .morph-current{color:var(--morph-accent);font-weight:700}
 .morph-home .morph-letters .morph-control.morph-focused{outline:none;background:white;color:#101316}

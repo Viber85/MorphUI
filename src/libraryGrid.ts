@@ -39,3 +39,10 @@ export function gridMove(p:Point,d:Direction,n:number,selected:number,tab:number
  if(d==="up")return i>=7?at("cover",i-7):i>=5?at("tools",i-5):at("filter",tab);
  return i-i%7+7<n?at("cover",Math.min(n-1,i+7)):p;
 }
+
+export function libraryCount(count:number,tab:number){
+ const noun=count===1?"game":"games";
+ if(tab===0)return count+" "+noun+" · All Games";
+ if(tab===5)return count+(count===1?" Favorite":" Favorites");
+ return count+" "+tabs[tab]+" "+noun;
+}

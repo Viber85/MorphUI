@@ -25,3 +25,10 @@ test("right edge enters index and skips missing letters",()=>{
  assert.deepEqual(move("letter",5,"down"),{zone:"letter",index:26});
  assert.deepEqual(move("letter",26,"left"),{zone:"cover",index:13});
 });
+import {libraryCount} from "../src/libraryGrid.ts";
+test("library count includes active tab without duplicating games",()=>{
+ assert.equal(libraryCount(500,2),"500 Steam games");
+ assert.equal(libraryCount(1,3),"1 Non-Steam game");
+ assert.equal(libraryCount(0,0),"0 games · All Games");
+ assert.equal(libraryCount(9,5),"9 Favorites");
+});

@@ -3,7 +3,7 @@ import {SORT_OPTIONS,sortLabel,sortForTab,type HomeSort} from "./homeSort";
 import {GridInfo,useGridInfo} from "./GridInfo";
 import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
-import {tabs,availability,collection,gridMove} from "./libraryGrid";
+import {tabs,availability,collection,gridMove,libraryCount} from "./libraryGrid";
 import {MdCheckCircle,MdFilterList,MdSort} from "react-icons/md";
 import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
 import {useSteamDownloads} from "./useSteamDownloads";
@@ -141,12 +141,19 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const jump=(index:number)=>{
   setLibraryId(list[index]?.id);setTopRow(Math.floor(index/7));setRequest({zone:"cover",index});
  };
+ const rowHeight=(el:HTMLElement)=>el.querySelector(".morph-grid-row")?.getBoundingClientRect().height||1;
+ function revealCard(index:number){
+  const el=scroll.current;if(!el)return;
+  const step=rowHeight(el),row=Math.floor(index/7);
+  if(row*step<el.scrollTop-.5)el.scrollTop=row*step;
+  else if((row-1)*step>el.scrollTop+.5)el.scrollTop=(row-1)*step;
+ }
  const changeTab=(i:number)=>{if(i===4){unavailable();return;}enterGrid(i);};
  const activateFilter=(i:number)=>{if(i>1){unavailable();return;}rememberedFilter=i;setFilter(i);setLimit(36);};
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
-  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if((grid||p.zone!=="cover")&&p.zone!=="transfer")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
+  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(grid&&p.zone==="cover")revealCard(p.index);else if(p.zone!=="cover"&&p.zone!=="transfer")node.scrollIntoView({block:"nearest",inline:"nearest"});return true;}}catch{}
   return false;
  }
  useEffect(()=>{
@@ -159,7 +166,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const target=request.zone==="cover"&&!visible.length?{zone:"filter" as const,index:library?tab:filter}:
     request.index===-1?{zone:"cover" as const,index:selectedIndex}:request;
   if(grid&&scroll.current&&target.zone==="cover"){
-   const el=scroll.current,row=Math.floor(target.index/7),step=el.getBoundingClientRect().height/2;
+   const el=scroll.current,row=Math.floor(target.index/7),step=rowHeight(el);
    el.scrollTop=(row>=topRow&&row<=topRow+1?topRow:row)*step;
   }
   let frame=0,attempt=0;
@@ -266,16 +273,16 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </div>
   </header>
   {grid?<section aria-label="Library">
-   <div className="morph-toolbar"><strong>Library</strong><small>{list.length} {list.length===1?"game":"games"}</small>
+   <div className="morph-toolbar"><strong>Library</strong><small>{libraryCount(list.length,tab)}</small>
     {control({zone:"tools",index:0},<><MdFilterList/>{availabilityIndex?availability[availabilityIndex]:"Filter"}</>,()=>{
      setAvailability((availabilityIndex+1)%3);setLibraryId(undefined);setTopRow(0);if(scroll.current)scroll.current.scrollTop=0;
     },"Cycle installation filter")}
     {notice&&<span>{notice}</span>}
     {control({zone:"tools",index:1},<><MdSort/>{sortLabel(sort)}</>,showSort,"Sort games")}
    </div>
-   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.floor((el.scrollTop+.5)*2/el.getBoundingClientRect().height));}}>
+   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.max(0,Math.floor((el.scrollTop+.5)/rowHeight(el))));}}>
     {!list.length&&<p>No games match this filter.</p>}
-    <div style={{height:"calc("+Math.ceil(list.length/7)+" * var(--grid-step))",position:"relative"}}>
+    <div style={{height:"calc("+Math.ceil(list.length/7)+" * var(--grid-step) + var(--grid-preview))",position:"relative"}}>
     {Array.from({length:6},(_,k)=>topRow+k-2).filter(row=>row>=0&&row*7<list.length).map(row=>
      <div key={row} className="morph-grid-row" style={{position:"absolute",left:0,right:0,top:"calc("+row+" * var(--grid-step))"}}>
      {list.slice(row*7,row*7+7).map((g,j)=>{
@@ -283,7 +290,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
       return control({zone:"cover",index:row*7+j},<><span className="morph-tile-art">
        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} alt={g.title} fallback={<span>{g.title}</span>}/>
        {data?.transfer?<DownloadCard snapshot={data} selected={false}/>:g.installed&&<MdCheckCircle className="morph-check" aria-label="Installed"/>}
-      <GridInfo game={g}/></span></>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>setLibraryId(g.id));
+      <GridInfo game={g}/></span></>,()=>{if(g.nonSteam){openDetails(g);return;}setLibraryId(g.id);setScreen("detail");setRequest({zone:"action",index:0});},g.title,"morph-tile",()=>{setLibraryId(g.id);revealCard(row*7+j);});
      })}</div>)}
     </div>
    </div>
