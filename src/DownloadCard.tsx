@@ -1,7 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {toaster,callable} from "@decky/api";
-import {ConfirmModal,showModal,Navigation} from "@decky/ui";
-import {showNativeGameOptions} from "./nativeGameContextMenu";
+import {ConfirmModal,showModal} from "@decky/ui";
 import {MdPause,MdPlayArrow,MdClose} from "react-icons/md";
 import {nativeDownloadAction} from "./steamDownloadActionsCore";
 import {formatDownloadBytes,formatDownloadSpeed,formatDownloadTime} from "./steamDownloadMetrics";
@@ -41,10 +40,10 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   lock.current=game.id;
   setPending(game.id);
  };
- const dispatch=async(cancel:boolean)=>{
+ const dispatch=async(cancel:boolean,confirmedUninstall=false)=>{
   if(!game||!snapshot||!snapshot.transfer||busy.current)return;
   const live=current.current;
-  if(!live?.transfer||live.appId!==game.id||(cancel&&snapshot.downloadNature==="initial"&&(live.downloadNature!=="initial"||live.installed!==false))){
+  if(!live?.transfer||live.appId!==game.id||(confirmedUninstall&&(live.downloadNature==="update"||(snapshot.installed!==true&&live.installed===true)))){
     notice("Download changed. Check its current state.");return;
   }
   const action=cancel?"cancel":resumable?"resume":"pause";
@@ -52,25 +51,25 @@ export function useInstall(game:LibraryGame|undefined,snapshot:GameDownloadSnaps
   busy.current=true;
   try{
    if(game.provider&&game.providerId){const fn=game.provider==="epic"?callable<[string,string],{ok:boolean;reason?:string}>((cancel?"cancel":resumable?"resume":"pause")+"_epic_install"):cancel?gogCancel:resumable?gogResume:gogPause;const result=await fn(getActiveUserId()||"",game.providerId);if(!result.ok)notice(result.reason||"GOG download action failed.");return;}
-   const result=await nativeDownloadAction(action,game.id,game.nonSteam,cancel&&snapshot.downloadNature!=="initial"?"unknown":live.downloadNature,
+   const result=await nativeDownloadAction(action,game.id,game.nonSteam,cancel?(confirmedUninstall?"initial":"update"):live.downloadNature,
       client?.Downloads,client?.Installs);
    if(!result.ok)notice("Steam could not "+action+" this download. Check Steam Downloads.");
   }finally{busy.current=false;}
  };
  const cancel=()=>{
   if(!game||!snapshot?.transfer||busy.current)return;
-  const initial=snapshot.downloadNature==="initial"&&snapshot.installed===false;
-  if(!game.provider&&!initial&&snapshot.downloadNature!=="update"){
-   // Steam reports some partial installations as unknown. Do not guess or
-   // silently uninstall an existing game. Use the actual Steam Manage menu.
-   if(!showNativeGameOptions(game.id,document.activeElement))Navigation.Navigate("/library/app/"+game.id);
-   return;
-  }
-  const modal=showModal(<ConfirmModal strTitle="Cancel download?"
-    strOKButtonText="Cancel download" strCancelButtonText="Keep downloading"
-    onCancel={()=>modal.Close()} onOK={()=>{modal.Close();void dispatch(true);}}>
-    {game.provider?"Cancel download? Partial files will be kept.":initial?"Cancel the installation of "+game.title+"? Steam will remove the partial installation."
-      :"Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
+  // Unknown Steam transfer classification must not silently uninstall content.
+  // Offer the exact native uninstall action, with explicit confirmation of
+  // its effects, rather than routing through the entire context menu.
+  const uninstall=!game.provider&&snapshot.downloadNature!=="update";
+  const uncertain=uninstall&&(snapshot.downloadNature!=="initial"||snapshot.installed!==false);
+  const modal=showModal(<ConfirmModal strTitle={uncertain?"Uninstall game?":"Cancel download?"}
+    strOKButtonText={uncertain?"Uninstall":"Cancel download"} strCancelButtonText="Keep downloading"
+    onCancel={()=>modal.Close()} onOK={()=>{void dispatch(true,uninstall);modal.Close();}}>
+    {game.provider?"Cancel download? Partial files will be kept.":uncertain?
+      "Steam has not confirmed whether "+game.title+" is a new installation. Uninstall will cancel the download and remove installed game files. Continue only if you want to uninstall this game.":
+      uninstall?"Cancel the installation of "+game.title+"? Steam will remove the partial installation.":
+      "Remove "+game.title+" from the Steam download queue? Installed files will be kept."}
   </ConfirmModal>);
  };
  return {launch,mode,label,resumable,cancel,toggle:()=>void dispatch(false)};
