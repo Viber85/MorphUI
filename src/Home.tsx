@@ -167,12 +167,15 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const steamDownloads=useSteamDownloads(selected?.provider?0:selected?.id??0);
  const gogDownloads=useGogDownloads(getActiveUserId()||"",externalGames);
  const downloads=new Map([...steamDownloads,...gogDownloads]);
+ const activeDownloads=[...downloads.values()].filter(d=>d.transfer&&d.transfer.phase!=="queued"&&d.transfer.phase!=="paused");
+ const trayDownload=activeDownloads[0];
+ const trayPercent=trayDownload?.transfer?.percent;
  const snapshot=selected?downloads.get(selected.id):undefined;
  const install=useInstall(selected,snapshot);
  const gogLaunch=useGogLaunch(selected,getActiveUserId()||"",!!snapshot?.transfer);
  const nativeId=selected?.provider?gogLaunch.shortcutId:selected?.id;
  const gogSpace=useGogSpace(getActiveUserId()||"",selected?.provider?selected.providerId:undefined,!grid&&!snapshot?.transfer&&gogLaunch.label==="Install",selected?.provider==="epic"?"epic":"gog");
- const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const counts:Counts={sort:sortRows.length,tools:grid?2:0,letter:grid?alphabet.length:0,transfer:snapshot?.transfer?2:0,rail:7,filter:library?tabs.length:FILTERS.length,status:trayDownload?6:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
  const enterGrid=(index=0,keep=false)=>{
   if(!keep){setTab(index);setAvailability(0);setLibraryId(undefined);setTopRow(0);}
   setScreen("grid");setRequest({zone:"cover",index:keep?cursor:0});
@@ -223,6 +226,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid&&focus.zone==="cover"&&!request&&list.length&&focus.index!==cursor)jump(cursor);
   if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
+ useEffect(()=>{if(!trayDownload&&focus.zone==="status"&&focus.index===5)setRequest({zone:"status",index:4});},[!!trayDownload,focus.zone,focus.index]);
+ const openTrayDownload=()=>{if(!trayDownload)return;const game=games.find(g=>g.id===trayDownload.appId);if(game?.provider){setTab(game.provider==="gog"?4:6);setLibraryId(game.id);setAvailability(0);setScreen("detail");setRequest({zone:"action",index:0});}else Navigation.Navigate("/downloads");};
  const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
  function aboveCover(index:number){
@@ -325,6 +330,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {control({zone:"status",index:3},<>{!device.battery?<MdBatteryUnknown/>:device.battery.charging?<MdBatteryChargingFull/>:<MdBatteryFull/>}</>,()=>nav("/settings"),"Battery settings")}
     <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
     {control({zone:"status",index:4},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
+    {trayDownload&&control({zone:"status",index:5},<span className="morph-tray-download"><FiDownload/><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,"Downloads"+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
    </div>
   </header>
   {grid?<section aria-label="Library">

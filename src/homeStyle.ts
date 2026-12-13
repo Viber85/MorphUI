@@ -103,6 +103,12 @@ export const HOME_CSS=`
 .morph-home .morph-latest strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home .morph-latest time{font-size:.85em;margin-left:auto;white-space:nowrap;flex:none}
 .morph-home .morph-status time{font-weight:700}
+.morph-home .morph-status .morph-tray-control{border-radius:4px}
+.morph-home .morph-tray-download{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%}
+.morph-home .morph-tray-track{display:block;width:70%;height:2px;background:rgba(255,255,255,.25);overflow:hidden}
+.morph-home .morph-tray-track>span{display:block;height:100%;background:var(--morph-accent)}
+.morph-home:has(.morph-tray-control) .morph-filters{margin-right:4cqw}
+.morph-home.morph-collection:has(.morph-tray-control) .morph-filters{margin-right:9cqw}
 .morph-home .morph-status [data-morph-index="3"] svg{transform:rotate(90deg)}
 .morph-home h1 span{display:inline-block;width:max-content;max-width:none;white-space:nowrap}
 .morph-home .morph-label{pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity 140ms ease,transform var(--rail-motion);white-space:nowrap;font-size:clamp(14px,1.35vw,25px);font-weight:400}
