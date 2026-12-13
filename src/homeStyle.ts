@@ -311,4 +311,10 @@ export const HOME_CSS=`
 .morph-home .morph-tab-smart-option-current{color:var(--morph-accent)!important}
 .morph-home .morph-tab-smart-body>.morph-tab-manager-action{align-self:flex-start}
 .morph-home .morph-tab-smart-empty{color:#a8adb5;padding:2vh 0}
+
+/* Center tabs on the display while keeping a measured clear space for tray. */
+.morph-home .morph-header{justify-content:center;padding:0;gap:0}
+.morph-home .morph-header .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center}
+.morph-home .morph-tab-shell{flex:0 1 auto;width:max-content;max-width:var(--morph-tab-max,56%);min-width:0;justify-content:center}
+.morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;min-width:0;max-width:100%}
 `;
