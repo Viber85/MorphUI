@@ -332,6 +332,22 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(moved&&target.zone==="status"&&p.zone!=="status")statusOrigin.current=p.zone==="cover"?p:null;
   return moved;
  }
+ const tabStep=(b:number|undefined)=>b===GamepadButton.BUMPER_LEFT||b===GamepadButton.TRIGGER_LEFT?-1:b===GamepadButton.BUMPER_RIGHT||b===GamepadButton.TRIGGER_RIGHT?1:0;
+ const handleTabButton=(e:GamepadEvent,p:Point)=>{
+  const step=tabStep(e.detail?.button);if(!step)return false;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  if(sortOrigin||morphOpen||downloadsOpen||e.detail?.is_repeat)return true;
+  if(library){if(tabs.length>1)changeTab((tab+step+tabs.length)%tabs.length);return true;}
+  if(homeTabs.length<2)return true;
+  const next=(filter+step+homeTabs.length)%homeTabs.length;
+  const nextGame=gamesForLibraryTab(homeTabs[next],games).games[0];
+  activateFilter(next);
+  if(p.zone==="filter"||!nextGame)setRequest({zone:"filter",index:next});
+  else if(p.zone==="cover"||p.zone==="transfer"||p.zone==="action"||p.zone==="timing"||p.zone==="media"){
+   setSelection(nextGame);setRequest({zone:"cover",index:0});
+  }
+  return true;
+ };
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   preferredFocus={downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===2):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={()=>{if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==2)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===4){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
@@ -340,9 +356,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onMenuButton={!library&&!downloadsOpen&&!morphOpen&&p.zone==="cover"&&p.index<visible.length?e=>{e.preventDefault();e.stopPropagation();const game=visible[p.index];if(!game)return;const anchor=e.currentTarget as HTMLElement;const open=(appId:number)=>{if(!showNativeGameOptions(appId>>>0,anchor))toaster.toast({title:"MorphUI",body:"Steam game options unavailable."});};if(game.provider){if(game.id===selected?.id&&nativeId)open(nativeId);else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});}else open(game.id);}:undefined}
   onMenuActionDescription={!library&&!downloadsOpen&&!morphOpen&&p.zone==="cover"&&p.index<visible.length?"Game options":undefined}
   onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();if(sortOrigin||morphOpen||downloadsOpen)return;if(library){const step=b===GamepadButton.BUMPER_LEFT?-1:1;
-    let i=(tab+step+tabs.length)%tabs.length;changeTab(i);return;}
-   const next=(filter+(b===GamepadButton.BUMPER_LEFT?-1:1)+homeNames.length)%homeNames.length;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -351,7 +365,15 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    const source=event.target.closest<HTMLElement>("[data-morph-zone][data-morph-index]");if(!source||!el.contains(source))return;
    if(move({zone:source.dataset.morphZone as Point["zone"],index:Number(source.dataset.morphIndex)},b)){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();}
   };
-  el.addEventListener("vgp_ondirection",handler,true);return()=>el.removeEventListener("vgp_ondirection",handler,true);
+  const shoulderHandler=(event:Event)=>{
+   const e=event as GamepadEvent;if(!tabStep(e.detail?.button)||!(event.target instanceof Element))return;
+   const source=event.target.closest<HTMLElement>("[data-morph-zone][data-morph-index]");
+   if(!source||!el.contains(source))return;
+   handleTabButton(e,{zone:source.dataset.morphZone as Point["zone"],index:Number(source.dataset.morphIndex)});
+  };
+  el.addEventListener("vgp_onbuttondown",shoulderHandler,true);
+  el.addEventListener("vgp_ondirection",handler,true);
+  return()=>{el.removeEventListener("vgp_onbuttondown",shoulderHandler,true);el.removeEventListener("vgp_ondirection",handler,true);};
  });
  const hero=useMemo(()=>selected?[...new Set([...heroCandidates(selected),...heroFallbackCandidates(selected),...posterCandidates(selected)])]:[],[selected]);
  const nav=(route:string)=>Navigation.Navigate(route);
@@ -487,7 +509,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:4},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.74</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.75</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">
