@@ -479,3 +479,15 @@ def shutdown():
         if _ACTIVE is not None:
             _ACTIVE.stop("cancelled")
         _ACTIVE = None
+
+
+def qr_diagnostics():
+    """Read-only QR samples; do not start a pairing or expose its secret."""
+    ip = _lan_ipv4()
+    urls = [("Public HTTPS", "https://example.com/"), ("Public HTTP", "http://example.com/")]
+    if ip:
+        urls += [("Local IP without port", "http://" + ip + "/"), ("Local IP with port", "http://" + ip + ":8765/")]
+        with _ACTIVE_LOCK:
+            if _ACTIVE is not None:
+                urls[-1] = ("Local IP with active port", "http://" + _ACTIVE.host + "/")
+    return {"ok": True, "samples": [{"label": label, "url": url, "qr": _svg_qr(url)} for label, url in urls], "local": bool(ip)}

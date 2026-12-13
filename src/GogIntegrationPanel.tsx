@@ -3,6 +3,7 @@ import {callable} from "@decky/api";
 import {ButtonItem,Navigation,PanelSection,PanelSectionRow,TextField} from "@decky/ui";
 import {getActiveUserId} from "./steam";
 import {GogMobilePairingPanel} from "./GogMobilePairingPanel";
+import {QrDiagnostics} from "./QrDiagnostics";
 
 export type GogAccount={
   ok:boolean;connected:boolean;username?:string;count?:number;
@@ -128,6 +129,7 @@ export function GogIntegrationPanel(){
       local network. MorphUI never asks for or receives your password.
       GOG library synchronization is supported; installation and launch are not available yet.
     </div></PanelSectionRow>
+    <QrDiagnostics/>
     {notice&&<PanelSectionRow><div style={{color:"#b9ebd2",fontSize:12}}>{notice}</div></PanelSectionRow>}
     {error&&<PanelSectionRow><div role="alert" style={{color:"#ffafb8",fontSize:12}}>{error}</div></PanelSectionRow>}
   </PanelSection>;

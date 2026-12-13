@@ -193,6 +193,12 @@ class Plugin:
         except (OSError, RuntimeError, ValueError):
             return {"status": "error", "cover": None, "hero": None}
 
+    async def get_qr_diagnostics(self):
+        try:
+            return await asyncio.to_thread(self._phone_provider().qr_diagnostics)
+        except Exception:
+            return {"ok": False, "samples": [], "local": False}
+
     async def start_gog_phone_pairing(self, account_id: str):
         """Start a 15-minute LAN-only one-use GOG authorization handoff."""
         try:
