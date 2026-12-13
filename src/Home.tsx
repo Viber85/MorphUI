@@ -14,7 +14,7 @@ import {useMetadata} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions} from "./nativeGameContextMenu";
 import {readLiveSteamClockPreference} from "./steamClock";
-const FILTERS=["All Games","Installed","Steam","GOG","Epic"];
+const FILTERS=["Installed","Steam","GOG","Epic"];
 let rememberedId:number|undefined;
 let rememberedFilter=0;
 const DIR:Partial<Record<number,Direction>>={[GamepadButton.DIR_LEFT]:"left",[GamepadButton.DIR_RIGHT]:"right",[GamepadButton.DIR_UP]:"up",[GamepadButton.DIR_DOWN]:"down"};
@@ -59,7 +59,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [media,setMedia]=useState(0);
  const {device,time}=useStatus();
  useEffect(()=>{const refresh=()=>{try{const next=getLibraryGames().filter(g=>!g.nonSteam);setGames(old=>sameGames(old,next)?old:next);}catch(e){console.warn("[MorphUI] Steam library unavailable",e);}};refresh();const t=window.setInterval(refresh,5000);return()=>clearInterval(t);},[]);
- const filtered=useMemo(()=>games.filter(g=>(filter!==1||g.installed)&&(!favorite||g.favorite)),[games,filter,favorite]);
+ const filtered=useMemo(()=>games.filter(g=>(filter!==0||g.installed)&&(!favorite||g.favorite)),[games,filter,favorite]);
  const visible=filtered.slice(0,limit);
  const selectedIndex=Math.max(0,visible.findIndex(g=>g.id===id));const selected=visible[selectedIndex];
  useEffect(()=>{
@@ -76,8 +76,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const setSelection=(g:LibraryGame)=>{
   if(g.id!==selected?.id)root.current?.querySelector(".morph-carousel")?.classList.add("morph-moving");
   setId(g.id);rememberedId=g.id;};
- const counts:Counts={rail:6,filter:5,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
- const activateFilter=(i:number)=>{if(i>2){unavailable();return;}rememberedFilter=i;setFilter(i);setFavorite(false);setLimit(36);};
+ const counts:Counts={rail:6,filter:FILTERS.length,status:5,cover:visible.length+1,action:selected?4:0,timing:selected?1:0,media:selected?3:0};
+ const activateFilter=(i:number)=>{if(i>1){unavailable();return;}rememberedFilter=i;setFilter(i);setFavorite(false);setLimit(36);};
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
@@ -93,7 +93,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} className={"morph-control "+extra} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   preferredFocus={p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={activate}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();activateFilter((filter+(b===GamepadButton.BUMPER_LEFT?2:1))%3);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Settings","Power"][p.index]}</span>}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){e.preventDefault();e.stopPropagation();const next=1-filter;activateFilter(next);if(p.zone==="filter")focusPoint({zone:"filter",index:next},b);return;}if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Favorites","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -122,14 +122,14 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    {control({zone:"rail",index:0},<FiHome/>,()=>{setFavorite(false);activateFilter(0);focusPoint({zone:"cover",index:selectedIndex},GamepadButton.DIR_RIGHT);},"Home")}
    {control({zone:"rail",index:1},<LuLibrary/>,()=>nav("/library"),"Steam Library")}
    {control({zone:"rail",index:2},<FiDownload/>,()=>nav("/downloads"),"Downloads")}
-   {control({zone:"rail",index:3},<FiStar/>,()=>{setFilter(0);setFavorite(true);setLimit(36);},"Favorites")}
+   {control({zone:"rail",index:3},<FiStar/>,()=>{setFilter(1);setFavorite(true);setLimit(36);},"Favorites")}
    {control({zone:"rail",index:4},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
    {control({zone:"rail",index:5},<FiPower/>,()=>Navigation.OpenMainMenu(),"Open Steam menu for power options","morph-power")}
    <span className="morph-indicator" aria-hidden="true" hidden/>
   </nav>
   <div className="morph-main">
   <header className="morph-header">
-   <div className="morph-filters"><span className="morph-bumper">L1</span>{FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>2?name+" (not available)":name,i===filter&&!favorite?"morph-active":i>2?"morph-disabled":""))}<span className="morph-bumper">R1</span><span className="morph-indicator" aria-hidden="true" hidden/></div>
+   <div className="morph-filters"><span className="morph-bumper">L1</span>{FILTERS.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),i>1?name+" (not available)":name,i===filter&&!favorite?"morph-active":i>1?"morph-disabled":""))}<span className="morph-bumper">R1</span><span className="morph-indicator" aria-hidden="true" hidden/></div>
    <div className="morph-status">
     {control({zone:"status",index:0},<MdSearch/>,()=>nav("/library"),"Open Steam Library for search")}
     {control({zone:"status",index:1},<MdNotificationsNone/>,()=>nav("/notifications"),"Notifications")}
@@ -164,10 +164,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <div className="morph-times">{[[fmt(meta.hltb?.data?.main),"MAIN STORY"],[fmt(meta.hltb?.data?.extras),"MAIN + EXTRAS"],[fmt(meta.hltb?.data?.completionist),"COMPLETIONIST"],[selected.playtimeKnown?(selected.playtimeMinutes/60).toFixed(1)+" h":"—","YOUR PLAYTIME"]].map(([value,label])=><div key={label}><strong>{value}</strong><small>{label}</small></div>)}</div>
     {control({zone:"timing",index:0},<>HLTB Details <FiExternalLink/></>,hltbAction,"HowLongToBeat details","morph-accent-button")}
     <div className="morph-achievements"><h2><MdEmojiEvents/>Achievements</h2><span>{ach?.status==="ok"?ach.achieved+"/"+ach.total:ach?.status==="none"?"No achievements":"—"}</span>{ach?.status==="ok"&&<progress value={ach.achieved} max={ach.total}/>}
-     {ach?.latest&&<div className="morph-latest">
-      {ach.latest.image&&<Asset key={ach.latest.image} urls={[ach.latest.image]} alt=""/>}
-      <div><strong>{ach.latest.name}</strong><time>{new Date(ach.latest.time*1000).toLocaleDateString()}</time></div>
-     </div>}
+     {ach?.latest?.map((item,i)=><div className="morph-latest" key={item.time+":"+item.name+":"+i}>
+      {item.image&&<Asset key={item.image} urls={[item.image]} alt=""/>}
+      <strong title={item.name}>{item.name}</strong>
+      <time>{new Date(item.time*1000).toLocaleDateString()}</time>
+     </div>)}
     </div>
    </div>
    <div className="morph-media">

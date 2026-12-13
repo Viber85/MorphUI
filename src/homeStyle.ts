@@ -11,14 +11,14 @@ export const HOME_CSS=`
 .morph-home .morph-filters .morph-control{padding:.5vh .18cqw;color:#eee;border-radius:0;outline:none;border-bottom:var(--morph-line) solid transparent}
 .morph-home .morph-indicator{position:absolute;background:var(--morph-accent);pointer-events:none;border-radius:0}
 .morph-home .morph-filters .morph-indicator{left:0;bottom:0;height:var(--morph-line)}
-.morph-home .morph-rail .morph-indicator{top:0;left:.55vw;width:var(--morph-line);height:clamp(21px,2.7vw,41px)}
+.morph-home .morph-rail .morph-indicator{top:0;left:.55vw;width:var(--morph-line);height:clamp(16.8px,2.16vw,32.8px)}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-indicator{transition:transform 155ms cubic-bezier(.22,1,.36,1),width 155ms cubic-bezier(.22,1,.36,1)}
 }
 .morph-home .morph-filters .morph-disabled:is(.morph-focused,:focus-visible){opacity:1;color:#999}
 .morph-home .morph-filters .morph-disabled{opacity:.42}
 .morph-home .morph-bumper{font-size:.86em;font-weight:700;color:#101316;background:#fff;border-radius:6px 6px 0 0;padding:0 6px}
-.morph-home .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:.75cqw;font-size:clamp(10px,.87cqw,14px)}
+.morph-home .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center;display:flex;align-items:center;gap:.75cqw;font-size:clamp(10px,.87cqw,14px)}
 .morph-home .morph-status .morph-control{gap:3px;padding:3px;font-size:clamp(14px,1.4cqw,22px)}
 .morph-home .morph-status small{font-size:.72em}
 .morph-home .morph-status img{width:1.9cqw;height:1.9cqw;border-radius:50%}
@@ -27,7 +27,7 @@ export const HOME_CSS=`
 .morph-home .morph-main{position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;transition:left var(--rail-motion)}
 .morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:5.85vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
 .morph-home.morph-active-home .morph-rail[aria-expanded="true"]{background:#0d131a}
-.morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(21px,2.7vw,41px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
+.morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(16.8px,2.16vw,32.8px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
 .morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
 .morph-home .morph-rail .morph-power{margin-top:auto}
 .morph-home .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);left:calc(9.8cqw - 4px);right:2.5cqw;height:37vh;display:flex;gap:1cqw}
@@ -58,18 +58,18 @@ export const HOME_CSS=`
 .morph-home .morph-proton-badge.bronze {border-color:#c99570;color:#e5b08e;}
 .morph-home .morph-proton-badge.borked {border-color:#f27986;color:#ff9da7;}
 .morph-home .morph-proton-badge.unknown {border-color:rgba(139,166,200,.35);color:#b3c2d4;}
-.morph-home .morph-actions{display:flex;gap:.65cqw;align-items:center;margin-bottom:2.2vh}
-.morph-home .morph-actions .morph-control{padding:.7vh .25cqw;font-size:1.89cqw}
-.morph-home .morph-actions .morph-primary{outline-width:1px;background:var(--morph-accent);color:#fff;font-size:1.6275cqw;font-weight:700;padding:.85vh 1.1cqw;gap:.7cqw;border-radius:2.2vh;min-width:10.5cqw;height:5.25vh}
+.morph-home .morph-actions{display:flex;gap:.65cqw;align-items:center;margin-bottom:1.15vh}
+.morph-home .morph-actions .morph-control{padding:.84vh .3cqw;font-size:2.268cqw}
+.morph-home .morph-actions .morph-primary{outline-width:1px;background:var(--morph-accent);color:#fff;font-size:1.953cqw;font-weight:700;padding:1.02vh 1.32cqw;gap:.84cqw;border-radius:2.64vh;min-width:12.6cqw;height:6.3vh}
 .morph-home .morph-space{font-size:.91em;line-height:1.2;color:#ddd;min-width:0}
 .morph-home .morph-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;max-width:83%;margin:0}
 .morph-home .morph-accent-button{background-color:rgba(255,255,255,.16);border:1px solid transparent;font-size:.99em;gap:.35cqw;padding:0 .72cqw;font-weight:600;border-radius:1.6vh;width:max-content;height:3.1vh}
 .morph-home .morph-accent-button:is(.morph-focused,:focus-visible){outline:none;border-color:var(--morph-accent)}
 .morph-home .morph-control.morph-soft-focus:is(.morph-focused,:focus-visible){outline:none;border-color:transparent;background-color:rgba(255,255,255,.16)}
-.morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:2.35vh;margin-bottom:1.9vh;line-height:1.15}
+.morph-home .morph-times{display:grid;grid-template-columns:8.6cqw auto;row-gap:1.55vh;margin-bottom:1.9vh;line-height:1.15}
 .morph-home .morph-times strong{display:block;font-size:1.4em;font-weight:700;white-space:nowrap}
 .morph-home .morph-times small{font-size:.91em;white-space:nowrap;color:#ddd}
-.morph-home .morph-achievements{margin-top:4.15vh}
+.morph-home .morph-achievements{margin-top:2.3vh}
 .morph-home .morph-achievements progress{display:inline-block;width:58%;height:.72vh;accent-color:var(--morph-accent);margin-left:.5cqw;vertical-align:middle}
 .morph-home .morph-media-frame{position:relative;width:100%;height:24.1vh;background:#15191c;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .morph-home .morph-media-frame img{width:100%;height:100%;object-fit:cover}
@@ -79,11 +79,10 @@ export const HOME_CSS=`
 .morph-home .morph-prev{left:-2.7cqw}.morph-home .morph-next{right:-2.7cqw}
 .morph-home .morph-gameinfo>.morph-accent-button,.morph-home .morph-media>.morph-accent-button{position:absolute;top:34.7vh}
 .morph-home .morph-achievements h2{margin-bottom:.8vh}
-.morph-home .morph-latest{display:flex;gap:.6cqw;align-items:center;margin-top:1.2vh}
-.morph-home .morph-latest img{height:3.5vh;width:3.5vh}
-.morph-home .morph-latest div{min-width:0}
-.morph-home .morph-latest strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.morph-home .morph-latest time{font-size:.85em}
+.morph-home .morph-latest{display:flex;gap:.45cqw;align-items:center;margin-top:.55vh;height:2.65vh}
+.morph-home .morph-latest img{height:2.65vh;width:2.65vh;flex:none}
+.morph-home .morph-latest strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.morph-home .morph-latest time{font-size:.85em;margin-left:auto;white-space:nowrap;flex:none}
 .morph-home .morph-status time{font-weight:700}
 .morph-home .morph-status [data-morph-index="3"] svg{transform:rotate(90deg)}
 .morph-home h1 span{display:inline-block;width:max-content;max-width:none;white-space:nowrap}
@@ -97,7 +96,7 @@ export const HOME_CSS=`
 @media(min-width:1600px){.morph-home{--morph-line:4px}}
 @media(max-height:740px){
  .morph-home .morph-detail{padding-top:2.8vh}
- .morph-home .morph-achievements{margin-top:3vh}
+ .morph-home .morph-achievements{margin-top:2vh}
  .morph-home .morph-description{-webkit-line-clamp:4}
 }
 @media(max-width:1100px){

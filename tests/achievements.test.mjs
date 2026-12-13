@@ -1,11 +1,16 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseAchievementResponse} from "../src/achievements.ts";
-test("last unlock requires reliable timestamps and ignores locked games",()=>{
- const list=[{bAchieved:true,rtUnlocked:32,strName:"Second"},{bAchieved:true,rtUnlocked:10,strName:"First"},{bAchieved:false,rtUnlocked:50}];
- const read=()=>parseAchievementResponse({data:{rgAchievements:list}});
- assert.equal(read().latest.name,"Second");
- delete list[1].rtUnlocked;
- assert.equal(read().latest,undefined);
- assert.equal(read().achieved,2);
+const read=list=>parseAchievementResponse({data:{rgAchievements:list}});
+const unlock=t=>({bAchieved:true,rtUnlocked:t,strName:String(t)});
+test("show three newest dated unlocks, excluding locked entries",()=>{
+ const r=read([unlock(20),unlock(10),unlock(40),unlock(30),{...unlock(50),bAchieved:false}]);
+ assert.deepEqual(r.latest.map(a=>a.time),[40,30,20]);
+ assert.equal(r.achieved,4);
+});
+test("missing dates do not erase valid unlocks or alter the total",()=>{
+ const r=read([unlock(32),unlock(undefined),unlock(0),unlock(Date.now())]);
+ assert.deepEqual(r.latest.map(a=>a.time),[32]);
+ assert.equal(r.achieved,4);
+ assert.deepEqual(read([{bAchieved:false}]).latest,[]);
 });

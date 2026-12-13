@@ -17,7 +17,7 @@ export type AchievementResult = {
   achieved:number;
   total:number;
   progress:number;
-  latest?:{name:string,time:number,image?:string};
+  latest?:{name:string,time:number,image?:string}[];
 };
 export type AchievementSource = {
   Apps?:{GetMyAchievementsForApp?:(id:string)=>Promise<unknown>};
@@ -31,13 +31,14 @@ export function parseAchievementResponse(source:unknown):AchievementResult|null{
   if(list.length===0)return {status:"none",achieved:0,total:0,progress:0};
   const unlocked=list.filter(v=>v?.bAchieved===true);
   const achieved=unlocked.length;
-  const last=unlocked.reduce<SteamAchievement|undefined>((best,item)=>
-    (item.rtUnlocked??0)>(best?.rtUnlocked??0)?item:best,undefined);
-  const time=last?.rtUnlocked;
-  const latest=typeof time==="number"&&Number.isInteger(time)&&time<=Date.now()/1000
-    &&typeof last?.strName==="string"&&last.strName.trim()
-    &&unlocked.every(a=>typeof a.rtUnlocked==="number"&&a.rtUnlocked>0)
-    ?{name:last.strName,time,image:last.strImage?.startsWith("https://")?last.strImage:undefined}:undefined;
+  const now=Date.now()/1000;
+  const latest=unlocked.flatMap(a=>{
+    const time=a.rtUnlocked;
+    if(typeof time!=="number"||!Number.isInteger(time)||time<=0||time>now||
+       typeof a.strName!=="string"||!a.strName.trim())return [];
+    const image=typeof a.strImage==="string"&&a.strImage.startsWith("https://")?a.strImage:undefined;
+    return [{name:a.strName,time,image}];
+  }).sort((a,b)=>b.time-a.time).slice(0,3);
   const total=list.length;
   return {status:"ok",achieved,total,latest,progress:Math.round(achieved/total*100)};
 }
