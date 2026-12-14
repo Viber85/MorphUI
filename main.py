@@ -255,6 +255,38 @@ class Plugin:
             if sleeper: sleeper.stdin.close()
 
 
+    async def get_appearance(self):
+        try:
+            path = settings_path().parent / "appearance.json"
+            try:
+                data = json.loads(path.read_text())
+            except FileNotFoundError:
+                data = {}
+            if not isinstance(data, dict):
+                raise ValueError("Invalid appearance")
+            return {"ok": True, "appearance": {k: v for k, v in data.items() if k in ("accent", "background", "surface", "primary", "secondary") and isinstance(v, str) and (v == "" or re.fullmatch(r"#[0-9a-fA-F]{6}", v))}}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
+    async def save_appearance(self, appearance: dict):
+        try:
+            keys = ("accent", "background", "surface", "primary", "secondary")
+            if not isinstance(appearance, dict) or set(appearance) != set(keys) or any(not isinstance(v, str) or (v != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", v)) for v in appearance.values()):
+                raise ValueError("Invalid appearance")
+            path = settings_path().parent / "appearance.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".appearance-")
+            try:
+                with os.fdopen(fd, "w") as stream:
+                    json.dump(appearance, stream)
+                os.replace(tmp, path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            return {"ok": True, "appearance": appearance}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
     async def get_library_tabs(self, account_id: str):
         return await asyncio.to_thread(bundled("library_tabs").load, account_id)
 
