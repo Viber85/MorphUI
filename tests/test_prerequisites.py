@@ -53,3 +53,38 @@ class Prerequisites(unittest.TestCase):
         with patch.dict(os.environ,STEAM_COMPAT_DATA_PATH=""):
             runtime.prepare(self.root,self.exe,self.command)
         run.assert_not_called()
+
+    def test_quail_profile(self):
+        with patch.object(runtime,"_report",None), patch.object(runtime,"state_folder",return_value=self.base/"logs"), patch.object(runtime,"directx") as dx:
+            runtime.extra(self.root,self.exe,self.command,"other")
+            dx.assert_not_called()
+            runtime.extra(self.root,self.exe,self.command,"Quail")
+            dx.assert_called_once()
+            (self.base/"logs/profile").write_text("off")
+            runtime.extra(self.root,self.exe,self.command,"Quail")
+            dx.assert_called_once()
+
+    def test_dx_setup_reuse(self):
+        cache=self.base/"cache"
+        cache.mkdir()
+        def execute(args,**kw):
+            if "/Q" in args:
+                (kw["cwd"]/"DXSETUP.exe").write_bytes(b"MZinstaller")
+            else:
+                target=self.compat/"pfx/drive_c/windows/system32"
+                target.mkdir()
+                for name in ("d3dx9_43","d3dcompiler_43"):
+                    (target/(name+".dll")).write_bytes(b"test")
+            return subprocess.CompletedProcess(args,0)
+        import subprocess
+        with patch.object(runtime,"download_dx",return_value=cache/"dx.exe"), patch.object(Path,"home",return_value=self.base), patch.object(runtime.subprocess,"run",side_effect=execute) as run:
+            (self.base/".cache/morphui/redistributables").mkdir(parents=True)
+            for _ in range(2): runtime.directx(self.compat/"pfx",self.command[:4],cache)
+            self.assertEqual(run.call_count,2)
+            self.assertIn("d3dcompiler_43",os.environ["WINEDLLOVERRIDES"])
+
+    def test_download_hash_failure(self):
+        import io
+        with patch.object(runtime.urllib.request,"urlopen",return_value=io.BytesIO(b"bad")):
+            with self.assertRaises(ValueError): runtime.download_dx(self.base)
+        self.assertFalse((self.base/"directx_Jun2010_redist.exe").exists())

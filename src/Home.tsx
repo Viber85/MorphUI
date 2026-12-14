@@ -458,7 +458,33 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     </ConfirmModal>);
    }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
   };
+  const compatibility=async()=>{
+   menu.Close();
+   const request=callable<[string,string,string,string],{ok:boolean;mode:string;log:string}>("game_compatibility");
+   try{
+    const current=await request(provider,account,product,"");
+    if(!current.ok)throw Error("Game installation unavailable.");
+    const modes=[["auto","Automatic · DirectX for 20XX"],["dx","DirectX June 2010 · D3DX9 + D3DCompiler 43"],["wined3d","WineD3D · OpenGL test"],["off","Disable extra fixes"],["d3dcompiler_47","D3DCompiler 47"],["vcrun2022","Visual C++ 2022"],["xact","XACT"],["xinput","XInput"]];
+    const select=async(mode:string)=>{
+     try{
+      if(!(await request(provider,account,product,mode)).ok)throw Error("Could not save setting.");
+      panel.Close();toaster.toast({title,body:"Applies on next launch."});
+     }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
+    };
+    const panel=showModal(<ConfirmModal strTitle="Windows components" strOKButtonText="Close" onOK={()=>panel.Close()} onCancel={()=>panel.Close()}>
+     <div style={{overflowY:"auto",maxHeight:"54vh"}}>
+     <div>One profile per game. DirectX downloads from Microsoft on first use.</div>
+     {modes.map(([mode,label],i)=><div key={mode}>
+      {i===4&&<small>Requires Winetricks and cabextract</small>}
+      <Focusable preferredFocus={mode===current.mode} style={{padding:10}} onActivate={()=>void select(mode)}>{mode===current.mode?"✓ ":""}{label}</Focusable>
+     </div>)}
+     <Focusable style={{padding:10,whiteSpace:"pre-wrap",fontSize:14}}>Last diagnostics{"\\n"}{current.log||"No results yet."}</Focusable>
+     </div>
+    </ConfirmModal>);
+   }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
+  };
   const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText="Close" onOK={()=>menu.Close()} onCancel={()=>menu.Close()}>
+   <Focusable style={{padding:14}} onActivate={()=>void compatibility()}>Windows components</Focusable>
    <Focusable style={{padding:14}} onActivate={()=>{menu.Close();gogLaunch.edit();}}>Change executable</Focusable>
    {!!nativeId&&<Focusable style={{padding:14}} onActivate={()=>{menu.Close();steamOptions();}}>Steam game options</Focusable>}
    <Focusable style={{padding:14}} onActivate={confirm}>Uninstall game</Focusable>
@@ -597,7 +623,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.87</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.88</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

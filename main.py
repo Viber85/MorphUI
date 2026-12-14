@@ -242,6 +242,35 @@ class Plugin:
             self._gog_launch = bundled("gog_launch")
         return self._gog_launch
 
+    async def game_compatibility(self, provider: str, account: str, product: str, mode: str):
+        import subprocess, hashlib
+        if provider not in ("epic","gog") or mode not in ("","auto","dx","off","wined3d","vcrun2022","d3dcompiler_47","xact","xinput"):
+            return {"ok":False}
+        inspect=self.inspect_epic_launch if provider=="epic" else self.inspect_gog_launch
+        info=await inspect(account,product)
+        if not info.get("ok") or not info.get("install_dir"): return {"ok":False}
+        home,user=self._gog_installer()._home()
+        key=hashlib.sha256(str(Path(info["install_dir"]).resolve()).encode()).hexdigest()
+        folder=home/".local/share/morphui/compatibility"/key
+        opts={"user":user.pw_uid,"group":user.pw_gid,"extra_groups":[]} if os.geteuid()==0 else {}
+        code="""
+import sys,json,tempfile,os
+from pathlib import Path
+folder=Path(sys.argv[1])
+profile=folder/"profile"
+status=folder/"status"
+if sys.argv[2]:
+    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w",dir=folder,delete=False) as out:out.write(sys.argv[2])
+    os.replace(out.name,profile)
+def read(p,alt):
+    return p.read_text() if not p.is_symlink() and p.is_file() and p.stat().st_size<4096 else alt
+print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580:])))
+"""
+        proc=await asyncio.to_thread(subprocess.run,["/usr/bin/python3","-I","-c",code,str(folder),mode],
+            **opts,capture_output=True,text=True,timeout=8)
+        return json.loads(proc.stdout) if not proc.returncode else {"ok":False}
+
     async def inspect_gog_launch(self, account_id: str, product_id: str):
         return await asyncio.to_thread(self._gog_launcher().inspect, self._gog_installer(), _load_gog(), account_id, product_id)
 
