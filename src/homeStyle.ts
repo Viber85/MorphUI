@@ -222,7 +222,7 @@ export const HOME_CSS=`
 .morph-home .morph-header{justify-content:space-between;padding-left:9.8cqw;padding-right:3.3cqw;gap:2cqw}
 .morph-home .morph-header .morph-status{position:relative;right:auto;top:auto;transform:none;flex:none}
 .morph-home .morph-tab-shell{display:flex;align-items:center;gap:.8cqw;min-width:0;max-width:65%;flex:1}
-.morph-home .morph-tab-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;max-width:100%;padding:3px 2px;touch-action:pan-x}
+.morph-home .morph-tab-viewport{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;max-width:100%;padding:3px 2px;touch-action:none}
 .morph-home .morph-tab-viewport::-webkit-scrollbar{display:none}
 .morph-home .morph-tab-viewport .morph-filters{width:max-content;margin:0!important;gap:1.1cqw;font-size:1.17cqw}
 .morph-home .morph-filters .morph-control{flex:none}
@@ -342,6 +342,6 @@ export const HOME_CSS=`
 @media(prefers-reduced-motion:reduce){.morph-home .morph-battery-rise{animation:none;display:none}}
 
 .morph-home .morph-tab-shell{z-index:3;pointer-events:none}
-.morph-home .morph-tab-viewport{pointer-events:auto;touch-action:pan-x;overscroll-behavior-x:contain}
-.morph-home .morph-filters .morph-control{touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.morph-home .morph-tab-viewport{pointer-events:auto;touch-action:none;overscroll-behavior-x:contain}
+.morph-home .morph-filters .morph-control{touch-action:none;user-select:none;-webkit-user-select:none}
 `;
