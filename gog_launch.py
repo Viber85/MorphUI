@@ -86,9 +86,9 @@ def _files(root):
                    not (here / d).is_symlink()]
         for name in files:
             visited += 1
-            if visited > 3500 or len(result) >= 60:
+            if visited > 30000 or len(result) >= 100:
                 return result
-            if not name.lower().endswith(".exe"):
+            if not name.lower().endswith(".exe") or any(c in name for c in '"\r\n'):
                 continue
             path = here / name
             if path.is_symlink() or not path.is_file():
@@ -241,16 +241,17 @@ def register(installer, gog, account, product, install_dir, relative, app_id):
             raise ValueError("Steam returned an invalid shortcut ID.")
         old = state.get("shortcut")
         if old:
-            if old["app_id"] != app_id or old["relative"] != relative:
+            if old["app_id"] != app_id:
                 raise ValueError("A Steam shortcut is already recorded for this installation.")
-            return {"ok": True, "app_id": app_id, "ready": old["ready"]}
+            if old["relative"] == relative:
+                return {"ok": True, "app_id": app_id, "ready": old["ready"]}
         # _inspect() already validates account and ownership through
         # installer._account_and_game(gog, ...). The GOG installer has NO
         # _account() method. Calling it previously raised AttributeError after
         # Steam had already created the shortcut (test.59).
         payload = {"account": hashlib.sha256(account.encode("ascii")).hexdigest()[:24],
                    "product": product, "relative": relative, "app_id": app_id,
-                   "tool": None}
+                   "tool": old.get("tool") if old else None}
         _write_launch(installer, install_dir, account, product, payload)
         return {"ok": True, "app_id": app_id, "ready": False}
     except ValueError as e:

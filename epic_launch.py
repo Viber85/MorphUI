@@ -4,6 +4,15 @@ import os
 import pathlib
 import re
 import shlex
+import importlib.util
+
+def _alternatives(root, default):
+    spec=importlib.util.spec_from_file_location("morph_exe",pathlib.Path(__file__).with_name("gog_launch.py"))
+    scanner=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scanner)
+    return [{"relative":default,"label":default,"recommended":True,"score":150}]+[
+        c for c in scanner._files(root) if c["relative"]!=default and c["recommended"]]
+
 
 def _state(epic,storage,installer,account,product):
     account,product=installer._validate(epic,account,product)
@@ -21,15 +30,16 @@ def _state(epic,storage,installer,account,product):
     exe=root/relative
     if not relative or not exe.is_file() or not exe.resolve().is_relative_to(root.resolve()) or exe.suffix.lower()!=".exe":
         return {"ok":False,"reason":"Legendary did not provide a valid Windows executable.","candidates":[]}
+    candidates=_alternatives(root,relative)
     marker=config/("morph-shortcut-"+product+".json")
     old=epic._read(marker) if not marker.is_symlink() else None
-    if not isinstance(old,dict) or old.get("relative")!=relative or old.get("install_dir")!=str(root) or type(old.get("app_id")) is not int or not 0x80000000<=old["app_id"]<=0xffffffff: old=None
-    shortcut=None if not old else {"app_id":old["app_id"],"relative":relative,"tool":old.get("tool"),"ready":bool(old.get("tool"))}
+    if not isinstance(old,dict) or old.get("relative") not in [c["relative"] for c in candidates] or old.get("install_dir")!=str(root) or type(old.get("app_id")) is not int or not 0x80000000<=old["app_id"]<=0xffffffff: old=None
+    shortcut=None if not old else {"app_id":old["app_id"],"relative":old["relative"],"tool":old.get("tool"),"ready":bool(old.get("tool"))}
     binary=epic._binary()
     if not binary: raise ValueError("Legendary unavailable.")
     wrapper=pathlib.Path(__file__).parent/"epic_run.py"
     options=" ".join(shlex.quote(str(x)) for x in ("/usr/bin/python3",wrapper,binary,config,product))+" %command%"
-    return {"ok":True,"status":"ready" if shortcut and shortcut["ready"] else "registered" if shortcut else "downloaded","install_dir":str(root),"candidates":[{"relative":relative,"label":relative,"recommended":True,"score":100}],"shortcut":shortcut,"launch_options":options}
+    return {"ok":True,"status":"ready" if shortcut and shortcut["ready"] else "registered" if shortcut else "downloaded","install_dir":str(root),"candidates":candidates,"shortcut":shortcut,"launch_options":options}
 
 def inspect(epic,storage,installer,account,product):
     try: return _state(epic,storage,installer,account,product)
@@ -38,9 +48,10 @@ def inspect(epic,storage,installer,account,product):
 def save(epic,storage,installer,account,product,app_id,relative,tool=None):
     try:
         state=_state(epic,storage,installer,account,product)
-        if not state.get("ok") or not state.get("candidates") or state["candidates"][0]["relative"]!=relative or type(app_id) is not int or not 0x80000000<=app_id<=0xffffffff: raise ValueError()
+        if not state.get("ok") or not state.get("candidates") or relative not in [c["relative"] for c in state["candidates"]] or type(app_id) is not int or not 0x80000000<=app_id<=0xffffffff: raise ValueError()
         old=state.get("shortcut")
         if old and old["app_id"]!=app_id: raise ValueError()
+        if old and tool is None: tool=old.get("tool")
         if tool is not None and (not isinstance(tool,str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}",tool) or "proton" not in tool.lower()): raise ValueError()
         home,user=storage._home()
         config=home.resolve()/".local/share/morphui/legendary"/account

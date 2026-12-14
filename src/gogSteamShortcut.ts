@@ -130,8 +130,6 @@ export async function configureGogPlay(
   if(!apps)
     throw new Error("SteamClient.Apps is unavailable in this Game Mode. Reopen MorphUI after restarting Steam.");
   const old=state.shortcut;
-  if(old&&old.relative!==exeRelative)
-    throw new Error("A different executable is already configured. Change it through Steam Properties.");
 
   const executable=state.install_dir+"/"+exe.relative;
   const workingDirectory=executable.slice(0,executable.lastIndexOf("/"));
@@ -163,7 +161,24 @@ export async function configureGogPlay(
   }
   if(!validShortcutId(appId))throw new Error("Stored Steam shortcut ID is invalid.");
   if(provider==="epic"){if(!state.launch_options||!apps.SetShortcutLaunchOptions)throw Error("Epic authentication launch options unavailable.");await Promise.resolve(apps.SetShortcutLaunchOptions(appId,state.launch_options));}
-  if(old?.ready)return state;
+  if(old&&old.relative!==exeRelative){
+    if(!apps.SetShortcutExe||!apps.SetShortcutStartDir)
+      throw Error("Steam cannot edit this shortcut.");
+    const previous=state.install_dir+"/"+old.relative;
+    const setTarget=async(path:string)=>{
+      await Promise.resolve(apps.SetShortcutExe!(old.app_id,'"'+unquote(path)+'"'));
+      await Promise.resolve(apps.SetShortcutStartDir!(old.app_id,path.slice(0,path.lastIndexOf("/"))));
+    };
+    try{
+      await setTarget(executable);
+      const saved=await registerGogShortcut(account,product,state.install_dir,exe.relative,old.app_id,provider);
+      if(!saved.ok)throw Error(saved.reason||"Could not save executable.");
+    }catch(error){
+      await setTarget(previous);
+      throw error;
+    }
+    if(old.ready)return inspectGogLaunch(account,product,provider);
+  }else if(old?.ready)return state;
 
   if(typeof apps.SpecifyCompatTool!=="function")
     throw new Error("Steam shortcut created, but SteamClient.Apps.SpecifyCompatTool is unavailable. Set Proton in Steam Properties → Compatibility. MorphUI has not marked the game ready.");
