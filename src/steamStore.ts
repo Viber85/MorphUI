@@ -45,3 +45,27 @@ export async function resolveStore(id:number,primary:()=>Promise<Store>,fallback
    screenshots:first.screenshots?.length?first.screenshots:second.screenshots,error:second.error};
  }catch{return {...first,error:"Steam connection failed"};}
 }
+
+function mediaName(s:string){
+ return s.replace(/[™®©]/g,"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]/gu,"");
+}
+export function knownMediaId(title:string){
+ return /^(?:thief|thief2014)$/.test(mediaName(title))?239160:0;
+}
+export async function mediaByTitle(title:string,search:(title:string)=>Promise<any>,details:(id:number)=>Promise<Store>):Promise<Store>{
+ const term=title.replace(/[™®©]/g,"").trim();
+ if(!term||term.length>180||/[\\/]|\.appimage$|\.exe$/i.test(term))return {};
+ try{
+  const known=knownMediaId(term);
+  if(known)return await details(known);
+  const rows=(await search(term))?.items;
+  if(!Array.isArray(rows))return {};
+  const ids=new Set<number>();
+  for(const row of rows){
+   if(typeof row?.name==="string"&&mediaName(row.name)===mediaName(term)&&
+      (!row.type||row.type==="app")&&Number.isInteger(row.id)&&row.id>0&&row.id<2147483648)ids.add(row.id);
+  }
+  if(ids.size!==1)return {};
+  return await details([...ids][0]);
+ }catch{return {error:"Store media unavailable"}}
+}
