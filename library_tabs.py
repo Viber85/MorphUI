@@ -30,7 +30,7 @@ def validate(tabs):
             if not isinstance(values,list) or len(values)>2000 or any(not isinstance(x,str) or not re.fullmatch(r"(?:steam:[1-9][0-9]{0,15}|(?:gog|epic):[A-Za-z0-9_.-]{1,160})",x) for x in values) or len(set(values))!=len(values): raise ValueError("Invalid game identity")
             groups.append(values)
         if set(groups[1])&set(groups[2]): raise ValueError("Conflicting exceptions")
-        if i in built and (f!=kind or mode!="smart" or join!="all" or rules or any(groups)): raise ValueError("Invalid built-in tab")
+        if i in built and (f!=kind or mode!="smart" or join!="all" or rules or groups[0] or groups[1]): raise ValueError("Invalid built-in tab")
         seen.add(i); result.append(dict(id=i,title=title.strip(),position=row["position"],visible=row["visible"],showOnHome=row.get("showOnHome",True),kind=kind,filter=f,mode=mode,ruleJoin=join,rules=rules,members=groups[0],forceInclude=groups[1],forceExclude=groups[2]))
         if "carouselSort" in row:
             if row["carouselSort"] not in ("alphabetical","alphabetical-desc","recent","most-played","least-played"):

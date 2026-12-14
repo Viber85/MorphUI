@@ -104,7 +104,9 @@ export function gamesForLibraryTab(tab:LibraryTab,games:readonly LibraryGame[]):
     })};
   }
   const filter=tab.kind==="all"?"all":tab.kind;
+  const excluded=new Set(tab.forceExclude??[]);
   return {supported:true,games:games.filter(game=>{
+    if(excluded.has(gameKey(game)))return false;
     switch(filter){
       case "installed":return game.installed;
       case "steam":return !game.nonSteam;
@@ -155,7 +157,7 @@ export function assignSmartExceptions(tabs:readonly LibraryTab[],id:string,
   const unique=[...new Set(members.filter(validGameKey))].sort();
   const selected=new Set(unique);
   return tabs.map(tab=>{
-    if(tab.id!==id||tab.kind!=="custom"||tab.mode==="manual")return tab;
+    if(tab.id!==id||tab.mode==="manual"||(tab.kind!=="custom"&&target!=="exclude"))return tab;
     return target==="include"?
       {...tab,forceInclude:unique,
         forceExclude:(tab.forceExclude??[]).filter(x=>!selected.has(x))}:

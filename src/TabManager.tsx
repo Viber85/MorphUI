@@ -200,7 +200,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
     else if(b===GamepadButton.DIR_RIGHT){stop(e);selectRow(items[index].id);editorRef.current?.focus();}
   };
   const openPicker=(target:"manual"|"include"|"exclude")=>{
-    if(!selected||selected.kind!=="custom")return;
+    if(!selected||(selected.kind!=="custom"&&target!=="exclude"))return;
     if(target==="manual"&&selected.mode!=="manual")return;
     if(target!=="manual"&&selected.mode==="manual")return;
     setPickerTarget(target);
@@ -215,7 +215,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
     window.requestAnimationFrame(()=>editorRef.current?.focus());
   };
   const applyPicker=async()=>{
-    if(!selected||selected.kind!=="custom")return;
+    if(!selected||(selected.kind!=="custom"&&pickerTarget!=="exclude"))return;
     const next=pickerTarget==="manual"?
       assignManualGames(items,selected.id,pickerSelected):
       assignSmartExceptions(items,selected.id,pickerTarget,pickerSelected);
@@ -234,13 +234,16 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
     if(!selected||selected.kind!=="custom")return Promise.resolve(false);
     return commit(changeLibraryTab(items,selected.id,{rules,ruleJoin}));
   };
+  const builtinPicker=!!selected&&selected.kind!=="custom"&&pickerTarget==="exclude";
   const selectedSet=useMemo(()=>new Set(pickerSelected),[pickerSelected]);
   const results=useMemo(()=>{
     const q=normalizeSearchText(pickerQuery);
-    return games.filter(game=>(!pickerShowSelected||selectedSet.has(gameKey(game)))&&
+    const candidates=builtinPicker&&selected?gamesForLibraryTab({...selected,forceExclude:[]},games).games:games;
+    const pool=builtinPicker?games.filter(game=>candidates.includes(game)||selectedSet.has(gameKey(game))):candidates;
+    return pool.filter(game=>(!pickerShowSelected||selectedSet.has(gameKey(game)))&&
       (!q||normalizeSearchText(game.title).startsWith(q)))
       .sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:"base"}));
-  },[games,pickerQuery,pickerShowSelected,selectedSet]);
+  },[games,pickerQuery,pickerShowSelected,selectedSet,builtinPicker,selected]);
   const shown=results.slice(0,pickerLimit);
   const toggleGame=(id:string)=>{
     setPickerSelected(previous=>previous.includes(id)?
@@ -276,7 +279,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
           onOKActionDescription="Return to Morph"><MdArrowBack/> Back</Focusable>
         <div><h2>{picker?"Select Games":"Manage Tabs"}</h2>
           <p>{picker?pickerTarget==="manual"?"Manual membership":
-            pickerTarget==="include"?"Smart · Always include":"Smart · Always exclude":
+            pickerTarget==="include"?"Smart · Always include":builtinPicker?"Uncheck to hide from "+selected?.title:"Smart · Always exclude":
             "Library tabs"}</p></div>
       </header>
       {picker?
@@ -288,7 +291,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
               onCancelButton={leavePicker} onButtonDown={pickerDpad}><MdClose/> Cancel</Focusable>
             <Focusable className="morph-tab-manager-action morph-tab-manager-primary"
               focusClassName="morph-focused" noFocusRing onActivate={()=>void applyPicker()}
-              onCancelButton={leavePicker} onButtonDown={pickerDpad}><MdDone/> Save selection · {pickerSelected.length}</Focusable>
+              onCancelButton={leavePicker} onButtonDown={pickerDpad}><MdDone/> Save selection · {pickerSelected.length}{builtinPicker?" hidden":""}</Focusable>
             
           </div>
           <div className="morph-tab-picker-search">
@@ -298,12 +301,12 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
                 placeholder="Search all games…" style={{width:"100%"}}
                 onChange={e=>{setPickerQuery(e.target.value);setPickerLimit(80);}}/>
             </div>
-            <div className="morph-tab-segments">{[false,true].map(only=><Focusable key={String(only)} className={"morph-tab-manager-action morph-tab-segment"+(pickerShowSelected===only?" morph-tab-segment-active":"")} focusClassName="morph-focused" noFocusRing onActivate={()=>{setPickerShowSelected(only);setPickerLimit(80);}} onCancelButton={leavePicker} onButtonDown={pickerDpad}>{only?"Selected only ("+pickerSelected.length+")":"All games"}</Focusable>)}</div>
+            <div className="morph-tab-segments">{[false,true].map(only=><Focusable key={String(only)} className={"morph-tab-manager-action morph-tab-segment"+(pickerShowSelected===only?" morph-tab-segment-active":"")} focusClassName="morph-focused" noFocusRing onActivate={()=>{setPickerShowSelected(only);setPickerLimit(80);}} onCancelButton={leavePicker} onButtonDown={pickerDpad}>{only?(builtinPicker?"Hidden only (":"Selected only (")+pickerSelected.length+")":builtinPicker?"Tab games":"All games"}</Focusable>)}</div>
             <span className="morph-tab-picker-count">{results.length} games</span>
           </div>
           <div className="morph-tab-picker-list">
             {shown.map((game,index)=>{
-              const checked=selectedSet.has(gameKey(game));
+              const checked=builtinPicker?!selectedSet.has(gameKey(game)):selectedSet.has(gameKey(game));
               const covers=[...heroCandidates(game),...posterCandidates(game)];
               const cover=covers[0];
               return <Focusable key={game.id}
@@ -313,7 +316,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
                 onActivate={()=>toggleGame(gameKey(game))}
                 onCancelButton={leavePicker}
                 onButtonDown={(e:GamepadEvent)=>pickerDirection(e,index)}
-                onOKActionDescription={(checked?"Remove ":"Add ")+game.title}>
+                onOKActionDescription={(builtinPicker?(checked?"Hide ":"Show "):(checked?"Remove ":"Add "))+game.title}>
                 {cover?<img src={cover} alt="" loading="lazy"
                   onError={e=>{const el=e.currentTarget;const index=Number(el.dataset.fallbackIndex||0)+1;el.dataset.fallbackIndex=String(index);if(covers[index])el.src=covers[index];else el.style.visibility="hidden";}}/>:
                   <span className="morph-tab-picker-no-cover"><MdListAlt/></span>}
@@ -336,7 +339,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             </Focusable>}
           </div>
           <div className="morph-tab-picker-footer">
-            {pickerSelected.length} selected
+            {pickerSelected.length} {builtinPicker?"hidden":"selected"}
           </div>
         </div>
         :
@@ -390,6 +393,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
                 }))} onCancelButton={onClose} onButtonDown={editorDpad}>
                 <MdTune/> Switch to {selected.mode==="manual"?"Smart":"Manual"}
               </Focusable>}
+              {selected&&selected.kind!=="custom"&&<Focusable className="morph-tab-manager-action morph-tab-manager-primary" focusClassName="morph-focused" noFocusRing onActivate={()=>openPicker("exclude")} onCancelButton={onClose} onButtonDown={editorDpad}><MdListAlt/> Filter Games ({selected.forceExclude?.length??0} hidden)</Focusable>}
               {selected?.kind==="custom"&&selected.mode==="manual"&&
                 <Focusable className="morph-tab-manager-action morph-tab-manager-primary"
                   focusClassName="morph-focused" noFocusRing onActivate={()=>openPicker("manual")}
