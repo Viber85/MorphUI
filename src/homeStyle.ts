@@ -105,7 +105,7 @@ export const HOME_CSS=`
 .morph-home .morph-latest img{height:2.65vh;width:2.65vh;flex:none}
 .morph-home .morph-latest strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home .morph-latest time{font-size:.85em;margin-left:auto;white-space:nowrap;flex:none}
-.morph-home .morph-status time{font-weight:700}
+.morph-home .morph-status time{font-weight:700;font-size:clamp(10px,1.008cqw,15.84px);white-space:nowrap}
 .morph-home .morph-status .morph-tray-control{border-radius:4px}
 .morph-home .morph-tray-download{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%}
 .morph-home .morph-tray-art{display:flex;align-items:center;justify-content:center;width:75%;aspect-ratio:1;min-height:0;overflow:hidden;border-radius:2px}
