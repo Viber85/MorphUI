@@ -270,6 +270,13 @@ class Plugin:
         if not state.get("shortcut"): return {"ok":False,"reason":"Epic shortcut not registered."}
         return await asyncio.to_thread(bundled("epic_launch").save, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id, app_id, state["shortcut"]["relative"], tool)
 
+    async def uninstall_external_game(self, provider: str, account_id: str, product_id: str, displayed: str):
+        storage = self._gog_installer()
+        epic = provider == "epic"
+        return await asyncio.to_thread(storage.uninstall_managed, storage,
+            self._epic_installer() if epic else storage, None if epic else self._gog_launcher(),
+            self._epic_provider() if epic else _load_gog(), provider, account_id, product_id, displayed)
+
     async def preflight_epic_install(self, account_id: str, product_id: str):
         return await asyncio.to_thread(self._epic_installer().preflight, self._epic_provider(), self._gog_installer(), account_id, product_id)
 

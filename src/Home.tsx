@@ -405,6 +405,39 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    <SearchField initial={query} change={v=>{term=v;}}/>
   </ConfirmModal>);
  };
+ const gameOptions=()=>{
+  const steamOptions=()=>{
+   if(!nativeId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
+   const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;
+   if(!showNativeGameOptions(nativeId,anchor))nav("/library/app/"+nativeId);
+  };
+  const path=gogLaunch.installDir,provider=selected?.provider,product=selected?.providerId;
+  if(!provider||!product||!path||snapshot?.transfer){steamOptions();return;}
+  const title=selected.title;
+  let pending=false;
+  const confirm=()=>{
+   menu.Close();
+   const dialog=showModal(<ConfirmModal strTitle={"Uninstall "+title+"?"} strOKButtonText="Move to Trash"
+    onCancel={()=>dialog.Close()} onOK={async()=>{
+     if(pending)return;
+     pending=true;dialog.Close();
+     try{
+      const reply=await callable<[string,string,string,string],{ok:boolean;reason?:string}>("uninstall_external_game")(provider,account,product,path);
+      if(!reply.ok)throw Error(reply.reason||"Uninstall failed.");
+      gogLaunch.removed();
+      toaster.toast({title:"MorphUI",body:title+" moved to Trash. Empty Trash to free space."});
+     }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
+    }}>
+    <p>Close the game first. The entire folder, including any saves or mods inside it, will move to Trash. The Steam shortcut and Proton prefix will remain.</p>
+    <p style={{overflowWrap:"anywhere"}}>{path}</p>
+    <p>Empty Trash in Desktop Mode to free space.</p>
+   </ConfirmModal>);
+  };
+  const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText="Close" onOK={()=>menu.Close()} onCancel={()=>menu.Close()}>
+   {!!nativeId&&<Focusable style={{padding:14}} onActivate={()=>{menu.Close();steamOptions();}}>Steam game options</Focusable>}
+   <Focusable style={{padding:14}} onActivate={confirm}>Uninstall game</Focusable>
+  </ConfirmModal>);
+ };
  const nav=(route:string)=>Navigation.Navigate(route);
  const profile=()=>{const account=getActiveUserId();if(/^\d{1,10}$/.test(account))Navigation.NavigateToSteamWeb("https://steamcommunity.com/profiles/"+(76561197960265728n+BigInt(account)).toString());else Navigation.NavigateToSteamWeb("https://steamcommunity.com/my/");};
  const clock=readLiveSteamClockPreference(globalThis);
@@ -505,7 +538,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
      {(!selected.provider&&install.mode==="install"||selected.provider&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});},"Controller settings","morph-soft-focus")}
-     {control({zone:"action",index:2},<MdSettings/>,()=>{if(!nativeId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;if(!showNativeGameOptions(nativeId,anchor))nav("/library/app/"+nativeId);},"Game options","morph-soft-focus")}
+     {control({zone:"action",index:2},<MdSettings/>,gameOptions,"Game options","morph-soft-focus")}
     </div>
     <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
     {control({zone:"action",index:3},<>{selected.provider==="gog"?"GOG":selected.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
@@ -538,7 +571,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.81</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.82</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

@@ -548,3 +548,87 @@ def stop_all():
         for key, proc in list(_JOBS.items()):
             _terminate_download_group(
                 proc, paused=_STATES.get(key, {}).get("status") == "paused")
+
+# The UI echoes the displayed path only as a guard. Discovery determines the target.
+_TRASH_GAME = r"""
+import json, os, sys, tempfile, subprocess
+from pathlib import Path
+game, product, registry = sys.argv[1:]
+root = Path(game)
+if root.resolve(strict=True) != root or root.stat().st_uid != os.getuid():
+    sys.exit("Unexpected installation owner or link.")
+for proc in Path("/proc").glob("[0-9]*"):
+    try:
+        if proc.stat().st_uid != os.getuid(): continue
+        for link in ("cwd","exe"):
+            if Path(os.readlink(proc/link)).is_relative_to(root):
+                sys.exit("Close the game before uninstalling.")
+        with (proc/"maps").open(errors="replace") as stream:
+            if any(game+"/" in line for line in stream):
+                sys.exit("Close the game before uninstalling.")
+    except OSError:
+        continue
+def write(data):
+    with tempfile.NamedTemporaryFile(dir=db.parent,delete=False) as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name,db)
+if registry:
+    db=Path(registry)
+    if db.resolve(strict=True)!=db or db.stat().st_uid!=os.getuid():
+        sys.exit("Unsafe Epic registry.")
+    original=db.read_bytes()
+    rows=json.loads(original)
+    if rows[product]["install_path"]!=game:
+        sys.exit("Epic installation changed.")
+    del rows[product]
+    for row in rows.values():
+        other=row.get("install_path")
+        if other and (Path(other).resolve().is_relative_to(root) or root.is_relative_to(Path(other).resolve())):
+            sys.exit("Shared Epic installation. Remove associated DLC first.")
+    write(json.dumps(rows).encode())
+try:
+    subprocess.run(["/usr/bin/gio","trash","--",game],check=True,timeout=45)
+    if root.exists(): raise ValueError("Move failed")
+except Exception:
+    if registry and root.exists(): write(original)
+    sys.exit("Could not move game to Trash. Check drive permissions.")
+"""
+
+def uninstall_managed(storage, installer, launcher, store, provider, account, product, displayed):
+    try:
+        if provider not in ("gog","epic"):
+            raise ValueError("Unknown store.")
+        with installer._LOCK:
+            if installer._JOBS or any(s.get("status") in ("starting","downloading","paused") for s in installer._STATES.values()):
+                raise ValueError("Finish or cancel active downloads first.")
+            home,user=storage._home()
+            registry=""
+            if provider=="gog":
+                account,product=storage._account_and_game(store,account,product)
+                paths=launcher._installs(storage,account,product)
+                if len(paths)!=1:
+                    raise ValueError("Expected one verified GOG installation.")
+                target=paths[0]
+            else:
+                account,product=installer._validate(store,account,product)
+                registry=str(home.resolve()/".local/share/morphui/legendary"/account/"installed.json")
+                row=store._read(pathlib.Path(registry)).get(product,{})
+                target=pathlib.Path(row.get("install_path",""))
+                expected=[pathlib.Path(x["path"])/installer._folder_name(account,product) for x in installer._locations(storage)]
+                if target not in expected or row.get("is_dlc") or row.get("needs_verification") or row.get("is_preloaded"):
+                    raise ValueError("No verified Epic installation.")
+            if str(target)!=displayed or target.resolve(strict=True)!=target or not target.is_dir() or target.is_mount():
+                raise ValueError("Installation changed. Reopen game details.")
+            if not user.pw_uid: raise ValueError("Invalid Steam user.")
+            opts=dict(user=user.pw_uid,group=user.pw_gid,extra_groups=[]) if os.geteuid()==0 else {}
+            result=subprocess.run(["/usr/bin/python3","-I","-c",_TRASH_GAME,str(target),product,registry],
+                cwd="/",env={"HOME":str(home),"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"},
+                capture_output=True,text=True,timeout=65,**opts)
+            if result.returncode:
+                raise ValueError((result.stderr.strip().splitlines() or ["Uninstall failed."])[-1][:180])
+            installer._STATES.pop((account,product),None)
+            return {"ok":True}
+    except Exception as exc:
+        return {"ok":False,"reason":str(exc)[:180]}
