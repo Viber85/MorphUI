@@ -39,7 +39,7 @@ def _state(epic,storage,installer,account,product):
     if not binary: raise ValueError("Legendary unavailable.")
     wrapper=pathlib.Path(__file__).parent/"epic_run.py"
     options=" ".join(shlex.quote(str(x)) for x in ("/usr/bin/python3",wrapper,binary,config,product))+" %command%"
-    return {"ok":True,"status":"ready" if shortcut and shortcut["ready"] else "registered" if shortcut else "downloaded","install_dir":str(root),"candidates":candidates,"shortcut":shortcut,"launch_options":options}
+    return {"ok":True,"status":"ready" if shortcut and shortcut["ready"] else "registered" if shortcut else "downloaded","install_dir":str(root),"candidates":candidates,"automatic":relative,"shortcut":shortcut,"launch_options":options}
 
 def inspect(epic,storage,installer,account,product):
     try: return _state(epic,storage,installer,account,product)

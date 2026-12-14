@@ -344,6 +344,20 @@ def snapshot(account, product):
         return dict(state) if state else {"status": "idle", "percent": None}
 
 
+def _has_game_payload(root):
+    if not root.is_dir() or root.is_symlink(): return False
+    for folder,dirs,files in os.walk(root,followlinks=False):
+        base=pathlib.Path(folder)
+        dirs[:]=[d for d in dirs if not (base/d).is_symlink() and
+                 d.lower() not in ("_redist","redist","__redist","_commonredist","support","directx")]
+        for name in files:
+            path=base/name
+            if (name.lower().endswith(".exe") and not name.lower().startswith(
+                    ("unins","vcredist","dxsetup","ue4prereq","unitycrashhandler"))
+                    and not path.is_symlink() and path.is_file() and path.stat().st_size>0):
+                return True
+    return False
+
 def _download_thread(key, binary, auth, user, target, product, config_dir):
     with _LOCK:
         state = _STATES[key]
@@ -375,23 +389,27 @@ def _download_thread(key, binary, auth, user, target, product, config_dir):
             with _LOCK:
                 if progress:
                     pct, written, total = progress.groups()
-                    state.update(percent=min(100.0, max(0.0, float(pct))),
+                    state.update(percent=min(99.9, max(0.0, float(pct))),
                                  written_bytes=int(written), total_bytes=int(total))
                 if rate:
                     state["speed_mib"] = float(rate.group(1))
         code = proc.wait()
+        game_path = pathlib.Path(state["location"])
+        complete = code == 0 and _has_game_payload(game_path)
         with _LOCK:
-            game_path = pathlib.Path(state["location"])
-            complete = code == 0 and game_path.is_dir() and any(game_path.iterdir())
+            if complete and not state.get("cancel_requested"):
+                _mark_completed(game_path)
+                complete = _existing_status(game_path, key[0], product) == "complete"
             state["status"] = "cancelled" if state.get("cancel_requested") else (
                 "downloaded" if complete else "error")
             state["reason"] = ("Download cancelled; partial files were kept." if
                 state["status"] == "cancelled" else
                 "GOG download did not complete. Partial files were kept." if not complete else
-                "Download complete. Launch setup is not yet available.")
+                "Download verified.")
             if state["status"] == "downloaded":
                 state["percent"] = 100.0
-                _mark_completed(game_path)
+            else:
+                state["percent"] = None
     except Exception:
         with _LOCK:
             state.update(status="error", reason="GOG downloader failed to start.")

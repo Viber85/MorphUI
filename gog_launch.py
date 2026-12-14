@@ -186,6 +186,20 @@ def _read_launch(installer, root, account, product, candidates):
     return None
 
 
+def _primary_exe(root, product, candidates):
+    # Match the vendor's primary task only against already discovered files.
+    manifest=root/("goggame-"+product+".info")
+    try:
+        if manifest.is_symlink() or manifest.stat().st_size>2097152: return None
+        tasks=json.loads(manifest.read_text(encoding="utf-8-sig")).get("playTasks",[])
+        primary=[t for t in tasks if isinstance(t,dict) and t.get("isPrimary") is True]
+        if len(primary)!=1 or primary[0].get("arguments") or primary[0].get("workingDir"): return None
+        name=primary[0]["path"].replace("\\","/").casefold()
+        hits=[c["relative"] for c in candidates if c["recommended"] and c["relative"].casefold()==name]
+        return hits[0] if len(hits)==1 else None
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        return None
+
 def _inspect(installer, gog, account, product):
     account, product = installer._account_and_game(gog, account, product)
     completed = _installs(installer, account, product)
@@ -193,10 +207,12 @@ def _inspect(installer, gog, account, product):
         return {"ok": True, "status": "not-installed", "candidates": []}
     path = completed[0]
     candidates = _files(path)
+    primary = _primary_exe(path, product, candidates)
+    if primary: candidates.sort(key=lambda c:c["relative"]!=primary)
     shortcut = _read_launch(installer, path, account, product, candidates)
     return {"ok": True, "status": "ready" if shortcut and shortcut["ready"] else
             "registered" if shortcut else "downloaded",
-            "install_dir": str(path), "candidates": candidates[:35],
+            "install_dir": str(path), "candidates": candidates, "automatic": primary,
             "shortcut": shortcut}
 
 

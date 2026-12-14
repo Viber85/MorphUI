@@ -1,3 +1,4 @@
+import {watchInstall} from "./installCompletion";
 import {useEffect,useState} from "react";
 import {callable,toaster} from "@decky/api";
 import {ConfirmModal,Focusable,showModal} from "@decky/ui";
@@ -19,7 +20,7 @@ function Wizard({account,product,title,close,provider="gog"}:Props){
  const choice=plan?.locations?.find(l=>l.key===location);
  const active=["starting","downloading","paused"].includes(state.status);
  const enough=!!choice&&(mode==="resume"?choice.free_bytes>=128*1024**2:!plan?.size_bytes||choice.free_bytes>=plan.size_bytes+512*1024**2);
- const run=(action:()=>Promise<Reply>,dismiss=false)=>{if(busy)return;setBusy(true);setError("");void action().then(v=>{if(!v.ok)throw Error(v.reason||"Request failed");if(dismiss){toaster.toast({title:"MorphUI",body:"Download requested for "+title});close();}else return status(account,product).then(setState);}).catch(e=>setError(String(e))).finally(()=>setBusy(false));};
+ const run=(action:()=>Promise<Reply>,dismiss=false)=>{if(busy)return;setBusy(true);setError("");void action().then(v=>{if(!v.ok)throw Error(v.reason||"Request failed");if(dismiss){watchInstall(account,product,title,provider);toaster.toast({title:"MorphUI",body:"Download requested for "+title});close();}else return status(account,product).then(setState);}).catch(e=>setError(String(e))).finally(()=>setBusy(false));};
  const row=(label:string,action:()=>void,selected=false,preferred=false)=> <Focusable preferredFocus={preferred} onActivate={action} className="morph-install-choice" style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px",background:selected?"#394957":"#24313d",marginBottom:6}}>{label}{selected&&<MdCheck/>}</Focusable>;
  return <ConfirmModal strTitle={active?"Downloading "+title:"Install "+title} strOKButtonText={active?"Close":"Install"} strCancelButtonText="Cancel" bOKDisabled={!active&&(busy||!choice||!enough)} onCancel={close} onOK={()=>{if(active){close();return;}if(!busy&&choice&&enough)run(()=>start(account,product,choice.key,mode),true);}}>
  <div style={{padding:"8px 0",fontSize:14}}>
@@ -33,7 +34,7 @@ function Wizard({account,product,title,close,provider="gog"}:Props){
  {plan?.locations?.map((l,i)=><Focusable key={l.key} preferredFocus={i===0} onActivate={()=>{setLocation(l.key);setMode(l.existing==="empty"?"new":l.existing==="resumable"?"resume":"fresh");}} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 16px",background:location===l.key?"#394957":"#24313d",marginBottom:6}}><MdStorage size={24}/><div style={{flex:1}}><strong>{l.label}</strong><div style={{fontSize:12,opacity:.8}}>{size(l.free_bytes)} available</div></div>{location===l.key&&<MdCheck/>}</Focusable>)}
  {choice&&choice.existing!=="empty"&&<div style={{marginTop:12}}><div>Previous files detected</div>{choice.existing==="resumable"&&row("Continue existing download",()=>setMode("resume"),mode==="resume")}{provider==="gog"&&row("Start fresh — keep previous files",()=>setMode("fresh"),mode==="fresh")}</div>}
  {choice&&!enough&&<div>Not enough free storage.</div>}
- {state.status==="downloaded"&&<div>Download complete. Launch setup is not yet available.</div>}
+ {state.status==="downloaded"&&<div>Download verified. Check Game Details for launch status.</div>}
  </>}
  {error&&<div role="alert" style={{color:"#ffb4b4",marginTop:12}}>{error}</div>}
  </div></ConfirmModal>;

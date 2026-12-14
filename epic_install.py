@@ -87,11 +87,28 @@ def parse_progress(line,state):
     match=_PROGRESS.search(line)
     if match:
         p,h,m,s=match.groups()
-        state.update(percent=min(100,max(0,float(p))),remaining_seconds=int(h)*3600+int(m)*60+int(s))
+        state.update(percent=min(99.9,max(0,float(p))),remaining_seconds=int(h)*3600+int(m)*60+int(s))
     match=_RATE.search(line)
     if match: state["speed_mib"]=float(match.group(1))
     match=_BYTES.search(line)
     if match: state["written_bytes"]=int(float(match.group(1))*1024**2)
+
+def _registered_game(config, product, target):
+    """Check the account's own record and the selected Windows payload."""
+    try:
+        db=pathlib.Path(config)/"installed.json"
+        if db.is_symlink() or target.is_symlink() or not target.is_dir(): return False
+        record=json.loads(db.read_text())[product]
+        if any(record.get(k) for k in ("is_dlc","is_preloaded","needs_verification")): return False
+        directory=pathlib.Path(record["install_path"])
+        if not directory.is_absolute() or directory.is_symlink() or directory.resolve()!=target.resolve(): return False
+        rel=pathlib.Path(record["executable"].replace("\\","/").lstrip("/"))
+        if ".." in rel.parts or rel.suffix.lower()!=".exe": return False
+        exe=target/rel
+        return (not exe.is_symlink() and exe.is_file() and exe.stat().st_size>0
+                and exe.resolve().is_relative_to(target.resolve()))
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+        return False
 
 def _worker(key,binary,env,opts,target,state):
     proc=None
@@ -104,10 +121,11 @@ def _worker(key,binary,env,opts,target,state):
         for line in proc.stdout:
             with _LOCK: parse_progress(line,state)
         rc=proc.wait()
+        verified=rc==0 and _registered_game(env["LEGENDARY_CONFIG_PATH"],key[1],target)
         with _LOCK:
-            state["status"]="cancelled" if state.get("cancel_requested") else "downloaded" if rc==0 else "error"
+            state["status"]="cancelled" if state.get("cancel_requested") else "downloaded" if verified else "error"
             if state["status"]=="downloaded": state["percent"]=100
-            elif state["status"]=="error": state["reason"]="Legendary download failed. Check account, storage and connection."
+            elif state["status"]=="error": state.update(percent=None,reason="Missing Epic install record or game executable." if rc==0 else "Legendary download failed. Check account, storage and connection.")
     except Exception:
         with _LOCK: state.update(status="error",reason="Epic downloader could not run.")
     finally:

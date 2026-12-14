@@ -116,7 +116,14 @@ export async function availableGogProtonTools(
 /** Create via Steam's live API, register by returned ID, then configure Proton.
  * A partially successful attempt is recorded to prevent duplicate shortcuts.
  * No fallback directly writes Steam's in-memory shortcuts.vdf. */
-export async function configureGogPlay(
+const configuring=new Set<string>();
+export async function configureGogPlay(...args:Parameters<typeof configureOnce>){
+  const key=JSON.stringify([args[0],args[1],args[4]??"gog"]);
+  if(configuring.has(key))throw Error("Setup already in progress.");
+  configuring.add(key);
+  try{return await configureOnce(...args);}finally{configuring.delete(key);}
+}
+async function configureOnce(
   account:string,product:string,title:string,exeRelative:string,provider:"gog"|"epic"="gog"
 ):Promise<GogLaunchInfo>{
   const state=await inspectGogLaunch(account,product,provider);
