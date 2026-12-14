@@ -57,7 +57,8 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   const pickerSearchRef=useRef<HTMLDivElement>(null);
   const pickerRows=useRef<Array<HTMLDivElement|null>>([]);
   const pickerMore=useRef<HTMLDivElement>(null);
-  const selected=items.find(t=>t.id===selectedId)??items[0];
+  const displayItems=useMemo(()=>[...items.filter(t=>t.visible),...items.filter(t=>!t.visible)],[items]);
+  const selected=items.find(t=>t.id===selectedId)??displayItems[0];
 
   useEffect(()=>{setItems(normalizeLibraryTabs(tabs));},[tabs]);
   useEffect(()=>{
@@ -70,7 +71,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   },[picker,smartEditor]);
 
   const focusRow=(index:number)=>{
-    const row=rowRefs.current[Math.max(0,Math.min(items.length-1,index))];
+    const row=rowRefs.current[Math.max(0,Math.min(displayItems.length-1,index))];
     row?.focus();row?.scrollIntoView({block:"nearest"});
   };
   const commit=async(next:LibraryTab[]):Promise<boolean>=>{
@@ -91,17 +92,22 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
     }finally{setBusy(false);}
   };
   const selectedPosition=items.findIndex(t=>t.id===selected?.id);
+  const displayPosition=displayItems.findIndex(t=>t.id===selected?.id);
   useEffect(()=>{
-    if(!picker&&!smartEditor&&selectedPosition>=0)
-      rowRefs.current[selectedPosition]?.scrollIntoView({block:"nearest"});
-  },[selectedPosition,selected?.id,picker,smartEditor]);
+    if(!picker&&!smartEditor&&displayPosition>=0)
+      rowRefs.current[displayPosition]?.scrollIntoView({block:"nearest"});
+  },[displayPosition,selected?.id,picker,smartEditor]);
   const selectRow=(id:string)=>{
     if(id===selected?.id)return;
     setSelectedId(id);setEditing(false);setDraft("");
   };
   const reorder=async(direction:number)=>{
-    if(busy||!selected||selectedPosition+direction<0||selectedPosition+direction>=items.length)return;
-    const next=moveLibraryTab(items,selected.id,direction);
+    if(busy||!selected)return;
+    const neighbor=displayItems[displayPosition+direction];
+    if(!neighbor||neighbor.visible!==selected.visible)return;
+    const target=items.findIndex(t=>t.id===neighbor.id);
+    if(target<0)return;
+    const next=moveLibraryTab(items,selected.id,target-selectedPosition);
     setItems(next);
     if(!await commit(next))setItems(items);
   };
@@ -147,7 +153,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       ".morph-tab-manager-action, input");
     if(moved)return;
     if(direction==="left")
-      focusRow(Math.max(0,items.findIndex(tab=>tab.id===selected?.id)));
+      focusRow(Math.max(0,displayPosition));
     else if(direction==="up")backRef.current?.focus();
   };
   const editorDpad=(e:GamepadEvent)=>{
@@ -195,9 +201,9 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   const rowButton=(e:GamepadEvent,index:number)=>{
     const b=e.detail?.button;
     if(b===GamepadButton.DIR_UP){stop(e);index===0?backRef.current?.focus():focusRow(index-1);}
-    else if(b===GamepadButton.DIR_DOWN){stop(e);focusRow(Math.min(items.length-1,index+1));}
+    else if(b===GamepadButton.DIR_DOWN){stop(e);focusRow(Math.min(displayItems.length-1,index+1));}
     else if(b===GamepadButton.DIR_LEFT){stop(e);onFocusRail();}
-    else if(b===GamepadButton.DIR_RIGHT){stop(e);selectRow(items[index].id);editorRef.current?.focus();}
+    else if(b===GamepadButton.DIR_RIGHT){stop(e);selectRow(displayItems[index].id);editorRef.current?.focus();}
   };
   const openPicker=(target:"manual"|"include"|"exclude")=>{
     if(!selected||(selected.kind!=="custom"&&target!=="exclude"))return;
@@ -346,7 +352,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
         <div className="morph-tab-manager-layout">
           <div className="morph-tab-manager-list">
             <span className="morph-tab-manager-caption">TAB ORDER</span>
-            {items.map((tab,index)=><div key={tab.id} className="morph-tab-list-item"><Focusable
+            {displayItems.map((tab,index)=><div key={tab.id} className="morph-tab-list-item">{!tab.visible&&(index===0||displayItems[index-1].visible)&&<span className="morph-tab-manager-caption">HIDDEN TABS</span>}<Focusable
               key={tab.id} ref={el=>{rowRefs.current[index]=el;}}
               className={"morph-tab-manager-row"+(tab.id===selected?.id?" morph-tab-manager-selected":"")}
               focusClassName="morph-focused" noFocusRing
