@@ -121,7 +121,36 @@ def _disk_label(path):
     except OSError: pass
     return ""
 
+def _shortcut_products(home,account):
+    import hashlib
+    if not re.fullmatch(r"[0-9]{1,10}",account): return {}
+    base=Path(home)/".local/share/morphui"
+    digest=hashlib.sha256(account.encode("ascii")).hexdigest()[:24]
+    found={}
+    for provider,folder,pattern in (("epic",base/"legendary"/account,"morph-shortcut-*.json"),
+                                    ("gog",base/"gog-launch"/digest,"*/*.json")):
+        for path in folder.glob(pattern):
+            try:
+                if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_size>8192: continue
+                row=json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(row,dict): continue
+                app=row.get("app_id")
+                if type(app)!=int or not 0x80000000<=app<=0xffffffff: continue
+                if provider=="gog":
+                    product=path.parent.name
+                    if row.get("account")!=digest or row.get("product")!=product: continue
+                else:
+                    product=path.stem[len("morph-shortcut-"):]
+                found.setdefault(str(app),set()).add((provider,product))
+            except (OSError,ValueError): continue
+    return {app:next(iter(items)) for app,items in found.items() if len(items)==1}
+
+
 class Plugin:
+    async def get_shortcut_products(self, account: str):
+        home,_=self._gog_installer()._home()
+        return await asyncio.to_thread(_shortcut_products,home,account)
+
     async def download_disks(self, ids: list):
         def read():
             home,_=self._gog_installer()._home()
