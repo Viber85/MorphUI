@@ -7,13 +7,13 @@ export function BatteryIcon({battery}:{battery?:{percent:number;charging:boolean
  const level=batteryLevel(battery.percent);
  const powered=battery.plugged===true||battery.charging===true;
  const animated=powered&&level<100;
- return <svg className="morph-battery-icon" viewBox="0 0 24 24" width="1em" height="1em" role="img" aria-label={level+"% battery"+(powered?", plugged in":"")}>
-  <defs><clipPath id={clip}><rect x="7" y="6" width="10" height="15" rx=".7"/></clipPath></defs>
-  <path d="M10 2h4v2h3a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
+ return <svg className="morph-battery-icon" viewBox="0 0 36 20" width="1.8em" height="1em" role="img" aria-label={level+"% battery"+(powered?", plugged in":"")}>
+  <defs><clipPath id={clip}><rect x="3.5" y="4.5" width="26" height="11" rx=".7"/></clipPath></defs>
+  <path d="M2 2.5h29a1.5 1.5 0 0 1 1.5 1.5v3h2v6h-2v3a1.5 1.5 0 0 1-1.5 1.5H2A1.5 1.5 0 0 1 .5 16V4A1.5 1.5 0 0 1 2 2.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
   <g clipPath={"url(#"+clip+")"}>
-   <rect x="7" y="6" width="10" height="15" fill="currentColor" opacity=".12"/>
-   <rect x="7" y={21-15*level/100} width="10" height={15*level/100} fill={powered?"#42c76a":batteryColor(level)}/>
-   {animated&&<rect className="morph-battery-rise" x="7" y="6" width="10" height="15" fill="#42c76a"/>}
+   <rect x="3.5" y="4.5" width="26" height="11" fill="currentColor" opacity=".12"/>
+   <rect x="3.5" y="4.5" width={level>0?Math.max(3,26*level/100):0} height="11" fill={powered?"#42c76a":level<=15?"#ef4444":batteryColor(level)}/>
+   {animated&&<rect className="morph-battery-rise" x="3.5" y="4.5" width="26" height="11" fill="#42c76a"/>}
   </g>
  </svg>;
 }
