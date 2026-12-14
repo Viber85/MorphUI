@@ -613,7 +613,8 @@ if registry:
         sys.exit("Unsafe Epic registry.")
     original=db.read_bytes()
     rows=json.loads(original)
-    if rows[product]["install_path"]!=game:
+    recorded=Path(rows[product]["install_path"])
+    if recorded.is_symlink() or recorded.resolve(strict=True)!=root:
         sys.exit("Epic installation changed.")
     del rows[product]
     for row in rows.values():
@@ -643,6 +644,7 @@ if registry:
     write(json.dumps(rows).encode())
 try:
     shutil.rmtree(root)
+    if os.path.lexists(root): raise OSError("Game directory still exists")
 except Exception:
     if registry: write(original)
     sys.exit("Uninstall incomplete. Check permissions and remaining files.")
@@ -662,6 +664,11 @@ def uninstall_managed(storage, installer, launcher, store, provider, account, pr
             if installer._JOBS or any(s.get("status") in ("starting","downloading","paused") for s in installer._STATES.values()):
                 raise ValueError("Finish or cancel active downloads first.")
             home,user=storage._home()
+            # Only canonicalize the Steam user's home alias (/home -> /var/home).
+            # Never resolve a redirected game folder into an allowed destination.
+            real_home=home.resolve(strict=True)
+            def canonical(path):
+                return real_home/path.relative_to(home) if path.is_relative_to(home) else path
             registry=""
             if provider=="gog":
                 account,product=storage._account_and_game(store,account,product)
@@ -678,10 +685,13 @@ def uninstall_managed(storage, installer, launcher, store, provider, account, pr
                 target=pathlib.Path(row.get("install_path",""))
                 marker=pathlib.Path(registry).parent/("morph-shortcut-"+product+".json")
                 info=launcher.inspect(store,storage,installer,account,product)
-                expected=[pathlib.Path(x["path"])/installer._folder_name(account,product) for x in installer._locations(storage)]
-                if target not in expected or row.get("is_dlc") or row.get("needs_verification") or row.get("is_preloaded"):
-                    raise ValueError("No verified Epic installation.")
-            if str(target)!=displayed or target.resolve(strict=True)!=target or not target.is_dir() or target.is_mount():
+                expected=[canonical(pathlib.Path(x["path"]))/installer._folder_name(account,product) for x in installer._locations(storage)]
+                if canonical(target) not in expected:
+                    raise ValueError("Epic folder does not match the account and drive. Check the installation drive.")
+                if row.get("is_dlc") or row.get("needs_verification") or row.get("is_preloaded"):
+                    raise ValueError("Epic installation incomplete, preloaded or DLC.")
+            target=canonical(target)
+            if canonical(pathlib.Path(displayed))!=target or target.resolve(strict=True)!=target or not target.is_dir() or target.is_mount():
                 raise ValueError("Installation changed. Reopen game details.")
             if not user.pw_uid: raise ValueError("Invalid Steam user.")
             shortcut=(info.get("shortcut") or {}).get("app_id")
