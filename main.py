@@ -101,7 +101,130 @@ _sgdb = bundled("steamgriddb")
 _gog = bundled("gog")
 _phone = None
 
+def _disk_label(path):
+    if not path: return ""
+    import subprocess
+    try:
+        path=Path(path)
+        while not path.exists() and path.parent!=path: path=path.parent
+        source=subprocess.check_output(["/usr/bin/findmnt","-no","SOURCE","-T",str(path)],timeout=1,stderr=subprocess.DEVNULL,text=True)
+        if source.startswith("/dev/mmcblk"): return "microSD"
+        if source.startswith("/dev/nvme"): return "SSD"
+    except (OSError,subprocess.SubprocessError): pass
+    try:
+        device=os.stat(path).st_dev
+        sysdev=Path("/sys/dev/block")/(str(os.major(device))+":"+str(os.minor(device)))
+        real=sysdev.resolve()
+        if any(part.startswith("mmcblk") for part in real.parts): return "microSD"
+        if any(part.startswith("nvme") for part in real.parts): return "SSD"
+        if (real.parent/"queue/rotational").read_text().strip()=="0": return "SSD"
+    except OSError: pass
+    return ""
+
 class Plugin:
+    async def download_disks(self, ids: list):
+        def read():
+            home,_=self._gog_installer()._home()
+            roots=[home/".local/share/Steam/steamapps",home/".steam/steam/steamapps"]
+            result={}
+            for loc in self._gog_installer()._locations():
+                if loc["key"].startswith("sd:"):
+                    mount=Path(loc["path"]).parent.parent
+                    roots.extend([mount/"steamapps",mount/"SteamLibrary/steamapps"])
+            for i in ids[:100]:
+                if type(i)!=int or not 0<i<2147483648: continue
+                for root in roots:
+                    if not ((root/"downloading"/str(i)).is_dir() or (root/("appmanifest_"+str(i)+".acf")).is_file()): continue
+                    result[str(i)]=_disk_label(root)
+                    if result[str(i)]: break
+            return result
+        return await asyncio.to_thread(read)
+
+    async def download_policy(self, account:str, gaming:bool, steam:bool, prevent:bool, policies:dict):
+        import time
+        if not re.fullmatch(r"[0-9]{1,10}",account): return False
+        self._dm=(account,gaming,steam,prevent,policies,time.monotonic())
+        if not getattr(self,"_dm_task",None) or self._dm_task.done():
+            self._dm_task=asyncio.create_task(self._download_loop())
+        return not getattr(self,"_dm_error",False)
+
+    async def _download_loop(self):
+        import time, signal
+        sleeper=None
+        owned={}
+        budget={}
+        self._dm_error=False
+        try:
+            while True:
+                account,gaming,steam,prevent,policies,stamp=self._dm
+                if time.monotonic()-stamp>15: break
+                if not prevent and not any(o.get("pause") or o.get("limit") for o in policies.values()): break
+                active=steam
+                live=set()
+                for name,mod in (("epic",getattr(self,"_epic_install",None)),("gog",getattr(self,"_gog_install",None))):
+                    if not mod: continue
+                    opts=policies.get(name,{})
+                    limit=opts.get("limit",0)
+                    if limit not in (0,1,2,5,10,20,50): limit=0
+                    with mod._LOCK:
+                        for key,proc in list(mod._JOBS.items()):
+                            state=mod._STATES.get(key,{})
+                            if proc.poll() is not None: continue
+                            live.add(proc)
+                            if state.get("status")=="paused":
+                                state["gaming_pause"]=False
+                                owned.pop(proc,None)
+                                budget.pop(proc,None)
+                                continue
+                            current=key[0]==account and state.get("status")=="downloading" and not state.get("cancel_requested")
+                            pause=current and gaming and opts.get("pause")
+                            hold=pause
+                            if current and not pause:
+                                active=True
+                                if limit:
+                                    now=time.monotonic()
+                                    amount=state.get("written_bytes") or 0
+                                    prev,at,debt,old_limit=budget.get(proc,(amount,now,0,limit))
+                                    if old_limit!=limit: debt=0
+                                    debt=max(0,min(60,debt+max(0,amount-prev)/(limit*1048576)-(now-at)))
+                                    budget[proc]=(amount,now,debt,limit)
+                                    hold=debt>0.05
+                            if not limit or pause or not current: budget.pop(proc,None)
+                            try:
+                                if hold and proc not in owned:
+                                    os.killpg(proc.pid,signal.SIGSTOP)
+                                    owned[proc]=(mod,key)
+                                elif not hold and proc in owned:
+                                    os.killpg(proc.pid,signal.SIGCONT)
+                                    owned.pop(proc,None)
+                                state["gaming_pause"]=bool(pause)
+                            except ProcessLookupError: pass
+                for p in set(owned)-live: owned.pop(p,None)
+                for p in set(budget)-live: budget.pop(p,None)
+                if sleeper and sleeper.returncode is not None:
+                    self._dm_error=True
+                    sleeper=None
+                if prevent and active and not sleeper and not self._dm_error:
+                    try:
+                        sleeper=await asyncio.create_subprocess_exec("/usr/bin/systemd-inhibit","--what=idle","--mode=block","--who=MorphUI","--why=Downloads active","/usr/bin/cat",stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.DEVNULL)
+                    except OSError: self._dm_error=True
+                if sleeper and not (prevent and active):
+                    sleeper.stdin.close()
+                    await sleeper.wait()
+                    sleeper=None
+                if not prevent: self._dm_error=False
+                await asyncio.sleep(.2 if budget else 1)
+        finally:
+            for proc,(mod,key) in owned.items():
+                with mod._LOCK:
+                    state=mod._STATES.get(key,{})
+                    state["gaming_pause"]=False
+                    if proc.poll() is None and state.get("status")!="paused":
+                        try: os.killpg(proc.pid,signal.SIGCONT)
+                        except ProcessLookupError: pass
+            if sleeper: sleeper.stdin.close()
+
+
     async def get_library_tabs(self, account_id: str):
         return await asyncio.to_thread(bundled("library_tabs").load, account_id)
 
@@ -316,7 +439,10 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
         return self._epic_installer().snapshot(account_id, product_id)
 
     async def get_active_epic_downloads(self, account_id: str):
-        return self._epic_installer().active_downloads(account_id)
+        rows=self._epic_installer().active_downloads(account_id)
+        for row in rows:
+            row["storage"]=await asyncio.to_thread(_disk_label,row.pop("location",""))
+        return rows
 
     async def pause_epic_install(self, account_id: str, product_id: str):
         return self._epic_installer().action(account_id, product_id, "pause")
@@ -334,7 +460,10 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
         return await asyncio.to_thread(self._gog_installer().start, _load_gog(), BASE, account_id, product_id, location, mode)
 
     async def get_active_gog_downloads(self, account_id: str):
-        return self._gog_installer().active_downloads(account_id)
+        rows=self._gog_installer().active_downloads(account_id)
+        for row in rows:
+            row["storage"]=await asyncio.to_thread(_disk_label,row.pop("location",""))
+        return rows
 
     async def get_gog_install_status(self, account_id: str, product_id: str):
         return self._gog_installer().snapshot(account_id, product_id)
@@ -481,6 +610,9 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
         log.info("MorphUI started")
 
     async def _unload(self):
+        if getattr(self,"_dm_task",None):
+            self._dm_task.cancel()
+            await asyncio.gather(self._dm_task,return_exceptions=True)
         if _phone is not None:
             await asyncio.to_thread(_phone.shutdown)
         if hasattr(self, "_epic_pairing"):

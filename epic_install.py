@@ -150,7 +150,7 @@ def start(epic,storage,account,product,location,mode):
         key=(account,product)
         with _LOCK:
             if any(k[0]==account and v.get("status") in _ACTIVE for k,v in _STATES.items()): raise ValueError("Epic download already active.")
-            state={"status":"starting","percent":0,"total_bytes":plan.get("download_bytes")}
+            state={"location":str(target),"status":"starting","percent":0,"total_bytes":plan.get("download_bytes")}
             _STATES[key]=state
             threading.Thread(target=_worker,args=(key,epic._binary(),env,opts,target,state),daemon=True).start()
         return {"ok":True}

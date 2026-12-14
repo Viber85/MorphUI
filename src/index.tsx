@@ -1,3 +1,4 @@
+import {startDownloadPolicy} from "./DownloadOptions";
 import {stopInstallWatchers} from "./installCompletion";
 import {callable,definePlugin,routerHook} from "@decky/api";
 import {ButtonItem,Navigation,PanelSection,PanelSectionRow,ToggleField} from "@decky/ui";
@@ -25,7 +26,7 @@ class Fallback extends Component<{native:ReactNode,children:ReactNode},{failed:b
 function apply(){
   if(patch){routerHook.removePatch(HOME,patch);patch=undefined;}
   if(enabled&&!disposed){
-    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.1.88" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
+    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.1.89" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
   }
 }
 async function loadHome(){
@@ -68,8 +69,9 @@ function Panel(){
   </>;
 }
 export default definePlugin(()=>{
+  const stopPolicy=startDownloadPolicy();
   disposed=false;
-  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.1.88" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
+  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.1.89" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
   void loadHome();
-  return {name:"MorphUI",titleView:<div>MorphUI</div>,content:<Panel/>,icon:<MdHome/>,onDismount(){stopInstallWatchers();disposed=true;generation++;apply();routerHook.removeRoute(PREVIEW);listeners.clear();}};
+  return {name:"MorphUI",titleView:<div>MorphUI</div>,content:<Panel/>,icon:<MdHome/>,onDismount(){stopPolicy();stopInstallWatchers();disposed=true;generation++;apply();routerHook.removeRoute(PREVIEW);listeners.clear();}};
 });

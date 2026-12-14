@@ -167,6 +167,9 @@ export const HOME_CSS=`
 .morph-home .morph-download-art{width:7vw;height:13vh;flex:none;display:grid;place-items:center;background:#20252c;overflow:hidden}
 .morph-home .morph-download-art img{width:100%;height:100%;object-fit:cover}
 .morph-home .morph-download-data{flex:1;min-width:0;display:flex;flex-direction:column;gap:.8vh}
+.morph-home .morph-download-title{display:flex;align-items:center;gap:.7vw}
+.morph-home .morph-download-title .morph-store-mark{background:none;width:auto;height:auto;opacity:.85}
+.morph-home .morph-download-title small{font-size:clamp(11px,1vw,18px);color:#cbd6e5;border:1px solid #ffffff36;border-radius:4px;padding:1px 5px}
 .morph-home .morph-download-data strong{font-size:clamp(14px,1.7vw,28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .morph-home .morph-download-meta{display:flex;justify-content:space-between;color:#b9bdc4;font-size:clamp(11px,1vw,17px)}
 .morph-home .morph-download-progress{height:4px;background:#353a42}

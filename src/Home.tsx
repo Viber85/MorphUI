@@ -1,3 +1,4 @@
+import {openDownloadOptions} from "./DownloadOptions";
 import {carouselGames} from "./carousel";
 
 import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,type HomeSort} from "./homeSort";
@@ -27,7 +28,7 @@ import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArt
 import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {QuickAccessTab,footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
-import {FiHome,FiDownload,FiSettings,FiPower,FiExternalLink,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
+import {FiHome,FiMoreHorizontal,FiDownload,FiSettings,FiPower,FiExternalLink,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import {SiSteam,SiGogdotcom,SiEpicgames} from "react-icons/si";
 import {formatDownloadSpeed,formatDownloadTime,formatDownloadBytes} from "./steamDownloadMetrics";
@@ -63,12 +64,13 @@ function StoreMark({game}:{game:LibraryGame}){
  const name=game.provider==="gog"?"GOG":game.provider==="epic"?"Epic Games":game.nonSteam?"Non-Steam":"Steam";
  return <span className="morph-store-mark" title={name} aria-label={name}>{game.provider==="gog"?<SiGogdotcom/>:game.provider==="epic"?<SiEpicgames/>:game.nonSteam?<FiShoppingBag/>:<SiSteam/>}</span>;
 }
-function DownloadRow({game,snapshot,button,offset}:{game:LibraryGame;snapshot:GameDownloadSnapshot;button:(index:number,icon:ReactNode,action:()=>void,label:string)=>ReactNode;offset:number}){
+const readDisks=callable<[number[]],Record<string,string>>("download_disks");
+function DownloadRow({game,snapshot,button,offset,disk}:{disk?:string;game:LibraryGame;snapshot:GameDownloadSnapshot;button:(index:number,icon:ReactNode,action:()=>void,label:string)=>ReactNode;offset:number}){
  const install=useInstall(game,snapshot);
  const t=snapshot.transfer;if(!t)return null;
  const m=snapshot.metrics;
  const rate=formatDownloadSpeed(m.networkBytesPerSecond),eta=formatDownloadTime(m.remainingSeconds);
- return <div className="morph-download-row"><div className="morph-download-art"><Asset game={game} urls={[...posterCandidates(game),...heroCandidates(game)]} alt={game.title} fallback={<FiDownload/>}/></div><div className="morph-download-data"><strong>{game.title}</strong><div className="morph-download-meta"><span>{transferLabel(t)}{t.percent!==null?" · "+t.percent+"%":""}</span><span>{m.totalBytes!==null?formatDownloadBytes(m.downloadedBytes)+" / "+formatDownloadBytes(m.totalBytes):""}</span></div><div className="morph-download-progress"><span style={{width:(t.percent??0)+"%"}}/></div><div className="morph-download-meta"><span>{rate!=="—"?rate:""}</span><span>{t.phase==="downloading"||t.phase==="updating"?eta==="Estimating"?"Estimating…":eta+" left":""}</span></div></div><StoreMark game={game}/><div className="morph-download-buttons"><DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel} button={(i,icon,action,label)=>button(offset+i,icon,action,label)}/></div></div>;
+ return <div className="morph-download-row"><div className="morph-download-art"><Asset game={game} urls={[...posterCandidates(game),...heroCandidates(game)]} alt={game.title} fallback={<FiDownload/>}/></div><div className="morph-download-data"><div className="morph-download-title"><strong>{game.title}</strong><StoreMark game={game}/>{(snapshot.storage||disk)&&<small>{snapshot.storage||disk}</small>}</div><div className="morph-download-meta"><span>{snapshot.gamingPause?"Paused · Gaming":transferLabel(t)}{t.percent!==null?" · "+t.percent+"%":""}</span><span>{m.totalBytes!==null?formatDownloadBytes(m.downloadedBytes)+" / "+formatDownloadBytes(m.totalBytes):""}</span></div><div className="morph-download-progress"><span style={{width:(t.percent??0)+"%"}}/></div><div className="morph-download-meta"><span>{!snapshot.gamingPause&&rate!=="—"?rate:""}</span><span>{!snapshot.gamingPause&&(t.phase==="downloading"||t.phase==="updating")?eta==="Estimating"?"Estimating…":eta+" left":""}</span></div></div><div className="morph-download-buttons"><DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel} button={(i,icon,action,label)=>button(offset+i,icon,action,label)}/>{button(offset+2,<FiMoreHorizontal/>,()=>openDownloadOptions(game.provider==="gog"?"gog":game.provider==="epic"?"epic":"steam"),"Download options")}</div></div>;
 }
 function useStatus(){
  const [device,setDevice]=useState<Device>({});const [time,setTime]=useState(new Date());
@@ -280,9 +282,18 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
  useEffect(()=>{if(!trayDownload&&focus.zone==="status"&&focus.index===5)setRequest({zone:"status",index:4});},[!!trayDownload,focus.zone,focus.index]);
+ const [disks,setDisks]=useState<Record<string,string>>({});
+ const diskIds=downloadsOpen?downloadRows.filter(r=>!r.game.provider).map(r=>r.game.id).join(","):"";
+ useEffect(()=>{
+   if(!diskIds)return;
+   let live=true;
+   const refresh=()=>void readDisks(diskIds.split(",").map(Number)).then(v=>{if(live)setDisks(v)}).catch(()=>{});
+   refresh();const timer=setInterval(refresh,15000);
+   return()=>{live=false;clearInterval(timer)};
+ },[diskIds]);
  const openDownloads=()=>{setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest(downloadRows.length?{zone:"integration",index:0}:{zone:"rail",index:2});};
  const closeDownloads=()=>{setDownloadsOpen(false);setRequest({zone:"rail",index:2});};
- useEffect(()=>{if(downloadsOpen&&focus.zone==="integration"&&focus.index>=downloadRows.length*2)setRequest(downloadRows.length?{zone:"integration",index:downloadRows.length*2-1}:{zone:"rail",index:2});},[downloadsOpen,downloadRows.length,focus.zone,focus.index]);
+ useEffect(()=>{if(downloadsOpen&&focus.zone==="integration"&&focus.index>=downloadRows.length*3)setRequest(downloadRows.length?{zone:"integration",index:downloadRows.length*3-1}:{zone:"rail",index:2});},[downloadsOpen,downloadRows.length,focus.zone,focus.index]);
  const openTrayDownload=openDownloads;
  const enterTransfer=()=>focusPoint({zone:"transfer",index:0},GamepadButton.DIR_DOWN);
  const statusOrigin=useRef<Point|null>(null);
@@ -303,9 +314,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  function move(p:Point,b:number){
   const d=DIR[b];if(!d)return false;
   if(downloadsOpen){
-   let target:Point|null=null;const last=downloadRows.length*2-1;
+   let target:Point|null=null;const last=downloadRows.length*3-1;
    if(p.zone==="rail"){if(d==="right"&&last>=0)target={zone:"integration",index:0};else if(d==="up"&&p.index>0||d==="down"&&p.index<5)target={zone:"rail",index:p.index+(d==="up"?-1:1)};}
-   else if(p.zone==="integration"){if(d==="left"&&p.index%2===0)target={zone:"rail",index:2};else if(d==="right"&&p.index%2===0)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:Math.max(0,Math.min(last,p.index+(d==="up"?-2:2)))};}
+   else if(p.zone==="integration"){if(d==="left"&&p.index%3===0)target={zone:"rail",index:2};else if(d==="right"&&p.index%3<2)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:d==="up"?(p.index>=3?p.index-3:p.index):(p.index+3<=last?p.index+3:p.index)};}
    if(target)focusPoint(target,code[d]);return true;
   }
   if(morphOpen){
@@ -620,10 +631,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
-  {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
+  {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.88</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.89</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

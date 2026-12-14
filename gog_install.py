@@ -332,7 +332,7 @@ def active_downloads(account):
     if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,10}", account):
         return []
     with _LOCK:
-        return [{"id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("speed_mib"), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
+        return [{"location":state.get("location"), "gaming_pause":state.get("gaming_pause"), "id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("speed_mib"), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
                 for (owner, product), state in sorted(_STATES.items())
                 if owner == account and state.get("status") in ("starting", "downloading", "paused")]
 
@@ -535,8 +535,7 @@ def _terminate_download_group(proc, paused=False):
     if not proc:
         return
     try:
-        if paused:
-            os.killpg(proc.pid, signal.SIGCONT)
+        os.killpg(proc.pid, signal.SIGCONT)
         os.killpg(proc.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass

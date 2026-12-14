@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {callable} from "@decky/api";
 import type {LibraryGame} from "./steam";
 import type {GameDownloadSnapshot} from "./useSteamDownloads";
-type Row={provider?:"gog"|"epic";remaining_seconds?:number;id:string;status:string;percent?:number|null;speed_mib?:number|null;written_bytes?:number|null;total_bytes?:number|null};
+type Row={storage?:string;gaming_pause?:boolean;provider?:"gog"|"epic";remaining_seconds?:number;id:string;status:string;percent?:number|null;speed_mib?:number|null;written_bytes?:number|null;total_bytes?:number|null};
 const read=callable<[string],Row[]>("get_active_gog_downloads"),readEpic=callable<[string],Row[]>("get_active_epic_downloads");
 export function useGogDownloads(account:string,games:LibraryGame[]){
  const [rows,setRows]=useState<Row[]>([]);
@@ -14,6 +14,6 @@ export function useGogDownloads(account:string,games:LibraryGame[]){
  const total=typeof row.total_bytes==="number"&&row.total_bytes>0?row.total_bytes:null;
  const rate=typeof row.speed_mib==="number"&&row.speed_mib>0?row.speed_mib*1024**2:null;
  const eta=phase==="downloading"&&done!==null&&total!==null&&rate!==null?Math.ceil(Math.max(0,total-done)/rate):null;
- map.set(game.id,{appId:game.id,installed:false,displayStatus:null,transfer:{phase,percent:typeof row.percent==="number"?Math.round(row.percent):null},metrics:{downloadedBytes:done,totalBytes:total,remainingSeconds:phase==="downloading"&&typeof row.remaining_seconds==="number"?row.remaining_seconds:eta,networkBytesPerSecond:rate},downloadNature:"initial",queuePosition:null});
+ map.set(game.id,{storage:row.storage,gamingPause:row.gaming_pause,appId:game.id,installed:false,displayStatus:null,transfer:{phase,percent:typeof row.percent==="number"?Math.round(row.percent):null},metrics:{downloadedBytes:done,totalBytes:total,remainingSeconds:phase==="downloading"&&typeof row.remaining_seconds==="number"?row.remaining_seconds:eta,networkBytesPerSecond:rate},downloadNature:"initial",queuePosition:null});
  }return map;
 }

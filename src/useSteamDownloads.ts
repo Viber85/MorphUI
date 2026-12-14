@@ -27,7 +27,7 @@ type Host={
   appStore?:{GetAppOverviewByAppID?:(id:number)=>unknown};
   downloadsStore?:SteamDownloadsStore;
 };
-export type GameDownloadSnapshot=NativeGameStatus&{
+export type GameDownloadSnapshot=NativeGameStatus&{storage?:string;gamingPause?:boolean;
   appId:number;transfer:GameTransfer|null;metrics:SteamDownloadMetrics;
   downloadNature:SteamDownloadNature;
   queuePosition:number|null;
