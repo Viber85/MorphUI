@@ -3,6 +3,7 @@
 Nothing in this module launches a binary or edits Steam files. Steam shortcuts
 are created using the running Steam client's official Apps API by the frontend.
 """
+import shlex
 import hashlib
 import json
 import os
@@ -212,6 +213,7 @@ def _inspect(installer, gog, account, product):
     shortcut = _read_launch(installer, path, account, product, candidates)
     return {"ok": True, "status": "ready" if shortcut and shortcut["ready"] else
             "registered" if shortcut else "downloaded",
+            "launch_options": shlex.join(["/usr/bin/python3",str(Path(__file__).with_name("epic_run.py")),"--gog",str(path)])+" %command%",
             "install_dir": str(path), "candidates": candidates, "automatic": primary,
             "shortcut": shortcut}
 

@@ -157,7 +157,7 @@ async function configureOnce(
     catch(error){console.warn("[morphui] unable to set shortcut executable",error);}
     try{apps.SetShortcutStartDir?.(appId,workingDirectory);}
     catch(error){console.warn("[morphui] unable to set shortcut start directory",error);}
-    try{apps.SetShortcutLaunchOptions?.(appId,"");}
+    try{apps.SetShortcutLaunchOptions?.(appId,state.launch_options||"");}
     catch(error){console.warn("[morphui] unable to set shortcut options",error);}
     const registered=await registerGogShortcut(
       account,product,state.install_dir,exe.relative,appId,provider);
