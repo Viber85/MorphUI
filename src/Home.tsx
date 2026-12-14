@@ -269,6 +269,79 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>{const el=root.current?.querySelector<HTMLElement>(".morph-filters .morph-active");el?.scrollIntoView({block:"nearest",inline:"nearest"});},[tabId,homeTabId,filter,library,tabDefs]);
  useEffect(()=>{const header=root.current?.querySelector<HTMLElement>(".morph-header");const tray=header?.querySelector<HTMLElement>(".morph-status");if(!header||!tray)return;const measure=()=>{const a=header.getBoundingClientRect(),b=tray.getBoundingClientRect();if(a.width<=0||b.width<=0)return;const main=header.closest(".morph-main");const gridEdge=main?.querySelector<HTMLElement>(".morph-grid");const carousel=main?.querySelector<HTMLElement>(".morph-carousel");const first=grid?gridEdge:carousel;const bounds=first?.getBoundingClientRect();const left=bounds&&bounds.width>0?bounds.left+(grid?0:parseFloat(getComputedStyle(carousel!).paddingLeft)||0):a.left+a.width*(grid?.0685:.098);const gap=Math.max(24,a.width*.035);const right=Math.max(left+80,b.left-gap);header.style.setProperty("--morph-tab-left",Math.max(0,left-a.left)+"px");header.style.setProperty("--morph-tab-max",Math.max(80,right-left)+"px");};const ro=new ResizeObserver(measure);ro.observe(header);ro.observe(tray);measure();return()=>ro.disconnect();},[library,grid,!!trayDownload,morphOpen,downloadsOpen]);
  const activateFilter=(i:number)=>{const next=homeTabs[i];if(next){rememberedHomeTab=next.id;setHomeTabId(next.id);}};
+ // Native capture prevents Steam/Decky from treating a tab tap as a global
+ // action before React's Focusable click handler gets the event.
+ const tabTapAction=useRef<(index:number)=>void>(()=>{});
+ tabTapAction.current=(index)=>{
+  if(sortOrigin||downloadsOpen||morphOpen)return;
+  if(library){if(index>=0&&index<tabs.length)changeTab(index);}
+  else if(index>=0&&index<homeTabs.length)activateFilter(index);
+ };
+ useEffect(()=>{
+  const el=root.current;if(!el)return;
+  const targetTab=(target:EventTarget|null)=>{
+   if(!(target instanceof Element))return null;
+   const node=target.closest<HTMLElement>('.morph-filters [data-morph-zone="filter"]');
+   return node&&el.contains(node)?node:null;
+  };
+  let press:{id:number;index:number;x:number;y:number;moved:boolean}|null=null;
+  let handled:{x:number;y:number;at:number}|null=null;
+  const stop=(event:Event)=>{event.stopPropagation();event.stopImmediatePropagation();};
+  const down=(event:PointerEvent)=>{
+   const node=targetTab(event.target);
+   if(!node||!event.isPrimary||event.button!==0||event.pointerType==="mouse")return;
+   press={id:event.pointerId,index:Number(node.dataset.morphIndex),x:event.clientX,y:event.clientY,moved:false};
+   stop(event);
+  };
+  const motion=(event:PointerEvent)=>{
+   if(!press||event.pointerId!==press.id)return;
+   if(Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)press.moved=true;
+   stop(event);
+  };
+  const up=(event:PointerEvent)=>{
+   if(!press||event.pointerId!==press.id)return;
+   const start=press;press=null;stop(event);
+   if(start.moved||Math.hypot(event.clientX-start.x,event.clientY-start.y)>10)return;
+   const node=targetTab(document.elementFromPoint(event.clientX,event.clientY));
+   if(!node||Number(node.dataset.morphIndex)!==start.index)return;
+   handled={x:event.clientX,y:event.clientY,at:performance.now()};
+   if(event.cancelable)event.preventDefault();
+   tabTapAction.current(start.index);
+  };
+  const cancel=(event:PointerEvent)=>{if(press?.id===event.pointerId)press=null;};
+  const recent=(x:number,y:number)=>!!handled&&performance.now()-handled.at<700&&Math.hypot(x-handled.x,y-handled.y)<25;
+  const touchStart=(event:TouchEvent)=>{if(targetTab(event.target))stop(event);};
+  const touchEnd=(event:TouchEvent)=>{
+   const touch=event.changedTouches[0];
+   if(!targetTab(event.target)&&!(touch&&recent(touch.clientX,touch.clientY)))return;
+   stop(event);
+   if(touch&&recent(touch.clientX,touch.clientY)&&event.cancelable)event.preventDefault();
+  };
+  const click=(event:MouseEvent)=>{
+   const node=targetTab(event.target);
+   const header=event.target instanceof Element?event.target.closest(".morph-header"):null;
+   if(recent(event.clientX,event.clientY)&&header&&el.contains(header)){stop(event);event.preventDefault();return;}
+   if(!node)return;
+   stop(event);event.preventDefault();
+   tabTapAction.current(Number(node.dataset.morphIndex));
+  };
+  window.addEventListener("pointerdown",down,true);
+  window.addEventListener("pointermove",motion,true);
+  window.addEventListener("pointerup",up,true);
+  window.addEventListener("pointercancel",cancel,true);
+  window.addEventListener("touchstart",touchStart,{capture:true,passive:true});
+  window.addEventListener("touchend",touchEnd,{capture:true,passive:false});
+  window.addEventListener("click",click,true);
+  return()=>{
+   window.removeEventListener("pointerdown",down,true);
+   window.removeEventListener("pointermove",motion,true);
+   window.removeEventListener("pointerup",up,true);
+   window.removeEventListener("pointercancel",cancel,true);
+   window.removeEventListener("touchstart",touchStart,true);
+   window.removeEventListener("touchend",touchEnd,true);
+   window.removeEventListener("click",click,true);
+  };
+ },[]);
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
@@ -655,7 +728,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.98</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.99</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">

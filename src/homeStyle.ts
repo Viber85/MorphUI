@@ -340,4 +340,8 @@ export const HOME_CSS=`
 .morph-home .morph-battery-rise{transform-box:fill-box;transform-origin:0% 50%;animation:morph-battery-charge 3.5s ease-in-out infinite}
 @keyframes morph-battery-charge{0%,10%{transform:scaleX(0)}75%,90%{transform:scaleX(1)}100%{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.morph-home .morph-battery-rise{animation:none;display:none}}
+
+.morph-home .morph-tab-shell{z-index:3;pointer-events:none}
+.morph-home .morph-tab-viewport{pointer-events:auto;touch-action:pan-x;overscroll-behavior-x:contain}
+.morph-home .morph-filters .morph-control{touch-action:pan-x;user-select:none;-webkit-user-select:none}
 `;
