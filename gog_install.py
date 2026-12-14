@@ -1,7 +1,7 @@
 """MorphUI's account-scoped, read-only GOG preflight and download supervisor.
 
 Uses the separately licensed official gogdl zipapp (pinned in package.sh). It
-never touches other launchers' credentials/installs and never deletes files.
+never touches other launchers' credentials/installs and only removes verified games after confirmation.
 Windows downloads are deliberately NOT marked playable before Proton support.
 """
 import hashlib
@@ -549,11 +549,13 @@ def stop_all():
             _terminate_download_group(
                 proc, paused=_STATES.get(key, {}).get("status") == "paused")
 
+
 # The UI echoes the displayed path only as a guard. Discovery determines the target.
-_TRASH_GAME = r"""
+_REMOVE_GAME = r"""
 import json, os, sys, tempfile, subprocess
 from pathlib import Path
-game, product, registry = sys.argv[1:]
+import hashlib, shutil, re
+game, product, registry, token, marker, shortcut = sys.argv[1:]
 root = Path(game)
 if root.resolve(strict=True) != root or root.stat().st_uid != os.getuid():
     sys.exit("Unexpected installation owner or link.")
@@ -568,6 +570,37 @@ for proc in Path("/proc").glob("[0-9]*"):
                 sys.exit("Close the game before uninstalling.")
     except OSError:
         continue
+if not shutil.rmtree.avoids_symlink_attacks:
+    sys.exit("Safe deletion unavailable.")
+for line in Path("/proc/self/mountinfo").read_text().splitlines():
+    mount=re.sub(r"\\([0-7]{3})",lambda m:chr(int(m[1],8)),line.split()[4])
+    if Path(mount).is_relative_to(root):
+        sys.exit("Mounted directory inside game.")
+size=0
+saves=False
+digest=hashlib.sha256()
+def fail(err): raise err
+for base, dirs, files in os.walk(root,onerror=fail):
+    dirs.sort()
+    for name in sorted(dirs+files)+["."]:
+        p=Path(base)/name
+        st=p.lstat()
+        digest.update(repr((str(p),st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)).encode())
+        if p.is_symlink(): continue
+        if p.is_dir():
+            if name.lower() in ("saves","savegames","save","saved"): saves=True
+            continue
+        if name==".morphui-gog-install.json" and p.parent!=root:
+            sys.exit("Nested GOG installation.")
+        if not p.is_file(): sys.exit("Unexpected file type.")
+        size+=st.st_size
+        saves |= bool(re.search(r"save|\.sav$|\.srm$|\.slot$",str(p.relative_to(root)),re.I))
+digest.update((shortcut+product).encode())
+if not token:
+    print(json.dumps(dict(size=size,saves=saves,token=digest.hexdigest())))
+    sys.exit(0)
+if digest.hexdigest()!=token:
+    sys.exit("Game files changed. Confirm again.")
 def write(data):
     with tempfile.NamedTemporaryFile(dir=db.parent,delete=False) as f:
         f.write(data)
@@ -587,17 +620,42 @@ if registry:
         other=row.get("install_path")
         if other and (Path(other).resolve().is_relative_to(root) or root.is_relative_to(Path(other).resolve())):
             sys.exit("Shared Epic installation. Remove associated DLC first.")
+# Steam may clean compatdata when removing a shortcut. Keep a separate copy.
+backup=""
+if shortcut:
+    home=Path.home()
+    steam=(home/".steam/steam").resolve()
+    libraries={steam,(home/".local/share/Steam").resolve()}
+    for lib in list(libraries):
+        vdf=lib/"steamapps/libraryfolders.vdf"
+        if vdf.is_file():
+            libraries.update(Path(x).resolve() for x in re.findall(r'"path"\s+"([^"]+)"',vdf.read_text()))
+    for lib in libraries:
+        prefix=lib/"steamapps/compatdata"/shortcut
+        if prefix.is_dir():
+            parent=home/".local/share/morphui/prefix-backups"/shortcut
+            parent.mkdir(parents=True,exist_ok=True)
+            dest=Path(tempfile.mkdtemp(dir=parent))/"compatdata"
+            shutil.copytree(prefix,dest,symlinks=True)
+            backup=str(dest)
+if registry:
+    if db.read_bytes()!=original: sys.exit("Epic library changed.")
     write(json.dumps(rows).encode())
 try:
-    subprocess.run(["/usr/bin/gio","trash","--",game],check=True,timeout=45)
-    if root.exists(): raise ValueError("Move failed")
+    shutil.rmtree(root)
 except Exception:
-    if registry and root.exists(): write(original)
-    sys.exit("Could not move game to Trash. Check drive permissions.")
+    if registry: write(original)
+    sys.exit("Uninstall incomplete. Check permissions and remaining files.")
+if marker:
+    try: Path(marker).unlink(missing_ok=True)
+    except OSError: pass
+print(json.dumps(dict(backup=backup)))
 """
 
-def uninstall_managed(storage, installer, launcher, store, provider, account, product, displayed):
+def uninstall_managed(storage, installer, launcher, store, provider, account, product, displayed, token=""):
     try:
+        if not isinstance(token,str) or (token and not re.fullmatch("[a-f0-9]{64}",token)):
+            raise ValueError("Invalid confirmation.")
         if provider not in ("gog","epic"):
             raise ValueError("Unknown store.")
         with installer._LOCK:
@@ -611,24 +669,31 @@ def uninstall_managed(storage, installer, launcher, store, provider, account, pr
                 if len(paths)!=1:
                     raise ValueError("Expected one verified GOG installation.")
                 target=paths[0]
+                marker=launcher._registry_path(storage,target,account,product)[0]
+                info=launcher.inspect(storage,store,account,product)
             else:
                 account,product=installer._validate(store,account,product)
                 registry=str(home.resolve()/".local/share/morphui/legendary"/account/"installed.json")
                 row=store._read(pathlib.Path(registry)).get(product,{})
                 target=pathlib.Path(row.get("install_path",""))
+                marker=pathlib.Path(registry).parent/("morph-shortcut-"+product+".json")
+                info=launcher.inspect(store,storage,installer,account,product)
                 expected=[pathlib.Path(x["path"])/installer._folder_name(account,product) for x in installer._locations(storage)]
                 if target not in expected or row.get("is_dlc") or row.get("needs_verification") or row.get("is_preloaded"):
                     raise ValueError("No verified Epic installation.")
             if str(target)!=displayed or target.resolve(strict=True)!=target or not target.is_dir() or target.is_mount():
                 raise ValueError("Installation changed. Reopen game details.")
             if not user.pw_uid: raise ValueError("Invalid Steam user.")
+            shortcut=(info.get("shortcut") or {}).get("app_id")
+            if shortcut and (type(shortcut)!=int or not 0x80000000<=shortcut<=0xffffffff):
+                raise ValueError("Invalid shortcut.")
             opts=dict(user=user.pw_uid,group=user.pw_gid,extra_groups=[]) if os.geteuid()==0 else {}
-            result=subprocess.run(["/usr/bin/python3","-I","-c",_TRASH_GAME,str(target),product,registry],
+            result=subprocess.run(["/usr/bin/python3","-I","-c",_REMOVE_GAME,str(target),product,registry,token,str(marker),str(shortcut or "")],
                 cwd="/",env={"HOME":str(home),"PATH":"/usr/bin:/bin","LANG":"C.UTF-8"},
-                capture_output=True,text=True,timeout=65,**opts)
+                capture_output=True,text=True,timeout=600,**opts)
             if result.returncode:
                 raise ValueError((result.stderr.strip().splitlines() or ["Uninstall failed."])[-1][:180])
-            installer._STATES.pop((account,product),None)
-            return {"ok":True}
+            if token: installer._STATES.pop((account,product),None)
+            return {"ok":True,"shortcut":shortcut,**json.loads(result.stdout)}
     except Exception as exc:
         return {"ok":False,"reason":str(exc)[:180]}

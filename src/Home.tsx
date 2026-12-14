@@ -415,23 +415,48 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(!provider||!product||!path||snapshot?.transfer){steamOptions();return;}
   const title=selected.title;
   let pending=false;
-  const confirm=()=>{
+  type Removal={ok:boolean;reason?:string;size:number;token:string;saves:boolean;shortcut?:number;backup?:string};
+  const remove=callable<[string,string,string,string,string],Removal>("remove_external_game");
+  const confirm=async()=>{
    menu.Close();
-   const dialog=showModal(<ConfirmModal strTitle={"Uninstall "+title+"?"} strOKButtonText="Move to Trash"
-    onCancel={()=>dialog.Close()} onOK={async()=>{
-     if(pending)return;
-     pending=true;dialog.Close();
-     try{
-      const reply=await callable<[string,string,string,string],{ok:boolean;reason?:string}>("uninstall_external_game")(provider,account,product,path);
-      if(!reply.ok)throw Error(reply.reason||"Uninstall failed.");
-      gogLaunch.removed();
-      toaster.toast({title:"MorphUI",body:title+" moved to Trash. Empty Trash to free space."});
-     }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
-    }}>
-    <p>Close the game first. The entire folder, including any saves or mods inside it, will move to Trash. The Steam shortcut and Proton prefix will remain.</p>
-    <p style={{overflowWrap:"anywhere"}}>{path}</p>
-    <p>Empty Trash in Desktop Mode to free space.</p>
-   </ConfirmModal>);
+   try{
+    const plan=await remove(provider,account,product,path,"");
+    if(!plan.ok||!plan.token)throw Error(plan.reason||"Unable to verify installation.");
+    const size=plan.size>=1073741824?(plan.size/1073741824).toFixed(2)+" GiB":Math.ceil(plan.size/1048576)+" MiB";
+    const dialog=showModal(<ConfirmModal strTitle={"Uninstall "+title+"?"} strOKButtonText="Delete permanently"
+     onCancel={()=>dialog.Close()} onOK={async()=>{
+      if(pending)return;
+      pending=true;dialog.Close();
+      try{
+       if(getActiveUserId()!==account)throw Error("Steam account changed.");
+       toaster.toast({title:"MorphUI",body:"Uninstalling "+title+"…"});
+       const reply=await remove(provider,account,product,path,plan.token);
+       if(!reply.ok)throw Error(reply.reason||"Uninstall failed.");
+       gogLaunch.removed();
+       let note="";
+       if(reply.shortcut){
+        note=" Steam shortcut retained.";
+        try{
+         const id=reply.shortcut;
+         const w=window as any;
+         const details=w.appDetailsStore?.GetAppDetails?.(id)??w.appDetailsStore?.GetAppDetails?.(id|0);
+         const exe=String(details?.strShortcutExe??"").replace(/^"|"$/g,"");
+         if(id===nativeId&&id===plan.shortcut&&exe.startsWith(path+"/")&&!exe.split("/").includes("..")&&
+            typeof w.SteamClient?.Apps?.RemoveShortcut==="function"){
+          await w.SteamClient.Apps.RemoveShortcut(id);
+          note="";
+         }
+        }catch{}
+       }
+       toaster.toast({title:"MorphUI",body:title+" uninstalled."+note+(reply.backup?" Proton backup saved.":"")});
+      }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
+     }}>
+     <p>Delete {size} of game files permanently? This skips Trash and cannot be undone.</p>
+     <p style={{overflowWrap:"anywhere"}}>{path}</p>
+     <p>{plan.saves?"Possible save files detected. ":""}Back up any saves or mods in this folder first. Close the game before continuing.</p>
+     {plan.shortcut&&<p>The verified Steam shortcut will be removed. Detected Proton prefixes will be backed up in ~/.local/share/morphui/prefix-backups/.</p>}
+    </ConfirmModal>);
+   }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
   };
   const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText="Close" onOK={()=>menu.Close()} onCancel={()=>menu.Close()}>
    {!!nativeId&&<Focusable style={{padding:14}} onActivate={()=>{menu.Close();steamOptions();}}>Steam game options</Focusable>}
@@ -571,7 +596,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} offset={i*2} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.82</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.1.83</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">
