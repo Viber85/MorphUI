@@ -264,14 +264,14 @@ class Plugin:
                 data = {}
             if not isinstance(data, dict):
                 raise ValueError("Invalid appearance")
-            return {"ok": True, "appearance": {k: v for k, v in data.items() if k in ("accent", "background", "surface", "primary", "secondary") and isinstance(v, str) and (v == "" or re.fullmatch(r"#[0-9a-fA-F]{6}", v))}}
+            return {"ok": True, "appearance": data}
         except (OSError, ValueError, RuntimeError) as e:
             return {"ok": False, "reason": str(e)[:120]}
 
     async def save_appearance(self, appearance: dict):
         try:
             keys = ("accent", "background", "surface", "primary", "secondary")
-            if not isinstance(appearance, dict) or set(appearance) != set(keys) or any(not isinstance(v, str) or (v != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", v)) for v in appearance.values()):
+            if not isinstance(appearance, dict) or set(appearance) != set(keys) | {"cardSize", "cardRadius", "cardGap", "cardShape"} or any(not isinstance(appearance[k], str) or (appearance[k] != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", appearance[k])) for k in keys) or any(type(appearance[k]) is not int or not lo <= appearance[k] <= hi for k, lo, hi in (("cardSize", 80, 120), ("cardRadius", -1, 20), ("cardGap", 50, 150))) or appearance["cardShape"] not in ("default", "poster", "square", "wide"):
                 raise ValueError("Invalid appearance")
             path = settings_path().parent / "appearance.json"
             path.parent.mkdir(parents=True, exist_ok=True)

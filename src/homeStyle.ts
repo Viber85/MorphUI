@@ -344,4 +344,12 @@ export const HOME_CSS=`
 .morph-home .morph-tab-shell{z-index:3;pointer-events:none}
 .morph-home .morph-tab-viewport{pointer-events:auto;touch-action:none;overscroll-behavior-x:contain}
 .morph-home .morph-filters .morph-control{touch-action:none;user-select:none;-webkit-user-select:none}
+
+.morph-home .morph-carousel{gap:calc(.8cqw * var(--morph-card-gap-scale,1))}
+.morph-home .morph-cover{width:calc(12.3cqw * var(--morph-card-scale,1));height:min(32vh,calc(25.6vh * var(--morph-card-scale,1)));border-radius:var(--morph-card-radius,1.3cqw)}
+.morph-home .morph-cover.morph-selected{width:calc(16.75cqw * var(--morph-card-scale,1));height:min(35.5vh,calc(34.85vh * var(--morph-card-scale,1)))}
+.morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
+.morph-home.morph-library .morph-main{--grid-gap:calc(1cqw * var(--morph-card-gap-scale,1));--grid-step:calc(min(17.8cqw,31.5vh) * var(--morph-card-scale,1) + var(--grid-gap))}
+.morph-home .morph-tile-art{border-radius:var(--morph-card-radius,.85cqw)}
+.morph-home[style*="--morph-card-aspect"] .morph-tile-art{height:auto;max-height:calc(var(--grid-step) - var(--grid-gap));aspect-ratio:var(--morph-card-aspect)}
 `;
