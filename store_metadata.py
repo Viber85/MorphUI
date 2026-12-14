@@ -194,20 +194,55 @@ def lookup(appid):
     return result
 
 
-def lookup_title(title, transport=None):
+def clean_title(title):
+    return re.sub(r"[™®©]", "", unescape(title)).strip()
+
+def base_title(title):
+    return re.sub(r"(?i)[\s:–—-]+[(]?(?:(?:digital\s+)?(?:deluxe|standard|ultimate|complete|gold|premium|game of the year|goty|definitive|enhanced|special)\s+edition|goty|epic games store)[)]?$", "", clean_title(title)).strip()
+
+def media_key(title):
     import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD",clean_title(title)).casefold() if c.isalnum())
+
+def match_media(rows,title):
+    for transform in (clean_title,base_title):
+        key=media_key(transform(title))
+        if not key: continue
+        ids={row["id"] for row in rows if isinstance(row,dict) and isinstance(row.get("name"),str)
+             and type(row.get("id")) is int and 0<row["id"]<2**31 and row.get("type","app") in ("app",None)
+             and media_key(transform(row["name"]))==key}
+        if ids: return next(iter(ids)) if len(ids)==1 else None
+    return None
+
+def lookup_title(title, transport=None):
     from urllib.parse import urlencode
-    def norm(value):
-        return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
-    if not isinstance(title, str) or not 2 <= len(title) <= 180:
-        return {}
+    if not isinstance(title,str) or not 2<=len(title)<=180: return {}
+    def read(url):
+        if transport:
+            try: return transport(url)
+            except (OSError,ValueError,subprocess.SubprocessError) as exc:
+                if "429" in str(exc): raise
+        return fetch(url)
     try:
-        read=transport or fetch
-        data=json.loads(read("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":title,"l":"english","cc":"us"})))
-        matches=[row for row in data.get("items",[]) if isinstance(row,dict) and isinstance(row.get("name"),str) and norm(row["name"])==norm(title) and type(row.get("id")) is int and row.get("type","app") in ("app",None)]
-        if len({row["id"] for row in matches})!=1: return {}
-        appid=matches[0]["id"]
-        result=lookup(appid) if transport is None else parse(json.loads(read(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")),appid)
+        for term in dict.fromkeys((clean_title(title),base_title(title))):
+            if len(term)<2: continue
+            data=json.loads(read("https://store.steampowered.com/api/storesearch/?"+urlencode({"term":term,"l":"english","cc":"us"})))
+            appid=match_media(data.get("items") or [],title)
+            if appid: break
+        else: return {}
+        if transport is None: return {**lookup(appid),"steam_appid":appid}
+        result={}
+        try:
+            result=parse(json.loads(read(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")),appid)
+        except (OSError,ValueError,subprocess.SubprocessError) as exc:
+            if "429" in str(exc): raise
+        if not result.get("screenshots"):
+            try:
+                page=page_parser(appid)
+                page.feed(read(f"https://store.steampowered.com/app/{appid}/?l=english"))
+                if page.images: result["screenshots"]=list(dict.fromkeys(page.images))[:12]
+                if not result.get("description"): result["description"]=page.description
+            except (ImportError,OSError,ValueError,subprocess.SubprocessError): pass
         return {**result,"steam_appid":appid}
     except (OSError,ValueError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
         logging.getLogger("MorphUI").warning("Steam title metadata: %s",str(exc)[:240])
@@ -215,10 +250,10 @@ def lookup_title(title, transport=None):
 
 def system_curl(url):
     parsed=urlparse(url)
-    if parsed.scheme!="https" or parsed.netloc!="store.steampowered.com" or parsed.path not in ("/api/storesearch/","/api/appdetails"):
+    if parsed.scheme!="https" or parsed.netloc!="store.steampowered.com" or not (parsed.path in ("/api/storesearch/","/api/appdetails") or re.fullmatch(r"/app/[0-9]{1,10}/",parsed.path)):
         raise ValueError("Invalid public Steam API URL")
     env={k:v for k,v in os.environ.items() if k not in ("LD_LIBRARY_PATH","LD_PRELOAD","SSL_CERT_FILE","SSL_CERT_DIR","CURL_CA_BUNDLE","PYTHONHOME","PYTHONPATH")}
-    proc=subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error","--max-time","15","--max-filesize","3000000","--proto","=https",url],capture_output=True,timeout=18,env=env)
+    proc=subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error","--max-time","6","--max-filesize","3000000","--proto","=https",url],capture_output=True,timeout=18,env=env)
     if proc.returncode:
         raise ValueError("curl exit "+str(proc.returncode)+": "+proc.stderr.decode("utf-8",errors="replace")[:200])
     if len(proc.stdout)>3000000: raise ValueError("Steam response too large")

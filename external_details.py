@@ -66,11 +66,29 @@ def _steam_epic_media(steam,title):
     with _EPIC_LOCK:
         cached=_EPIC_CACHE.get(key)
         if cached and time.monotonic()<cached[0]: return cached[1]
-        result=steam.lookup_title(title,transport=steam.system_curl)
+    result=steam.lookup_title(title,transport=steam.system_curl)
+    with _EPIC_LOCK:
         ttl=3600 if result.get("description") and result.get("screenshots") else 120
         if len(_EPIC_CACHE)>=128: _EPIC_CACHE.pop(next(iter(_EPIC_CACHE)))
         _EPIC_CACHE[key]=(time.monotonic()+ttl,result)
         return result
+
+def _public_catalog(query):
+    req=urllib.request.Request("https://catalog.gog.com/v1/catalog?"+query,headers={"Accept":"application/json","User-Agent":"MorphUI/0.1"})
+    with urllib.request.urlopen(req,timeout=5) as response:
+        payload=response.read(3000001)
+    if len(payload)>3000000: raise ValueError("Catalog response too large")
+    return json.loads(payload)
+
+def _catalog_images(steam,title,read=_public_catalog):
+    if not title or not hasattr(steam,"match_media"): return []
+    query=urllib.parse.urlencode({"query":"like:"+steam.base_title(title),"limit":20,"countryCode":"US","locale":"en-US","currencyCode":"USD"})
+    catalog=read(query)
+    rows=catalog.get("products") or catalog.get("items") or []
+    candidates=[{"name":r.get("title"),"id":i+1} for i,r in enumerate(rows) if isinstance(r,dict) and r.get("productType","game") in ("game","GAME")]
+    index=steam.match_media(candidates,title)
+    if not index: return []
+    return [url for item in rows[index-1].get("screenshots") or [] if (url:=_image(item))][:12]
 
 def lookup(provider, account, product, gog, installer, epic, achievements, steam=None):
     out={"description":"","screenshots":[]}
@@ -95,17 +113,27 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
             if isinstance(slug,str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,199}",slug): out["url"]="https://www.gog.com/en/game/"+slug
             out["ach"]=achievements.get_summary(gog,installer,account,product)
         elif provider=="epic":
-            row=next((x for x in epic.library(account).get("games",[]) if isinstance(x,dict) and x.get("app_name")==product),{})
+            row=next((x for x in epic.library(account).get("games",[]) if isinstance(x,dict) and (x.get("app_name") or x.get("appName"))==product),{})
             title=row.get("app_title") or row.get("title") or ""
-            data=row.get("metadata",{})
+            data=row.get("metadata") or {}
+            title=title or data.get("title","")
             out["description"]=_text(data.get("longDescription") or data.get("description"))
             if out["description"].casefold().strip()==title.casefold().strip(): out["description"]=""
-            out["screenshots"]=[v for x in data.get("keyImages",[]) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
+            out["screenshots"]=[v for x in (data.get("keyImages") or row.get("keyImages") or []) if isinstance(x,dict) and "screenshot" in str(x.get("type","")).lower() and (v:=_image(x))][:12]
+            for item in (data.get("screenshots") or row.get("screenshots") or []):
+                image=_image(item)
+                if image and image not in out["screenshots"]: out["screenshots"].append(image)
+            out["screenshots"]=out["screenshots"][:12]
             catalog=_steam_epic_media(steam,title)
             if catalog.get("description"): out["description"]=catalog["description"]
             if catalog.get("screenshots"):
                 out["screenshots"]=catalog["screenshots"]
                 out["media_source"]="Steam"
+            if not out["screenshots"] and title:
+                try:
+                    out["screenshots"]=_catalog_images(steam,title)
+                    if out["screenshots"]: out["media_source"]="GOG catalog"
+                except (OSError,ValueError,TypeError,AttributeError,RuntimeError): pass
             page=_epic_page(data,title)
             if page.get("url"): out["url"]=page["url"]
             if len(page.get("description",""))>len(out["description"]): out["description"]=page["description"]
@@ -114,7 +142,7 @@ def lookup(provider, account, product, gog, installer, epic, achievements, steam
     if provider=="gog" and title and not out["screenshots"]:
         try:
             query=urllib.parse.urlencode({"query":"like:"+title,"limit":48,"countryCode":"US","locale":"en-US","currencyCode":"USD"})
-            catalog=gog._http_json("https://catalog.gog.com/v1/catalog?"+query)
+            catalog=_public_catalog(query)
             rows=catalog.get("products",[]) or catalog.get("items",[])
             for row in rows:
                 if isinstance(row,dict) and str(row.get("id") or row.get("externalProductId"))==product:
