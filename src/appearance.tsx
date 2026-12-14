@@ -1,6 +1,7 @@
 import {useEffect,useState,useRef,type CSSProperties} from "react";
 import {callable} from "@decky/api";
-import {Focusable,TextField} from "@decky/ui";
+import {Focusable} from "@decky/ui";
+import {ColorPicker} from "./ColorPicker";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string};
 export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardGap:number};
@@ -57,7 +58,7 @@ export function AppearancePanel({store}:{store:ReturnType<typeof useAppearance>}
  const [message,setMessage]=useState("");
  const [pending,setPending]=useState(false);
  const [applied,setApplied]=useState(store.value);
- const [hex,setHex]=useState<Partial<Record<keyof Colors,string>>>({});
+ const [colorKey,setColorKey]=useState<keyof Colors|null>(null);
  const [section,setSection]=useState<"colors"|"cards">("colors");
  useEffect(()=>{store.setPreview(draft);},[draft]);
  useEffect(()=>()=>store.setPreview(null),[]);
@@ -71,14 +72,14 @@ export function AppearancePanel({store}:{store:ReturnType<typeof useAppearance>}
  <div style={{display:"flex",alignItems:"center",gap:8*draft.cardGap/100,overflow:"hidden",height:92}}>{[0,1,2,3,4].map(i=><div key={i} style={{flex:"none",height:60*draft.cardSize/100,width:60*aspect*draft.cardSize/100,borderRadius:draft.cardRadius<0?5:draft.cardRadius,background:draft.surface||"#394350",border:i===0?"2px solid "+(draft.accent||"#e52561"):"1px solid #777"}}/>)}</div>
  <div style={{padding:8,background:draft.surface||"#20252c",borderRadius:4}}>Game title <small style={{display:"block",color:draft.secondary||"#a8adb5"}}>Global appearance preview</small></div>
  </div>
- <div style={{display:"flex",gap:8}}>{(["colors","cards"] as const).map(s=><Focusable key={s} style={{...btn,borderBottom:section===s?"2px solid "+(draft.accent||"#e52561"):"2px solid transparent"}} onActivate={()=>setSection(s)}>{s==="colors"?"Colors":"Game cards"}</Focusable>)}</div>
+ <div style={{display:"flex",gap:8}}>{(["colors","cards"] as const).map(s=><Focusable key={s} style={{...btn,borderBottom:section===s?"2px solid "+(draft.accent||"#e52561"):"2px solid transparent"}} onActivate={()=>{setSection(s);setColorKey(null);}}>{s==="colors"?"Colors":"Game cards"}</Focusable>)}</div>
  {section==="colors"?keys.map(key=><div key={key}><div style={{marginBottom:6}}>{labels[key]}</div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
- {["",...palettes[key]].map(c=><Focusable key={c||"default"} onActivate={()=>{setHex(old=>({...old,[key]:c}));setDraft(old=>({...old,[key]:c}));}} style={{width:36,height:32,display:"grid",placeItems:"center",background:c||"#333",color:"#fff",textShadow:"0 1px 3px #000",border:draft[key]===c?"2px solid white":"1px solid #777",borderRadius:4}} aria-label={labels[key]+": "+(c||"Classic default")}>{draft[key]===c?"✓":c?"":"D"}</Focusable>)}
- </div><TextField aria-label={labels[key]+" HEX"} placeholder="#RRGGBB" value={hex[key]??draft[key]} onChange={e=>{const v=e.target.value;setHex(old=>({...old,[key]:v}));if(valid(v))setDraft(old=>({...old,[key]:v}));}}/></div>):<>
+ {["",...palettes[key]].map(c=><Focusable key={c||"default"} onActivate={()=>{setDraft(old=>({...old,[key]:c}));}} style={{width:36,height:32,display:"grid",placeItems:"center",background:c||"#333",color:"#fff",textShadow:"0 1px 3px #000",border:draft[key]===c?"2px solid white":"1px solid #777",borderRadius:4}} aria-label={labels[key]+": "+(c||"Classic default")}>{draft[key]===c?"✓":c?"":"D"}</Focusable>)}
+ <Focusable style={{...btn,display:"flex",alignItems:"center",gap:8}} onActivate={()=>setColorKey(old=>old===key?null:key)}><span style={{width:20,height:20,borderRadius:3,background:draft[key]||palettes[key][0],border:"1px solid #888"}}/>Custom color</Focusable></div>{colorKey===key&&<ColorPicker value={draft[key]||palettes[key][0]} onChange={c=>setDraft(old=>({...old,[key]:c}))} onClose={()=>setColorKey(null)}/>}</div>):<>
  <div>Card shape</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(["default","poster","square","wide"] as const).map(s=><Focusable key={s} style={{...btn,borderBottom:draft.cardShape===s?"2px solid "+(draft.accent||"#e52561"):"2px solid transparent"}} onActivate={()=>setDraft(old=>({...old,cardShape:s}))}>{s}</Focusable>)}</div>
  {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGap","Card spacing",10]] as const).map(([key,label,delta])=><div key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span>{label}</span><div style={{display:"flex",alignItems:"center",gap:8}}><Focusable style={btn} onActivate={()=>step(key,-delta)} aria-label={"Decrease "+label}>−</Focusable><span>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</span><Focusable style={btn} onActivate={()=>step(key,delta)} aria-label={"Increase "+label}>+</Focusable></div></div>)}
  </>}
- <div style={{display:"flex",gap:10}}><Focusable style={btn} onActivate={()=>{setDraft({...defaults});setHex({});}}>Reset</Focusable><Focusable style={{...btn,background:draft.accent||"#e52561"}} onActivate={()=>{if(!pending&&store.ready)void submit(draft);}}>{pending?"Saving…":"Apply"}</Focusable></div>
+ <div style={{display:"flex",gap:10}}><Focusable style={btn} onActivate={()=>{setDraft({...defaults});setColorKey(null);}}>Reset</Focusable><Focusable style={{...btn,background:draft.accent||"#e52561"}} onActivate={()=>{if(!pending&&store.ready)void submit(draft);}}>{pending?"Saving…":"Apply"}</Focusable></div>
  <small>{!store.ready?store.error||"Appearance unavailable":message||(JSON.stringify(applied)!==JSON.stringify(draft)?"Live preview · Apply to save":"Changes apply to all MorphUI pages")}</small>
  </div>;
 }

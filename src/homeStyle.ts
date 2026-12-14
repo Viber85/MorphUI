@@ -349,7 +349,17 @@ export const HOME_CSS=`
 .morph-home .morph-cover{width:calc(12.3cqw * var(--morph-card-scale,1));height:min(32vh,calc(25.6vh * var(--morph-card-scale,1)));border-radius:var(--morph-card-radius,1.3cqw)}
 .morph-home .morph-cover.morph-selected{width:calc(16.75cqw * var(--morph-card-scale,1));height:min(35.5vh,calc(34.85vh * var(--morph-card-scale,1)))}
 .morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
-.morph-home.morph-library .morph-main{--grid-gap:calc(1cqw * var(--morph-card-gap-scale,1));--grid-step:calc(min(17.8cqw,31.5vh) * var(--morph-card-scale,1) + var(--grid-gap))}
-.morph-home .morph-tile-art{border-radius:var(--morph-card-radius,.85cqw)}
-.morph-home[style*="--morph-card-aspect"] .morph-tile-art{height:auto;max-height:calc(var(--grid-step) - var(--grid-gap));aspect-ratio:var(--morph-card-aspect)}
+.morph-home.morph-library .morph-main{
+ --grid-gap:calc(.8cqw * var(--morph-card-gap-scale,1));
+ --grid-card-width:calc((88cqw - 6 * var(--grid-gap)) / 7);
+ --grid-card-height:min(31vh,calc(var(--grid-card-width) / var(--morph-card-aspect,.6667) * var(--morph-card-scale,1)));
+ --grid-step:calc(var(--grid-card-height) + var(--grid-gap));
+ --grid-top:17vh;
+ --grid-full:min(calc(93vh - var(--grid-top)),calc(2 * var(--grid-step)));
+ --grid-preview:clamp(0px,calc(93vh - var(--grid-top) - var(--grid-full)),calc(.42 * var(--grid-step)))
+}
+.morph-home .morph-tile-art{height:var(--grid-card-height);max-height:none;aspect-ratio:auto;border-radius:var(--morph-card-radius,.85cqw)}
+.morph-home .morph-grid-row{align-items:stretch}
+.morph-home .morph-grid-row>.morph-tile{height:var(--grid-card-height);min-height:0}
+
 `;
