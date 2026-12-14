@@ -57,7 +57,6 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
   const pickerSearchRef=useRef<HTMLDivElement>(null);
   const pickerRows=useRef<Array<HTMLDivElement|null>>([]);
   const pickerMore=useRef<HTMLDivElement>(null);
-  const displayItems=useMemo(()=>[...items.filter(t=>t.kind!=="custom"),...items.filter(t=>t.kind==="custom")],[items]);
   const selected=items.find(t=>t.id===selectedId)??items[0];
 
   useEffect(()=>{setItems(normalizeLibraryTabs(tabs));},[tabs]);
@@ -90,6 +89,21 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       setError(e instanceof Error?e.message:"Unable to save tabs");
       return false;
     }finally{setBusy(false);}
+  };
+  const selectedPosition=items.findIndex(t=>t.id===selected?.id);
+  useEffect(()=>{
+    if(!picker&&!smartEditor&&selectedPosition>=0)
+      rowRefs.current[selectedPosition]?.scrollIntoView({block:"nearest"});
+  },[selectedPosition,selected?.id,picker,smartEditor]);
+  const selectRow=(id:string)=>{
+    if(id===selected?.id)return;
+    setSelectedId(id);setEditing(false);setDraft("");
+  };
+  const reorder=async(direction:number)=>{
+    if(busy||!selected||selectedPosition+direction<0||selectedPosition+direction>=items.length)return;
+    const next=moveLibraryTab(items,selected.id,direction);
+    setItems(next);
+    if(!await commit(next))setItems(items);
   };
   const orderIndex=selected?carouselOrders.findIndex(([id])=>id===carouselOrder(selected)):0;
   const cycleOrder=()=>{
@@ -133,7 +147,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
       ".morph-tab-manager-action, input");
     if(moved)return;
     if(direction==="left")
-      focusRow(Math.max(0,displayItems.findIndex(tab=>tab.id===selected?.id)));
+      focusRow(Math.max(0,items.findIndex(tab=>tab.id===selected?.id)));
     else if(direction==="up")backRef.current?.focus();
   };
   const editorDpad=(e:GamepadEvent)=>{
@@ -183,7 +197,7 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
     if(b===GamepadButton.DIR_UP){stop(e);index===0?backRef.current?.focus():focusRow(index-1);}
     else if(b===GamepadButton.DIR_DOWN){stop(e);focusRow(Math.min(items.length-1,index+1));}
     else if(b===GamepadButton.DIR_LEFT){stop(e);onFocusRail();}
-    else if(b===GamepadButton.DIR_RIGHT){stop(e);editorRef.current?.focus();}
+    else if(b===GamepadButton.DIR_RIGHT){stop(e);selectRow(items[index].id);editorRef.current?.focus();}
   };
   const openPicker=(target:"manual"|"include"|"exclude")=>{
     if(!selected||selected.kind!=="custom")return;
@@ -328,11 +342,12 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
         :
         <div className="morph-tab-manager-layout">
           <div className="morph-tab-manager-list">
-            {displayItems.map((tab,index)=><div key={tab.id} className="morph-tab-list-item">{(index===0||tab.kind==="custom"&&displayItems[index-1]?.kind!=="custom")&&<span className="morph-tab-manager-caption">{tab.kind==="custom"?"CUSTOM TABS":"BUILT-IN TABS"}</span>}<Focusable
+            <span className="morph-tab-manager-caption">TAB ORDER</span>
+            {items.map((tab,index)=><div key={tab.id} className="morph-tab-list-item"><Focusable
               key={tab.id} ref={el=>{rowRefs.current[index]=el;}}
               className={"morph-tab-manager-row"+(tab.id===selected?.id?" morph-tab-manager-selected":"")}
               focusClassName="morph-focused" noFocusRing
-              onActivate={()=>{setSelectedId(tab.id);setEditing(false);setDraft("");}}
+              onGamepadFocus={()=>selectRow(tab.id)} onActivate={()=>selectRow(tab.id)}
               onCancelButton={onClose}
               onButtonDown={(e:GamepadEvent)=>rowButton(e,index)}
               onOKActionDescription={"Edit "+tab.title}>
@@ -353,10 +368,10 @@ export function TabManager({tabs,games,firstRef,onFocusRail,onClose,onSave}:Prop
             <div className="morph-tab-manager-actions">
               <Focusable ref={editorRef} className="morph-tab-manager-action"
                 focusClassName="morph-focused" noFocusRing
-                onActivate={()=>selected&&void commit(moveLibraryTab(items,selected.id,-1))}
+                onActivate={()=>void reorder(-1)}
                 onCancelButton={onClose} onButtonDown={editorDpad}><MdArrowUpward/> Move up</Focusable>
               <Focusable className="morph-tab-manager-action" focusClassName="morph-focused"
-                noFocusRing onActivate={()=>selected&&void commit(moveLibraryTab(items,selected.id,1))}
+                noFocusRing onActivate={()=>void reorder(1)}
                 onCancelButton={onClose} onButtonDown={editorDpad}><MdArrowDownward/> Move down</Focusable>
               <Focusable className="morph-tab-manager-action" focusClassName="morph-focused"
                 noFocusRing onActivate={()=>selected&&void commit(changeLibraryTab(items,selected.id,{visible:!selected.visible}))}
