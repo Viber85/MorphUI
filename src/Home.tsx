@@ -102,7 +102,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [sgdbConfigured,setSgdbConfigured]=useState(false),[gogConnected,setGogConnected]=useState(false),[epicConnected,setEpicConnected]=useState(false);
  const closeMorph=()=>{setTabManagerOpen(false);setMorphOpen(false);setRequest({zone:"rail",index:3});};
  const refreshProviders=()=>{void sgdbStatus().then(s=>setSgdbConfigured(s.has_key)).catch(()=>{});const id=getActiveUserId();if(id){void gogStatus(id).then(s=>setGogConnected(s.connected)).catch(()=>{});void epicStatus(id).then(s=>setEpicConnected(s.connected)).catch(()=>{});}};
- useEffect(()=>{if(morphOpen)refreshProviders();},[morphOpen,account]);
+ useEffect(()=>{if(morphOpen)refreshProviders();},[morphOpen]);
  const openProvider=(index:number)=>{
   const close=()=>{modal.Close();refreshProviders();setRequest({zone:"integration",index});};
   const modal=showModal(<ConfirmModal strTitle={index===0?"SteamGridDB":index===1?"GOG":"Epic Games"} strOKButtonText="Done" onOK={close} onCancel={close}>{index===0?<SteamGridDBPanel/>:index===1?<GogIntegrationPanel/>:<EpicIntegrationPanel/>}</ConfirmModal>);
