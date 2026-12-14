@@ -535,7 +535,8 @@ def _terminate_download_group(proc, paused=False):
     if not proc:
         return
     try:
-        os.killpg(proc.pid, signal.SIGCONT)
+        if paused:
+            os.killpg(proc.pid, signal.SIGCONT)
         os.killpg(proc.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
@@ -548,7 +549,7 @@ def cancel(account, product):
         proc = _JOBS.get(key)
         if not state or state.get("status") not in ("starting", "downloading", "paused"):
             return {"ok": False, "reason": "No running GOG download."}
-        was_paused = state.get("status") == "paused"
+        was_paused = state.get("status") == "paused" or state.get("policy_hold",False)
         state["cancel_requested"] = True
         if proc:
             _terminate_download_group(proc, paused=was_paused)
@@ -564,7 +565,7 @@ def stop_all():
                 state["cancel_requested"] = True
         for key, proc in list(_JOBS.items()):
             _terminate_download_group(
-                proc, paused=_STATES.get(key, {}).get("status") == "paused")
+                proc, paused=_STATES.get(key, {}).get("status") == "paused" or _STATES.get(key, {}).get("policy_hold",False))
 
 
 # The UI echoes the displayed path only as a guard. Discovery determines the target.

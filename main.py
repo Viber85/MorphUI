@@ -172,7 +172,7 @@ class Plugin:
                             if proc.poll() is not None: continue
                             live.add(proc)
                             if state.get("status")=="paused":
-                                state["gaming_pause"]=False
+                                state["policy_hold"]=state["gaming_pause"]=False
                                 owned.pop(proc,None)
                                 budget.pop(proc,None)
                                 continue
@@ -197,6 +197,7 @@ class Plugin:
                                 elif not hold and proc in owned:
                                     os.killpg(proc.pid,signal.SIGCONT)
                                     owned.pop(proc,None)
+                                state["policy_hold"]=bool(hold)
                                 state["gaming_pause"]=bool(pause)
                             except ProcessLookupError: pass
                 for p in set(owned)-live: owned.pop(p,None)
@@ -218,7 +219,7 @@ class Plugin:
             for proc,(mod,key) in owned.items():
                 with mod._LOCK:
                     state=mod._STATES.get(key,{})
-                    state["gaming_pause"]=False
+                    state["policy_hold"]=state["gaming_pause"]=False
                     if proc.poll() is None and state.get("status")!="paused":
                         try: os.killpg(proc.pid,signal.SIGCONT)
                         except ProcessLookupError: pass
