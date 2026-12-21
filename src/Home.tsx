@@ -42,7 +42,7 @@ import {HOME_CSS} from "./homeStyle";
 import {AppearancePanel,useAppearance,appearanceStyle} from "./appearance";
 import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
-import {showNativeGameOptions} from "./nativeGameContextMenu";
+import {showNativeGameOptions,getNativeGameMenuDiagnostic} from "./nativeGameContextMenu";
 import {readLiveSteamClockPreference} from "./steamClock";
 import {BatteryIcon} from "./BatteryIcon";
 
@@ -466,7 +466,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const game=visible[p.index];
   const appId=game.provider?(game.id===selected?.id?nativeId:undefined):game.id;
   if(!appId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
-  if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:"Steam game options unavailable."});
+  if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:getNativeGameMenuDiagnostic()});
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
@@ -521,7 +521,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const steamOptions=()=>{
    if(!nativeId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
    const anchor=root.current?.querySelector('[data-morph-zone="action"][data-morph-index="2"]')??null;
-   if(!showNativeGameOptions(nativeId,anchor))nav("/library/app/"+nativeId);
+   if(!showNativeGameOptions(nativeId>>>0,anchor)){toaster.toast({title:"Steam game options",body:getNativeGameMenuDiagnostic()});nav("/library/app/"+nativeId);}
   };
   const path=gogLaunch.installDir,provider=selected?.provider,product=selected?.providerId;
   if(!provider||!product||!path||snapshot?.transfer){steamOptions();return;}

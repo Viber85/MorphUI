@@ -1,77 +1,90 @@
-/**
- * Opens Steam's *actual* Library game context menu, including options added
- * by other plugins such as SteamGridDB and HLTB.
- *
- * The component exports are identified using the same minified source markers
- * used by SteamGridDB/decky-steamgriddb and verified in
- * MichaelScottsman/LiquidAss-Frame/device/rt/41-home.js.
- *
- * No fake controller events, global menu patches, hard-coded DOM selectors or
- * hand-written imitations of native Steam actions.
- */
-import {findModuleByExport,showContextMenu} from "@decky/ui";
-import {createElement,type ComponentType} from "react";
+import * as DeckyUI from "@decky/ui";
+import {Component,createElement,type ComponentType,type ReactNode} from "react";
+import {resolveNativeMenu,resolveMenuOpener,validAppId,matchesOverview,isMenuClass,type ResolvedMenu,type MenuLookup} from "./nativeGameMenuCore";
 
-type Fn=(...args:any[])=>any;
-type NativeMenuExports={render:ComponentType<any>;options:()=>Record<string,unknown>};
-let cached:NativeMenuExports|null=null;
-
-function sourceOf(fn:unknown):string{
-  try{return typeof fn==="function"?Function.prototype.toString.call(fn):"";}
-  catch{return "";}
+let cached:ResolvedMenu|undefined;
+let diagnostic="No game menu request yet.";
+const subscribers=new Set<()=>void>();
+export const getNativeGameMenuDiagnostic=()=>diagnostic;
+export function subscribeNativeGameMenuDiagnostic(fn:()=>void){subscribers.add(fn);return ()=>{subscribers.delete(fn);};}
+function report(code:string,detail:string,error?:unknown){
+  diagnostic=code+" · "+detail+(error===undefined?"":" · "+String(error).slice(0,200));
+  if(code==="OK")console.info("[MorphUI] Steam menu",diagnostic);
+  else console.warn("[MorphUI] Steam menu",diagnostic);
+  for(const fn of subscribers)fn();
+}
+function fail(code:string,detail:string,error?:unknown):false{
+  cached=undefined;report(code,detail,error);return false;
+}
+function lookup():MenuLookup{
+  // Decky 4 exposes webpack exports and Decky 5 exposes Vite scopes.
+  // Read the runtime API lazily; optional members are absent on older releases.
+  return DeckyUI as unknown as MenuLookup;
 }
 
-/** Return null instead of guessing between multiple SteamUI versions. */
-export function findNativeGameMenu():NativeMenuExports|null{
-  if(cached)return cached;
-  try{
-    const module=findModuleByExport((exported:unknown)=>{
-      const text=sourceOf(exported);
-      return text.includes("bFitToWindow")&&text.includes("LibraryContextMenu");
-    }) as Record<string,unknown>|undefined;
-    if(!module||typeof module!=="object")return null;
-    const values=Object.values(module);
-    const options=values.filter(fn=>{
-      const s=sourceOf(fn);
-      return s.includes("bFitToWindow")&&s.includes("LibraryContextMenu");
-    }) as Fn[];
-    const renderers=values.filter(fn=>{
-      const s=sourceOf(fn);
-      return s.includes("navigator:")&&s.includes("instance:")&&s.length<400;
-    }) as Fn[];
-    if(options.length!==1||renderers.length!==1)return null;
-    cached={render:renderers[0] as ComponentType<any>,
-      options:options[0] as ()=>Record<string,unknown>};
-    return cached;
-  }catch(error){
-    console.warn("[MorphUI] Steam native game menu discovery failed",error);
-    return null;
-  }
+export function findNativeGameMenu():ResolvedMenu|null{
+  return cached??(cached=resolveNativeMenu(lookup()))??null;
 }
 
+// A menu component may fail during React rendering, after showContextMenu
+// returned. Capture that failure too without crashing Steam Home.
+class NativeMenuBoundary extends Component<{children:ReactNode;onFailure:(e:unknown)=>void},{failed:boolean}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  componentDidCatch(error:unknown){this.props.onFailure(error);}
+  render(){return this.state.failed?null:this.props.children;}
+}
+function targetElement(anchor:EventTarget|null):Element|null{
+  // Steam can host components in another window; instanceof Element is not
+  // reliable across windows. Use the actual card's owner document.
+  const element=anchor as Element|null;
+  if(element?.nodeType===1&&element.isConnected)return element;
+  const doc=element?.ownerDocument??window.document;
+  return doc.activeElement??doc.body;
+}
 export function showNativeGameOptions(gameId:number,anchor:EventTarget|null):boolean{
-  if(!Number.isSafeInteger(gameId)||gameId<=0||gameId>0xffffffff)return false;
+  if(!validAppId(gameId))return fail("ID","Invalid Steam app ID");
+  const runtime=lookup();
+  const api=typeof runtime.findModuleScopeByVar==="function"?"Vite scopes":typeof runtime.findVar==="function"?"Vite vars":"exports";
+  let stage="discover";
   try{
+    const target=targetElement(anchor);
+    if(!target)return fail("ANCHOR","No connected target · "+api);
+    const ownerWindow=target.ownerDocument?.defaultView??window;
+    stage="overview";
+    const store=(ownerWindow as any).appStore??(window as any).appStore;
+    const overview=store?.GetAppOverviewByAppID?.(gameId)??store?.GetAppOverviewByAppID?.(gameId|0);
+    if(!matchesOverview(overview,gameId))return fail("OVERVIEW","App "+gameId+" · "+api);
+    stage="discover";
     const menu=findNativeGameMenu();
-    const overview=(window as any).appStore?.GetAppOverviewByAppID?.(gameId);
-    if(!menu||!overview||Number(overview.appid)!==gameId||
-       typeof showContextMenu!=="function")return false;
-    const ownerWindow=anchor instanceof Node?anchor.ownerDocument?.defaultView:window;
-    const element=createElement(menu.render,{
-      overview,
-      client:"mostavailable",
-      launchSource:1000, // Steam's own library capsule launch source.
-      bInGamepadUI:true,
-      ownerWindow:ownerWindow??window
+    if(!menu){
+      let hasClass=false;
+      try{hasClass=!!(runtime.findVar?.(isMenuClass)??runtime.findModuleExport?.(isMenuClass));}catch{}
+      return fail("DISCOVERY","Native wrapper not found · "+api+" · class "+(hasClass?"found":"not found")+" · app "+gameId);
+    }
+    stage="opener";
+    const open=resolveMenuOpener(runtime);
+    if(!open)return fail("OPENER","Native context menu host unavailable · "+menu.source);
+    stage="options";
+    const opts=menu.options?.()??{bFitToWindow:true};
+    if(!opts||typeof opts!=="object")return fail("OPTIONS","Invalid native menu options · "+menu.source);
+    const element=createElement(menu.render as ComponentType<any>,{
+      overview,client:"mostavailable",launchSource:1000,bInGamepadUI:true,ownerWindow
     });
-    const opts=menu.options();
-    if(!opts||typeof opts!=="object")return false;
-    const target=anchor instanceof Element?anchor:window.document.activeElement;
-    if(!target)return false;
-    const handle=showContextMenu(element,target,opts);
-    return !!handle;
-  }catch(error){
-    console.warn("[MorphUI] Steam native game menu could not open",error);
-    return false;
-  }
+    let handle:{Hide?:()=>void}|undefined;
+    let renderFailed=false;
+    const wrapped=createElement(NativeMenuBoundary,{
+      children:element,
+      onFailure:error=>{
+        renderFailed=true;fail("RENDER","App "+gameId+" · "+menu.source,error);
+        try{handle?.Hide?.();}catch{}
+      }
+    });
+    stage="open";
+    handle=open(wrapped,target,opts);
+    if(renderFailed)return false;
+    if(!handle)return fail("HANDLE","Steam returned no menu instance · "+menu.source);
+    report("OK","App "+gameId+" · "+menu.source+(menu.options?" · native options":" · fit-to-window"));
+    return true;
+  }catch(error){return fail("EXCEPTION",stage+" · app "+gameId+" · "+api,error);}
 }

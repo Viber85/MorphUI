@@ -10,6 +10,7 @@ import {Home} from "./Home";
 import {restoreHome,type HomeSettings} from "./homeSettings";
 import {withRequestTimeout} from "./requestDeadline";
 import {UpdatesPanel} from "./UpdatesPanel";
+import {getNativeGameMenuDiagnostic,subscribeNativeGameMenuDiagnostic} from "./nativeGameContextMenu";
 const HOME="/library/home", PREVIEW="/morphui/home";
 const getSettings=callable<[],HomeSettings>("get_settings");
 const setEnabled=callable<[boolean],boolean>("set_enabled");
@@ -28,7 +29,7 @@ class Fallback extends Component<{native:ReactNode,children:ReactNode},{failed:b
 function apply(){
   if(patch){routerHook.removePatch(HOME,patch);patch=undefined;}
   if(enabled&&!disposed){
-    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.2.2" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
+    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.2.4" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
   }
 }
 async function loadHome(){
@@ -56,6 +57,8 @@ function Panel(){
   const [state,setState]=useState(snapshot);
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState("");
+  const [menuDiagnostic,setMenuDiagnostic]=useState(getNativeGameMenuDiagnostic);
+  useEffect(()=>{const refresh=()=>setMenuDiagnostic(getNativeGameMenuDiagnostic());refresh();return subscribeNativeGameMenuDiagnostic(refresh);},[]);
   useEffect(()=>{const refresh=()=>setState(snapshot());listeners.add(refresh);refresh();return()=>{listeners.delete(refresh);};},[]);
   return <>
     <PanelSection title="MorphUI Home">
@@ -67,6 +70,7 @@ function Panel(){
       <PanelSectionRow><ButtonItem layout="below" onClick={()=>{Navigation.Navigate(HOME);Navigation.CloseSideMenus();}}>Open Steam Home</ButtonItem></PanelSectionRow>
       {!!status&&<PanelSectionRow><div>{status}</div></PanelSectionRow>}
     </PanelSection>
+    <PanelSection title="Steam game menu diagnostics"><PanelSectionRow><div role="status">{menuDiagnostic}</div></PanelSectionRow></PanelSection>
     <UpdatesPanel/>
   </>;
 }
@@ -74,7 +78,7 @@ export default definePlugin(()=>{
   const stopTime=watchPlaytime(()=>playAccount()||"");
   const stopPolicy=startDownloadPolicy();
   disposed=false;
-  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.2.2" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
+  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.2.4" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
   void loadHome();
   return {name:"MorphUI",titleView:<div>MorphUI</div>,content:<Panel/>,icon:<MdHome/>,onDismount(){stopTime();stopPolicy();stopInstallWatchers();disposed=true;generation++;apply();routerHook.removeRoute(PREVIEW);listeners.clear();}};
 });
