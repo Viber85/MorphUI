@@ -130,6 +130,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [topRow,setTopRow]=useState(0);
  const scroll=useRef<HTMLDivElement>(null);
  const [request,setRequest]=useState<Point|null>(null);
+ const lastCoverMenu=useRef({index:-1,time:-Infinity});
  const root=useRef<HTMLDivElement>(null);
  const title=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{
@@ -454,6 +455,19 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   return true;
  };
  const activeRail=downloadsOpen?2:morphOpen?3:library?1:0;
+ const canOpenCoverMenu=(p:Point)=>p.zone==="cover"&&!!visible[p.index]&&!sortOrigin&&!downloadsOpen&&!morphOpen;
+ function openCoverMenu(p:Point,e:{preventDefault():void;stopPropagation():void;currentTarget:EventTarget|null},repeat=false){
+  if(!canOpenCoverMenu(p))return;
+  e.preventDefault();e.stopPropagation();
+  // Steam can deliver both START and the higher-level Menu event for one press.
+  const time=performance.now();
+  if(repeat||(lastCoverMenu.current.index===p.index&&time-lastCoverMenu.current.time<200))return;
+  lastCoverMenu.current={index:p.index,time};
+  const game=visible[p.index];
+  const appId=game.provider?(game.id===selected?.id?nativeId:undefined):game.id;
+  if(!appId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
+  if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:"Steam game options unavailable."});
+ }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
   <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
@@ -467,10 +481,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   preferredFocus={downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===2):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone==="cover"&&p.index===selectedIndex} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:()=>{if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==2)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===3){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
   onOptionsButton={grid&&!downloadsOpen&&!morphOpen?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={grid&&!downloadsOpen&&!morphOpen?"Sort games":undefined}
-  onMenuButton={!library&&!downloadsOpen&&!morphOpen&&p.zone==="cover"&&p.index<visible.length?e=>{e.preventDefault();e.stopPropagation();const game=visible[p.index];if(!game)return;const anchor=e.currentTarget as HTMLElement;const open=(appId:number)=>{if(!showNativeGameOptions(appId>>>0,anchor))toaster.toast({title:"MorphUI",body:"Steam game options unavailable."});};if(game.provider){if(game.id===selected?.id&&nativeId)open(nativeId);else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});}else open(game.id);}:undefined}
-  onMenuActionDescription={!library&&!downloadsOpen&&!morphOpen&&p.zone==="cover"&&p.index<visible.length?"Game options":undefined}
+  onMenuButton={canOpenCoverMenu(p)?e=>openCoverMenu(p,e,e.detail?.is_repeat):undefined}
+  onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
+  onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
   onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
