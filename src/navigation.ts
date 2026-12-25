@@ -1,10 +1,10 @@
 export type Direction="left"|"right"|"up"|"down";
-export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter"|"sort"|"integration"|"completedTools"|"completedCard";
+export type Zone="rail"|"filter"|"status"|"cover"|"action"|"timing"|"media"|"transfer"|"tools"|"letter"|"sort"|"integration"|"completedTools"|"completedCard"|"activityPeriod"|"activityTools"|"activityBar"|"activityTop"|"activitySession";
 export type Point={zone:Zone,index:number};
-export type Counts=Record<Exclude<Zone,"integration"|"completedTools"|"completedCard">,number>&{integration?:number;completedTools?:number;completedCard?:number};
+export type Counts=Record<Exclude<Zone,"integration"|"completedTools"|"completedCard"|"activityPeriod"|"activityTools"|"activityBar"|"activityTop"|"activitySession">,number>&{integration?:number;completedTools?:number;completedCard?:number;activityPeriod?:number;activityTools?:number;activityBar?:number;activityTop?:number;activitySession?:number};
 export function integrationMove(p:Point,d:Direction):Point|null{
- if(p.zone==="rail")return d==="right"?{zone:"integration",index:0}:d==="up"&&p.index>0?{zone:"rail",index:p.index-1}:d==="down"&&p.index<6?{zone:"rail",index:p.index+1}:null;
- if(p.zone==="integration"){if(d==="left")return {zone:"rail",index:4};if(d==="up"||d==="down")return {zone:"integration",index:Math.max(0,Math.min(2,p.index+(d==="up"?-1:1)))};}
+ if(p.zone==="rail")return d==="right"?{zone:"integration",index:0}:d==="up"&&p.index>0?{zone:"rail",index:p.index-1}:d==="down"&&p.index<7?{zone:"rail",index:p.index+1}:null;
+ if(p.zone==="integration"){if(d==="left")return {zone:"rail",index:5};if(d==="up"||d==="down")return {zone:"integration",index:Math.max(0,Math.min(2,p.index+(d==="up"?-1:1)))};}
  return null;
 }
 export function nextPoint(p:Point,d:Direction,c:Counts,selected:number,filter:number,above?:number):Point|null{

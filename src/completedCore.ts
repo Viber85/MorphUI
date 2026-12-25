@@ -18,7 +18,7 @@ export function completedMove(p:Point,d:Direction,count:number,tools:number):Poi
  if(p.zone==="rail"){
   if(d==="right")return at("completedTools",0);
   if(d==="up"&&i>0)return at("rail",i-1);
-  if(d==="down"&&i<6)return at("rail",i+1);
+  if(d==="down"&&i<7)return at("rail",i+1);
   return null;
  }
  if(p.zone==="completedTools"){

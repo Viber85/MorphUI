@@ -32,7 +32,7 @@ export const HOME_CSS=`
  .morph-home{--rail-motion:220ms cubic-bezier(.22,1,.36,1);--rail-extra:clamp(124px,10.8vw,210px);--shift:0px}
 .morph-home:not(.morph-integrations-open):has(.morph-rail[aria-expanded="true"]){--shift:var(--rail-extra)}
 .morph-home .morph-main{--cover-start:9.8cqw;position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;transition:left var(--rail-motion)}
-.morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:3.7vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
+.morph-home .morph-rail{position:absolute;inset:0 auto 0 0;z-index:3;width:calc(5.1vw + var(--shift));padding:9.6vh .55vw 7.3vh;display:flex;flex-direction:column;gap:2.9vh;transition:width var(--rail-motion),background-color var(--rail-motion)}
 .morph-home:not(.morph-integrations-open) .morph-rail[aria-expanded="true"]{background:var(--morph-rail-background,#0d131a)}
 .morph-home .morph-rail .morph-control{position:relative;width:100%;height:4.7vh;font-size:clamp(16.8px,2.16vw,32.8px);justify-content:flex-start;outline:none;overflow:hidden;border-radius:0}
 .morph-home .morph-rail svg{stroke-width:1.4;flex:none;width:4vw;height:1em}
@@ -412,4 +412,51 @@ export const HOME_CSS=`
 .morph-home .morph-completed-picker .morph-completed-card{height:12vh;min-height:64px}
 .morph-home .morph-completed-picker-title{display:flex;flex-direction:column;justify-content:center;text-align:left;gap:4px;min-width:0;flex:1;padding-right:.8vw}
 .morph-home .morph-completed-picker-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(13px,1.45vw,22px)}
+
+.morph-home .morph-activity-page{padding:2.6vh 2.4vw 6.8vh;display:flex;flex-direction:column;overflow:hidden;gap:1.2vh}
+.morph-home .morph-activity-header{display:flex;justify-content:space-between;align-items:center;flex:none}
+.morph-home .morph-activity-header h1{font-size:clamp(22px,2.4vw,36px);margin:0;font-weight:650}
+.morph-home .morph-activity-filter{display:flex;align-items:center;justify-content:space-between;gap:.8vw;flex-wrap:wrap;flex:none}
+.morph-home .morph-activity-periods,.morph-home .morph-activity-tools{display:flex;align-items:center;gap:.6vw}
+.morph-home .morph-activity-period,.morph-home .morph-activity-small{font-size:clamp(10px,1.05vw,16px);padding:.5vh .55vw;gap:.3vw;white-space:nowrap;outline-offset:0;border-radius:4px}
+.morph-home .morph-activity-period{border-bottom:2px solid transparent;color:var(--morph-text-secondary,#adb4bf)}
+.morph-home .morph-activity-period.morph-activity-active{color:var(--morph-text-primary,#fff);border-bottom-color:var(--morph-accent)}
+.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{border:1px solid var(--morph-accent);background:rgba(255,255,255,.09)}
+.morph-home .morph-activity-range{font-size:clamp(10px,1.1vw,17px);white-space:nowrap}
+.morph-home .morph-activity-small{border:1px solid rgba(255,255,255,.16);background:var(--morph-surface,#181e26)}
+.morph-home .morph-activity-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:.9vh 1vw;background:var(--morph-surface,#181e26);border-radius:var(--morph-card-radius,6px);flex:none}
+.morph-home .morph-activity-summary>div{display:flex;flex-direction:column;padding-left:1vw;gap:.3vh;border-left:1px solid rgba(255,255,255,.13)}
+.morph-home .morph-activity-summary>div:first-child{border:0;padding-left:0}
+.morph-home .morph-activity-summary small{color:var(--morph-text-secondary,#aab3c1);font-size:clamp(10px,1.1vw,16px)}
+.morph-home .morph-activity-summary strong{font-size:clamp(23px,2.7vw,39px);line-height:1.05}
+.morph-home .morph-activity-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);gap:1.2vh 1vw;flex:1;min-height:0}
+.morph-home .morph-activity-panel{background:var(--morph-surface,#181e26);border-radius:var(--morph-card-radius,8px);padding:1.1vh .9vw;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.6vh}
+.morph-home .morph-activity-panel h2{color:var(--morph-text-primary,#fff);font-size:clamp(13px,1.65vw,24px);text-transform:none;letter-spacing:normal;font-weight:650;margin:0;flex:none}
+.morph-home .morph-activity-panel h2 small{font-size:.65em;color:var(--morph-text-secondary,#aab3c1);font-weight:400}
+.morph-home .morph-activity-chart-body{display:flex;flex:1;min-height:0;gap:.5vw}
+.morph-home .morph-activity-axis{display:flex;flex-direction:column;justify-content:space-between;color:var(--morph-text-secondary,#aab3c1);font-size:clamp(9px,.8vw,13px);padding:0 0 2.3vh;white-space:nowrap}
+.morph-home .morph-activity-bars{display:flex;flex:1;min-width:0;min-height:0;gap:2px;align-items:stretch;overflow-x:auto;scrollbar-width:none;padding:2px}
+.morph-home .morph-activity-bar{flex:1 0 12px;min-width:12px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;outline-offset:-1px;border-radius:3px;gap:.4vh}
+.morph-home .morph-activity-bar-space{height:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid rgba(255,255,255,.24);background:none}
+.morph-home .morph-activity-bar-space>span{width:72%;background:var(--morph-accent);display:block;min-height:0}
+.morph-home .morph-activity-bar small{font-size:clamp(8px,.72vw,12px);text-align:center;min-height:1.6vh;color:var(--morph-text-secondary,#aab3c1);white-space:nowrap}
+.morph-home .morph-activity-selected{outline:2px solid var(--morph-accent);outline-offset:-2px}
+.morph-home .morph-activity-top{flex:1;min-height:0;justify-content:flex-start;align-items:center;gap:.7vw;padding:.3vh .3vw;outline-offset:-1px}
+.morph-home .morph-activity-art{height:100%;aspect-ratio:3/2;max-width:23%;background:rgba(255,255,255,.05);overflow:hidden;border-radius:4px;display:grid;place-items:center;flex:none}
+.morph-home .morph-activity-art img{height:100%;width:100%;object-fit:cover}
+.morph-home .morph-activity-game{display:flex;flex-direction:column;flex:1;min-width:0;gap:.2vh}
+.morph-home .morph-activity-game strong,.morph-home .morph-activity-session-title strong{font-size:clamp(12px,1.25vw,19px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.morph-home .morph-activity-game>span{display:flex;justify-content:space-between;gap:.5vw;align-items:center}
+.morph-home .morph-activity-game small,.morph-home .morph-activity-session-title small{font-size:clamp(9px,.9vw,14px);color:var(--morph-text-secondary,#aab3c1)}
+.morph-home .morph-activity-game b{font-size:clamp(12px,1.15vw,19px)}
+.morph-home .morph-activity-game i,.morph-home .morph-activity-sources i{height:.8vh;background:rgba(255,255,255,.13);display:block;overflow:hidden}
+.morph-home .morph-activity-game em,.morph-home .morph-activity-sources em{display:block;height:100%;background:var(--morph-accent)}
+.morph-home .morph-activity-sessions{min-height:0;overflow:auto;flex:1;scrollbar-width:none;padding:2px}
+.morph-home .morph-activity-session{height:6.5vh;justify-content:flex-start;gap:.7vw;padding:.4vh .2vw;border-bottom:1px solid rgba(255,255,255,.1);outline-offset:-1px}
+.morph-home .morph-activity-session-title{flex:1;min-width:0;display:flex;flex-direction:column}
+.morph-home .morph-activity-session time{font-size:clamp(9px,.9vw,14px);white-space:nowrap;color:var(--morph-text-secondary,#aab3c1)}
+.morph-home .morph-activity-session b{font-size:clamp(11px,1.1vw,16px);white-space:nowrap}
+.morph-home .morph-activity-sources>div{display:grid;grid-template-columns:4.7em minmax(0,1fr) max-content;gap:.5vw;align-items:center;flex:1;min-height:0;font-size:clamp(10px,1.05vw,16px)}
+.morph-home .morph-activity-sources b{font-size:clamp(9px,1vw,15px);font-weight:500;white-space:nowrap}
+.morph-home .morph-activity-message,.morph-home .morph-activity-panel p{font-size:clamp(10px,1.05vw,16px);margin:.3vh 0;color:var(--morph-text-secondary,#aab3c1)}
 `;

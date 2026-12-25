@@ -1,11 +1,11 @@
 import {test} from "node:test";import assert from "node:assert/strict";import {nextPoint,integrationMove} from "../src/navigation.ts";
-const c={rail:7,filter:4,status:5,cover:8,action:4,timing:1,media:3};
+const c={rail:8,filter:4,status:5,cover:8,action:4,timing:1,media:3};
 const check=(zone,index,d,toZone,toIndex)=>assert.deepEqual(nextPoint({zone,index},d,c,3,1),{zone:toZone,index:toIndex});
 test("four directions and new reference zones",()=>{check("cover",3,"left","cover",2);check("cover",3,"right","cover",4);check("cover",3,"up","filter",1);check("cover",3,"down","timing",0);check("cover",0,"left","rail",0);check("rail",3,"right","cover",3);check("rail",3,"down","rail",4);check("filter",3,"right","status",0);check("status",0,"left","filter",3);check("status",3,"down","cover",3);check("timing",0,"left","action",2);check("timing",0,"right","media",0);check("media",0,"left","timing",0);check("media",1,"right","media",2);check("media",2,"up","media",0);});
 test("settings and power are adjacent",()=>{
- check("rail",5,"down","rail",6);
- check("rail",6,"up","rail",5);
- assert.equal(nextPoint({zone:"rail",index:6},"down",c,0,0),null);
+ check("rail",6,"down","rail",7);
+ check("rail",7,"up","rail",6);
+ assert.equal(nextPoint({zone:"rail",index:7},"down",c,0,0),null);
 });
 import {statusAbove} from "../src/navigation.ts";
 test("Up from the visible right edge targets the closest status icon even midway through the library",()=>{
@@ -25,8 +25,8 @@ test("download controls stay on the selected game",()=>{
  assert.equal(move("transfer",1,"right"),null);
 });
 
-test("Morph returns to the fifth icon and Power ends the rail",()=>{
- assert.deepEqual(integrationMove({zone:"integration",index:0},"left"),{zone:"rail",index:4});
- assert.equal(integrationMove({zone:"rail",index:6},"down"),null);
+test("Morph returns to the sixth icon and Power ends the rail",()=>{
+ assert.deepEqual(integrationMove({zone:"integration",index:0},"left"),{zone:"rail",index:5});
+ assert.equal(integrationMove({zone:"rail",index:7},"down"),null);
  check("rail",2,"down","rail",3);
 });

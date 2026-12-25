@@ -47,11 +47,15 @@ test("runtime records ordinary non-Steam playtime from actual Steam events and r
  const id=0xf1234567,other=0xf1234568;
  replace("window",window);replace("localStorage",{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)});
  replace("performance",{now:()=>now});replace("setInterval",fn=>{tick=fn;return 1;});replace("clearInterval",()=>{});
- let stop;
+ let stop;const observed=[];
  try{
-  stop=play.watchPlaytime(()=>"user");
+  stop=play.watchPlaytime(()=>"user",{running:(a,id)=>observed.push(["running",id]),stopped:(a,id)=>observed.push(["stopped",id]),reset:()=>{}});
   play.trackShortcut("user",id);
   assert.equal(play.yourPlaytime("user",{id,nonSteam:true,playtimeMinutes:0}),"—");
+  notify({unAppID:42,bRunning:true,nInstanceID:99});
+  notify({unAppID:42,bRunning:false,nInstanceID:99});
+  assert.deepEqual(observed.slice(-2),[["running",42],["stopped",42]]);
+  assert.equal(values.size,0);
   // No time is accrued merely because a launch button was pressed.
   now=5000;tick();assert.equal(values.size,0);
   window.SteamUIStore.RunningApps=[{appid:id|0}];

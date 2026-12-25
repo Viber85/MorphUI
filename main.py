@@ -106,6 +106,59 @@ def _write_completed(account, rows):
             os.unlink(tmp)
     return rows
 
+def _activity_db(account):
+    import sqlite3
+    if not isinstance(account,str) or not re.fullmatch(r"[0-9]{1,10}",account):
+        raise ValueError("Invalid Steam account")
+    path=settings_path().parent / ("activity-" + account + ".sqlite3")
+    db=sqlite3.connect(path,timeout=5)
+    db.execute("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, start INTEGER NOT NULL, end INTEGER NOT NULL, payload TEXT NOT NULL)")
+    db.execute("CREATE INDEX IF NOT EXISTS activity_range ON sessions(start,end)")
+    return db
+
+def _validate_activity(row):
+    if not isinstance(row,dict) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}",str(row.get("id",""))):
+        raise ValueError("Invalid session ID")
+    if row.get("source") not in ("steam","gog","epic","nonsteam") or type(row.get("appId")) is not int or not 0<row["appId"]<=0xffffffff:
+        raise ValueError("Invalid game source")
+    if not isinstance(row.get("key"),str) or not row["key"].startswith(row["source"]+":") or not 1<=len(row["key"])<=300:
+        raise ValueError("Invalid game key")
+    if not isinstance(row.get("title"),str) or not 1<=len(row["title"])<=500:
+        raise ValueError("Invalid game title")
+    if "poster" in row and (not isinstance(row["poster"],str) or not row["poster"].startswith(("https://","http://")) or len(row["poster"])>4096):
+        raise ValueError("Invalid artwork")
+    a,b=row.get("start"),row.get("end")
+    if type(a) is not int or type(b) is not int or not 0<a<b<4102444800000:
+        raise ValueError("Invalid session dates")
+    spans=row.get("spans")
+    if not isinstance(spans,list) or not 1<=len(spans)<=100000:
+        raise ValueError("Invalid intervals")
+    prior=a
+    for span in spans:
+        if not isinstance(span,list) or len(span)!=2 or any(type(v) is not int for v in span) or not prior<=span[0]<span[1]<=b:
+            raise ValueError("Overlapping or invalid interval")
+        prior=span[1]
+    if prior!=b:
+        raise ValueError("Invalid session end")
+    return row
+
+def _save_activity(account,rows):
+    import contextlib
+    if not isinstance(rows,list) or len(rows)>500:
+        raise ValueError("Invalid session batch")
+    values=[_validate_activity(row) for row in rows]
+    with contextlib.closing(_activity_db(account)) as db, db:
+        db.executemany("INSERT INTO sessions(id,start,end,payload) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET end=excluded.end,payload=excluded.payload WHERE excluded.end >= sessions.end AND excluded.start = sessions.start",
+            [(r["id"],r["start"],r["end"],json.dumps(r,ensure_ascii=False,separators=(",",":"))) for r in values])
+    return len(values)
+
+def _load_activity(account,start,end):
+    import contextlib
+    if type(start) is not int or type(end) is not int or not 0<=start<end<=4102444800000:
+        raise ValueError("Invalid activity range")
+    with contextlib.closing(_activity_db(account)) as db:
+        return [json.loads(row[0]) for row in db.execute("SELECT payload FROM sessions WHERE start < ? AND end > ? ORDER BY start DESC",(end,start))]
+
 def bundled(name):
     module_spec = importlib.util.spec_from_file_location("morphui_" + name, BASE / (name + ".py"))
     module = importlib.util.module_from_spec(module_spec)
@@ -358,6 +411,18 @@ class Plugin:
             return {"ok": True, "appearance": appearance}
         except (OSError, ValueError, RuntimeError) as e:
             return {"ok": False, "reason": str(e)[:120]}
+
+    async def save_activity_sessions(self, account_id: str, rows: list):
+        try:
+            return {"ok": True, "count": await asyncio.to_thread(_save_activity,account_id,rows)}
+        except Exception as exc:
+            return {"ok": False, "reason": str(exc)}
+
+    async def get_game_activity(self, account_id: str, start: int, end: int):
+        try:
+            return {"ok": True, "sessions": await asyncio.to_thread(_load_activity,account_id,start,end)}
+        except Exception as exc:
+            return {"ok": False,"reason": str(exc)}
 
     async def get_completed_games(self, account_id: str):
         try:

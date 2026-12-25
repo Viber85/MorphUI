@@ -46,7 +46,9 @@ export function linkShortcut(account:string,provider:string,product:string,id:nu
 function nativeRunningApps():Set<number>|null{
  try{return runningAppIds((window as any).SteamUIStore?.RunningApps)}catch{return null}
 }
-export function watchPlaytime(account:()=>string){
+export type ActivityObserver={running:(account:string,id:number,mono:number,wall:number)=>void;stopped:(account:string,id:number,mono:number,wall:number)=>void;reset:(account:string)=>void};
+export function watchPlaytime(account:()=>string,activity?:ActivityObserver){
+ const observed=new Set<number>();
  const instances=new Map<number,Set<string>>();
  const misses=new Map<number,number>();
  const stoppedUntil=new Map<number,number>();
@@ -55,7 +57,7 @@ export function watchPlaytime(account:()=>string){
  const syncAccount=()=>{
   const next=account()||"";
   if(next!==activeAccount){
-   ledger.stopAll(performance.now());instances.clear();misses.clear();stoppedUntil.clear();activeAccount=next;
+   activity?.reset(activeAccount);observed.clear();ledger.stopAll(performance.now());instances.clear();misses.clear();stoppedUntil.clear();activeAccount=next;
   }
   return next;
  };
@@ -66,13 +68,14 @@ export function watchPlaytime(account:()=>string){
   let id=eventAppId(event);
   const instance=event.nInstanceID==null?null:String(event.nInstanceID);
   if(id===null&&instance!==null&&!event.bRunning)id=[...instances].find(([,ids])=>ids.has(instance))?.[0]??null;
-  if(id===null||!allowed(user,id))return;
+  if(id===null||!activity&&!allowed(user,id))return;
   const now=performance.now();
   if(event.bRunning){
    const set=instances.get(id)??new Set<string>();
    set.add(instance??"app");instances.set(id,set);
    misses.delete(id);stoppedUntil.delete(id);
-   ledger.start(id,keyFor(user,id),native(id),now);
+   if(allowed(user,id))ledger.start(id,keyFor(user,id),native(id),now);
+   if(activity){observed.add(id);activity.running(user,id,now,Date.now());}
   }else{
    const set=instances.get(id);
    if(instance!==null&&set&&!set.has("app"))set.delete(instance);
@@ -81,6 +84,7 @@ export function watchPlaytime(account:()=>string){
    instances.delete(id);misses.delete(id);watched.delete(id);
    stoppedUntil.set(id,now+10000);
    ledger.stop(id,now);
+   if(activity){observed.delete(id);activity.stopped(user,id,now,Date.now());}
   }
  };
  const connect=()=>{
@@ -98,32 +102,33 @@ export function watchPlaytime(account:()=>string){
   const now=performance.now(),running=nativeRunningApps();
   for(const [id,until] of stoppedUntil)if(now>=until)stoppedUntil.delete(id);
   for(const [id,pending] of watched)if(pending.until<now&&pending.account!==user)watched.delete(id);
-  const ids=new Set([...ledger.ids(),...instances.keys(),...watched.keys(),...(running??[])]);
+  const ids=new Set([...ledger.ids(),...observed,...instances.keys(),...watched.keys(),...(running??[])]);
   for(const id of ids){
-   if(!allowed(user,id))continue;
+   if(!activity&&!allowed(user,id))continue;
    const pending=watched.get(id);
    if(pending&&pending.until<now)watched.delete(id);
    if(stoppedUntil.has(id))continue;
    const reported=running?.has(id)===true||runningOverview(id);
    if(reported){
-    misses.delete(id);ledger.start(id,keyFor(user,id),native(id),now);continue;
+    misses.delete(id);if(allowed(user,id))ledger.start(id,keyFor(user,id),native(id),now);if(activity){observed.add(id);activity.running(user,id,now,Date.now());}continue;
    }
    if(instances.has(id)){
     // If Steam exposes an authoritative running list, tolerate its brief
     // startup lag and recover from dropped stop notifications.
     if(running===null||(misses.get(id)??0)<2){
      if(running!==null)misses.set(id,(misses.get(id)??0)+1);
-     ledger.start(id,keyFor(user,id),native(id),now);continue;
+     if(allowed(user,id))ledger.start(id,keyFor(user,id),native(id),now);if(activity){observed.add(id);activity.running(user,id,now,Date.now());}continue;
     }
     instances.delete(id);misses.delete(id);
    }
    ledger.stop(id,now);
+   if(activity){observed.delete(id);activity.stopped(user,id,now,Date.now());}
   }
   ledger.tick(now);
  };
  poll();
  const timer=setInterval(poll,5000);
- return ()=>{clearInterval(timer);subscription?.unregister?.();ledger.stopAll(performance.now());activeAccount="";};
+ return ()=>{clearInterval(timer);subscription?.unregister?.();activity?.reset(activeAccount);observed.clear();ledger.stopAll(performance.now());activeAccount="";};
 }
 export function yourPlaytimeMinutes(account:string,g:{provider?:string;providerId?:string;id:number;nonSteam?:boolean;playtimeKnown?:boolean;playtimeMinutes:number},shortcut?:number){
  const id=appId(g.provider?shortcut:g.id);

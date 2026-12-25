@@ -8,8 +8,8 @@ test("Completed navigation covers all tools, odd last row, rail and empty librar
  assert.deepEqual(m("completedTools",0,"left"),p("rail",2));
  assert.deepEqual(m("rail",2,"up"),p("rail",1));
  assert.deepEqual(m("rail",2,"down"),p("rail",3));
- assert.deepEqual(m("rail",5,"down"),p("rail",6));
- assert.equal(m("rail",6,"down"),null);
+ assert.deepEqual(m("rail",6,"down"),p("rail",7));
+ assert.equal(m("rail",7,"down"),null);
  assert.deepEqual(m("completedTools",0,"right"),p("completedTools",1));
  assert.deepEqual(m("completedTools",1,"down"),p("completedCard",1));
  assert.deepEqual(m("completedCard",1,"up"),p("completedTools",1));
@@ -23,10 +23,10 @@ test("Completed navigation covers all tools, odd last row, rail and empty librar
  assert.deepEqual(m("completedTools",1,"right",5,3),p("completedTools",2));
  // Every returned point must be present on the corresponding page.
  for(let n=0;n<20;n++)for(const tools of [2,3])for(const zone of ["rail","completedTools","completedCard"]){
-  const count=zone==="rail"?7:zone==="completedTools"?tools:n;
+  const count=zone==="rail"?8:zone==="completedTools"?tools:n;
   for(let i=0;i<count;i++)for(const d of ["up","down","left","right"]){
    const dest=m(zone,i,d,n,tools);
-   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?7:dest.zone==="completedTools"?tools:n));
+   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?8:dest.zone==="completedTools"?tools:n));
   }
  }
 });
