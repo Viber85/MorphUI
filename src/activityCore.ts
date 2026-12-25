@@ -32,7 +32,7 @@ export function activityRange(period:Period,offset:number,now:Date,custom?:[stri
  return {start:+from,end:+to,label};
 }
 export function overlap(spans:[number,number][],range:Range){return spans.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,range.end)-Math.max(a,range.start)),0);}
-export function sessionDuration(s:ActivitySession){return overlap(s,{start:s.start,end:s.end,label:""});}
+export function sessionDuration(s:ActivitySession){return overlap(s.spans,{start:s.start,end:s.end,label:""});}
 export function activityStats(rows:ActivitySession[],entries:CompletedEntry[],range:Range,source:SourceFilter){
  const recent=rows.filter(s=>source==="all"||s.source===source).map(s=>({session:s,ms:overlap(s.spans,range)})).filter(s=>s.ms>0).sort((a,b)=>b.session.start-a.session.start);
  const bySource=Object.fromEntries(sources.map(s=>[s,0])) as Record<GameSource,number>;

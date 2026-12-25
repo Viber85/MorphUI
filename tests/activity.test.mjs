@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {activityRange,activityBuckets,activityStats,overlap,SessionCapture,activityMove} from "../src/activityCore.ts";
+import {activityRange,activityBuckets,activityStats,overlap,sessionDuration,SessionCapture,activityMove} from "../src/activityCore.ts";
 const game={appId:42,key:"steam:42",title:"Test",source:"steam"};
 test("confirmed activity spans exclude suspend and clock jumps, with no phantom launch time",()=>{
  const records=[];const capture=new SessionCapture(()=>"id",(_,row)=>records.push(row));
@@ -13,6 +13,7 @@ test("confirmed activity spans exclude suspend and clock jumps, with no phantom 
  const last=records.at(-1);
  assert.deepEqual(last.spans,[[start,start+5000],[start+600000,start+607000]]);
  assert.equal(overlap(last.spans,{start,end:start+1000000,label:""}),12000);
+ assert.equal(sessionDuration(last),12000);
  assert.equal(capture.has("a",42),false);
 });
 test("calendar ranges use Monday weeks, inclusive custom days and boundaries",()=>{

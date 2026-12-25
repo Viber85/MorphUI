@@ -925,6 +925,6 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     })}
    </section>
   </div>}
-  <div className="morph-hints" aria-hidden="true"><span><b>A</b> {sortOrigin?"Apply":"Select"}</span>{completedOpen&&!completedPicker&&<span><b>X</b> Add game</span>}<span><b>B</b> Back</span></div>
+  <div className="morph-hints" aria-hidden="true">{activityOpen&&<><span><b>L1/R1</b> Period</span><span><b>L2/R2</b> Previous / Next</span></>}<span><b>A</b> {sortOrigin?"Apply":"Select"}</span>{completedOpen&&!completedPicker&&<span><b>X</b> Add game</span>}<span><b>B</b> Back</span></div>
  </div>;
 }
