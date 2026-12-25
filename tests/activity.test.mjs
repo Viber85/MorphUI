@@ -49,3 +49,14 @@ test("no out of range focus target for every activity zone and empty data",()=>{
  }
  assert.deepEqual(activityMove({zone:"rail",index:3},"right",{period:6,tools:4,bars:0,top:0,sessions:0}),{zone:"activityPeriod",index:0});
 });
+
+test("lifetime totals are maxima, never added to dated sessions or period charts",()=>{
+ const start=+new Date(2026,11,25,10),end=start+3600000,range=activityRange("all",0,new Date(2026,11,25,12));
+ const row={...game,id:"a",start,end,spans:[[start,end]],origin:"steam-log"};
+ const lifetime=[{...game,ms:36000000},{...game,ms:18000000},{appId:0,key:"epic:game",title:"Epic",source:"epic",ms:7200000}];
+ assert.equal(activityStats([row],[],range,"all",lifetime).ms,43200000);
+ assert.equal(activityStats([row],[],range,"steam",lifetime).ms,36000000);
+ assert.equal(activityStats([row],[],range,"all").ms,3600000);
+ assert.equal(activityBuckets(range,"all",[row],"all").reduce((n,b)=>n+b.ms,0),3600000);
+ assert.equal(activityStats([row],[],range,"all",[{...game,ms:1000}]).ms,3600000);
+});

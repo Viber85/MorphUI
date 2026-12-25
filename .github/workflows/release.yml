@@ -32,7 +32,7 @@ jobs:
           echo "2aa2b59c83d3bfbe7b60ead91c6297b263b5d1e6c233a04b7409bafe26738f02  stage/morphui/bin/gogdl" | sha256sum -c -
           chmod 755 stage/morphui/bin/gogdl
           curl -fLSs --retry 3 https://raw.githubusercontent.com/Heroic-Games-Launcher/heroic-gogdl/v1.4.0/LICENSE -o stage/morphui/bin/GOGDL-LICENSE
-          cp plugin.json package.json main.py library_tabs.py updates.py hltb.py protondb.py system_status.py store_metadata.py steamgriddb.py gog.py gog_install.py gog_launch.py gog_proton.py gog_achievements.py external_details.py epic.py epic_install.py epic_launch.py epic_run.py gog_phone.py qrcodegen.py README.md stage/morphui/
+          cp plugin.json package.json main.py activity_history.py library_tabs.py updates.py hltb.py protondb.py system_status.py store_metadata.py steamgriddb.py gog.py gog_install.py gog_launch.py gog_proton.py gog_achievements.py external_details.py epic.py epic_install.py epic_launch.py epic_run.py gog_phone.py qrcodegen.py README.md stage/morphui/
           cp dist/index.js stage/morphui/dist/
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           (cd stage && zip -qr "../morphui-v$VERSION.zip" morphui)
@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Reference-driven Home: top-aligned covers, full-height rail, three metadata columns, live status and four-direction focus. Steam only. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Automatic historical activity import: lifetime playtime, recoverable dated Steam sessions, deduplication and account-scoped storage. Hardware testing required." --target "$GITHUB_SHA"

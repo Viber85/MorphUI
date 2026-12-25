@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {MdChevronLeft,MdChevronRight,MdFilterList} from "react-icons/md";
 import {TextField} from "@decky/ui";
-import {activityRange,activityStats,activityBuckets,overlap,sessionDuration,periods,sources,type Period,type SourceFilter,type ActivitySession,type ActivityIdentity} from "./activityCore";
+import {activityRange,activityStats,activityBuckets,overlap,sessionDuration,periods,sources,type Period,type SourceFilter,type ActivitySession,type ActivityIdentity,type LifetimeGame} from "./activityCore";
 import {sourceLabel,localDate,type CompletedEntry} from "./completedCore";
 import {readActivity} from "./activityTracker";
 import type {Point} from "./navigation";
@@ -23,14 +23,15 @@ export function useActivity(account:string,open:boolean,entries:CompletedEntry[]
  useEffect(()=>{setState({account,value:prefs(account)});},[account]);
  const change=(v:Partial<Preferences>)=>{setState(old=>{const next={...(old.account===account?old.value:prefs(account)),...v};try{localStorage.setItem("morph.activity.filter."+account,JSON.stringify(next));}catch{}return {account,value:next};});setSelectedBar(null);setSelectedGame(null);setLimit(25);};
  const range=activityRange(pref.period,pref.offset,now,pref.custom)??activityRange("month",0,now)!;
- const [result,setResult]=useState<{account:string;start:number;end:number;rows:ActivitySession[];error?:string}>();
+ const [result,setResult]=useState<{account:string;start:number;end:number;rows:ActivitySession[];lifetime?:LifetimeGame[];history?:string;error?:string}>();
  useEffect(()=>{if(!open||!account)return;let live=true,pending=false;
-  const refresh=()=>{if(pending)return;pending=true;void readActivity(account,range.start,range.end).then(rows=>{if(live)setResult({account,start:range.start,end:range.end,rows});}).catch(e=>{if(live)setResult(old=>({account,start:range.start,end:range.end,rows:old?.account===account&&old.start===range.start&&old.end===range.end?old.rows:[],error:String(e)}));}).finally(()=>{pending=false;});};
+  const refresh=()=>{if(pending)return;pending=true;void readActivity(account,range.start,range.end).then(data=>{if(live)setResult({account,start:range.start,end:range.end,...data});}).catch(e=>{if(live)setResult(old=>({account,start:range.start,end:range.end,rows:old?.account===account&&old.start===range.start&&old.end===range.end?old.rows:[],error:String(e)}));}).finally(()=>{pending=false;});};
   refresh();const t=setInterval(refresh,10000);return()=>{live=false;clearInterval(t);};
  },[account,open,range.start,range.end]);
  const valid=!!result&&result.account===account&&result.start===range.start&&result.end===range.end;
  const rows=open&&valid&&result?result.rows:EMPTY_ROWS;
- const stats=useMemo(()=>activityStats(rows,entries,range,pref.source),[rows,entries,range.start,range.end,pref.source]);
+ const lifetime=valid&&pref.period==="all"?result?.lifetime:undefined;
+ const stats=useMemo(()=>activityStats(rows,entries,range,pref.source,lifetime),[rows,entries,range.start,range.end,pref.source,lifetime]);
  const buckets=useMemo(()=>activityBuckets(range,pref.period,rows,pref.source),[rows,range.start,range.end,pref.source,pref.period]);
  const [selectedBar,setSelectedBar]=useState<number|null>(null),[selectedGame,setSelectedGame]=useState<string|null>(null),[limit,setLimit]=useState(25);
  const bucket=selectedBar===null?undefined:buckets[selectedBar];
@@ -42,7 +43,7 @@ export function useActivity(account:string,open:boolean,entries:CompletedEntry[]
   const next=Math.max(-10000,Math.min(0,pref.offset+delta)),candidate=activityRange(pref.period,next,now);
   if(candidate&&candidate.start>=0)change({offset:next});
  };
- return {pref,change,range,stats,buckets,top,list,more,sessionRows,ready:!!valid,error:valid?result?.error:undefined,selectedBar,selectedGame,step,
+ return {pref,change,range,stats,history:valid?result?.history:undefined,buckets,top,list,more,sessionRows,ready:!!valid,error:valid?result?.error:undefined,selectedBar,selectedGame,step,
   toggleBar:(i:number)=>{setSelectedBar(v=>v===i?null:i);setLimit(25);},
   toggleGame:(key:string)=>{setSelectedGame(v=>v===key?null:key);setLimit(25);},
   showMore:()=>setLimit(v=>v+25),
@@ -58,7 +59,7 @@ export function ActivityDates({initial,change}:{initial:[string,string];change:(
 export function ActivityPage({a,control,selectPeriod,customDates,selectSource,sessionDetails,art,status,completedReady}:{a:ActivityState;control:Control;selectPeriod:(p:Period)=>void;customDates:()=>void;selectSource:()=>void;sessionDetails:(s:ActivitySession)=>void;art:(g:ActivityIdentity)=>ReactNode;status:ReactNode;completedReady:boolean}){
  const max=Math.max(3600000,...a.buckets.map(b=>b.ms)),topMax=Math.max(1,...a.top.map(g=>g.ms));
  const scale=Math.max(1,Math.ceil(max/3600000))*3600000;
- const metrics=[[hours(a.stats.ms),"Total playtime"],[String(a.stats.games.length),"Games played"],[String(a.stats.recent.length),"Sessions"],[completedReady?String(a.stats.completed):"—","Completed"]];
+ const metrics=[[hours(a.stats.ms),a.pref.period==="all"?"Lifetime playtime":"Dated playtime"],[String(a.stats.games.length),"Games played"],[String(a.stats.recent.length),"Sessions"],[completedReady?String(a.stats.completed):"—","Completed"]];
  return <section className="morph-integration-page morph-activity-page" aria-label="Game Activity">
   <header className="morph-activity-header"><h1>Game Activity</h1>{status}</header>
   <div className="morph-activity-filter">
@@ -73,19 +74,20 @@ export function ActivityPage({a,control,selectPeriod,customDates,selectSource,se
   </div>
   <div className="morph-activity-summary">{metrics.map(([n,l])=><div key={l}><small>{l}</small><strong>{a.ready?n:"—"}</strong></div>)}</div>
   {a.error&&<p role="status" className="morph-activity-message">{a.error}</p>}
+  {a.history&&<p role="status" className="morph-activity-message">{a.history}. Lifetime totals: All time. Imported sessions show elapsed time, not confirmed active play.</p>}
   {!a.ready&&<p role="status" className="morph-activity-message">Loading activity…</p>}
   <div className="morph-activity-layout">
-   <section className="morph-activity-panel morph-activity-chart"><h2>Playtime by {a.pref.period==="day"?"hour":a.pref.period==="year"?"month":a.pref.period==="all"||a.pref.period==="custom"?"period":"day"}</h2>
+   <section className="morph-activity-panel morph-activity-chart"><h2>Dated activity by {a.pref.period==="day"?"hour":a.pref.period==="year"?"month":a.pref.period==="all"||a.pref.period==="custom"?"period":"day"}</h2>
     <div className="morph-activity-chart-body"><div className="morph-activity-axis"><span>{hours(scale)}</span><span>{hours(scale/2)}</span><span>0 h</span></div>
      <div className="morph-activity-bars">
       {a.buckets.map((b,i)=>control({zone:"activityBar",index:i},<><span className="morph-activity-bar-space"><span style={{height:(b.ms/scale*100)+"%"}}/></span><small>{b.short}</small></>,()=>a.toggleBar(i),b.label+" · "+duration(b.ms),"morph-activity-bar"+(a.selectedBar===i?" morph-activity-selected":"")))}
      </div>
     </div>
    </section>
-   <section className="morph-activity-panel morph-activity-most"><h2>Most played</h2>{a.top.length?a.top.map((g,i)=>control({zone:"activityTop",index:i},<>{art(g)}<span className="morph-activity-game"><strong>{g.title}</strong><span><small>{sourceLabel(g.source)}</small><b>{hours(g.ms)}</b></span><i><em style={{width:(g.ms/topMax*100)+"%"}}/></i></span></>,()=>a.toggleGame(g.key),g.title+" · "+hours(g.ms),"morph-activity-top"+(a.selectedGame===g.key?" morph-activity-selected":""))):<p>No recorded sessions</p>}</section>
+   <section className="morph-activity-panel morph-activity-most"><h2>Most played</h2>{a.top.length?a.top.map((g,i)=>control({zone:"activityTop",index:i},<>{art(g)}<span className="morph-activity-game"><strong>{g.title}</strong><span><small>{sourceLabel(g.source)}</small><b>{hours(g.ms)}</b></span><i><em style={{width:(g.ms/topMax*100)+"%"}}/></i></span></>,()=>a.toggleGame(g.key),g.title+" · "+hours(g.ms),"morph-activity-top"+(a.selectedGame===g.key?" morph-activity-selected":""))):<p>No playtime data</p>}</section>
    <section className="morph-activity-panel morph-activity-recent"><h2>{a.selectedBar!==null||a.selectedGame?"Filtered sessions":"Recent sessions"} <small>{a.sessionRows.length}</small></h2>
     <div className="morph-activity-sessions">
-     {a.list.map(({session:s,ms},i)=>control({zone:"activitySession",index:i},<>{art(s)}<span className="morph-activity-session-title"><strong>{s.title}</strong><small>{sourceLabel(s.source)}</small></span><time>{new Date(s.start).toLocaleDateString()} {new Date(s.start).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time><b>{duration(ms)}</b></>,()=>sessionDetails(s),s.title+" · "+duration(ms),"morph-activity-session"))}
+     {a.list.map(({session:s,ms},i)=>control({zone:"activitySession",index:i},<>{art(s)}<span className="morph-activity-session-title"><strong>{s.title}</strong><small>{sourceLabel(s.source)}{s.origin?" · Imported":""}</small></span><time>{new Date(s.start).toLocaleDateString()} {new Date(s.start).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time><b>{duration(ms)}</b></>,()=>sessionDetails(s),s.title+" · "+duration(ms),"morph-activity-session"))}
      {a.more&&control({zone:"activitySession",index:a.list.length},"Show more",a.showMore,"Show more sessions","morph-activity-session")}
      {!a.list.length&&<p>{a.ready?"No recorded sessions for this period.":"Activity is loading."}</p>}
     </div>

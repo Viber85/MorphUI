@@ -4,7 +4,8 @@ export const periods=["day","week","month","year","all","custom"] as const;
 export type Period=typeof periods[number];
 export type SourceFilter="all"|GameSource;
 export type ActivityIdentity={appId:number;key:string;title:string;source:GameSource;poster?:string};
-export type ActivitySession=ActivityIdentity&{id:string;start:number;end:number;spans:[number,number][]};
+export type ActivitySession=ActivityIdentity&{id:string;start:number;end:number;spans:[number,number][];origin?:"steam-log"|"steam-cloud"};
+export type LifetimeGame=ActivityIdentity&{ms:number;firstPlayed?:number;lastPlayed?:number};
 export type Range={start:number;end:number;label:string};
 export type Bucket=Range&{short:string;ms:number};
 export const sources:GameSource[]=["steam","gog","epic","nonsteam"];
@@ -33,7 +34,7 @@ export function activityRange(period:Period,offset:number,now:Date,custom?:[stri
 }
 export function overlap(spans:[number,number][],range:Range){return spans.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,range.end)-Math.max(a,range.start)),0);}
 export function sessionDuration(s:ActivitySession){return overlap(s.spans,{start:s.start,end:s.end,label:""});}
-export function activityStats(rows:ActivitySession[],entries:CompletedEntry[],range:Range,source:SourceFilter){
+export function activityStats(rows:ActivitySession[],entries:CompletedEntry[],range:Range,source:SourceFilter,lifetime:LifetimeGame[]=[]){
  const recent=rows.filter(s=>source==="all"||s.source===source).map(s=>({session:s,ms:overlap(s.spans,range)})).filter(s=>s.ms>0).sort((a,b)=>b.session.start-a.session.start);
  const bySource=Object.fromEntries(sources.map(s=>[s,0])) as Record<GameSource,number>;
  const games=new Map<string,ActivityIdentity&{ms:number}>();
@@ -42,6 +43,10 @@ export function activityStats(rows:ActivitySession[],entries:CompletedEntry[],ra
   ms+=duration;bySource[s.source]+=duration;const g=games.get(s.key);
   if(g)g.ms+=duration;else games.set(s.key,{appId:s.appId,key:s.key,title:s.title,source:s.source,poster:s.poster,ms:duration});
  }
+ // Lifetime totals overlap captured sessions; only take the larger value.
+ for(const g of lifetime){if(g.ms<=0||(source!=="all"&&g.source!==source))continue;const old=games.get(g.key);if(!old||g.ms>old.ms)games.set(g.key,{...g,ms:Math.max(old?.ms??0,g.ms)});}
+ ms=0;for(const s of sources)bySource[s]=0;
+ for(const g of games.values()){ms+=g.ms;bySource[g.source]+=g.ms;}
  const completed=entries.filter(e=>{const d=parseLocal(e.completed);return d&&+d>=range.start&&+d<range.end&&(source==="all"||e.source===source);}).length;
  return {ms,completed,recent,bySource,games:[...games.values()].sort((a,b)=>b.ms-a.ms||a.title.localeCompare(b.title))};
 }

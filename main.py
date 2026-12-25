@@ -140,6 +140,8 @@ def _validate_activity(row):
         prior=span[1]
     if prior!=b:
         raise ValueError("Invalid session end")
+    if row.get("origin") not in (None,"steam-log","steam-cloud"):
+        raise ValueError("Invalid history origin")
     return row
 
 def _save_activity(account,rows):
@@ -159,12 +161,27 @@ def _load_activity(account,start,end):
     with contextlib.closing(_activity_db(account)) as db:
         return [json.loads(row[0]) for row in db.execute("SELECT payload FROM sessions WHERE start < ? AND end > ? ORDER BY start DESC",(end,start))]
 
+def _import_activity_history(account,home,catalog):
+    import contextlib
+    if not isinstance(catalog,list) or len(catalog)>15000:
+        raise ValueError("Invalid activity catalog")
+    with contextlib.closing(_activity_db(account)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        return activity_history.import_history(db,home,account,catalog,_validate_activity)
+
+def _activity_summary(account,start,end):
+    import contextlib
+    rows=_load_activity(account,start,end)
+    with contextlib.closing(_activity_db(account)) as db:
+        return {"sessions":rows,**activity_history.summary(db)}
+
 def bundled(name):
     module_spec = importlib.util.spec_from_file_location("morphui_" + name, BASE / (name + ".py"))
     module = importlib.util.module_from_spec(module_spec)
     module_spec.loader.exec_module(module)
     return module
 
+activity_history = bundled("activity_history")
 hltb = bundled("hltb")
 protondb = bundled("protondb")
 system_status = bundled("system_status")
@@ -418,9 +435,17 @@ class Plugin:
         except Exception as exc:
             return {"ok": False, "reason": str(exc)}
 
+    async def import_activity_history(self, account_id: str, catalog: list):
+        try:
+            home,_=self._gog_installer()._home()
+            return {"ok":True,**await asyncio.to_thread(_import_activity_history,account_id,home,catalog)}
+        except Exception as exc:
+            log.warning("Activity history import failed: %s",exc)
+            return {"ok":False,"reason":str(exc)}
+
     async def get_game_activity(self, account_id: str, start: int, end: int):
         try:
-            return {"ok": True, "sessions": await asyncio.to_thread(_load_activity,account_id,start,end)}
+            return {"ok": True, **await asyncio.to_thread(_activity_summary,account_id,start,end)}
         except Exception as exc:
             return {"ok": False,"reason": str(exc)}
 
