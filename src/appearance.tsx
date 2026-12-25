@@ -18,7 +18,7 @@ export function normalizeAppearance(raw:unknown):Appearance{
  const r=raw as Record<string,unknown>;
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
  for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
- for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(50,Math.min(150,Math.round(v))):result.cardGap;}
+ for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
  if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
  if(r.menuFocus==="full")result.menuFocus="full";
  }
@@ -98,7 +98,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
       {button(row*8+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Custom<span className="morph-appearance-color-word"> color</span></>,()=>picker(key,row*8+palettes[key].length+1),labels[key]+": Custom color","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
     </div></div>)}</section>
     <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
-    {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGapX","Horizontal spacing",10],["cardGapY","Vertical spacing",10]] as const).map(([key,label,delta],i)=><div className="morph-appearance-step-row" key={key}><span>{label}</span><div className="morph-appearance-stepper">{button(i===3?57:44+i*2,"−",()=>step(key,-delta),"Decrease "+label)}<strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong>{button(i===3?58:45+i*2,"+",()=>step(key,delta),"Increase "+label)}</div></div>)}</section>
+    {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGapX","Horizontal spacing",5],["cardGapY","Vertical spacing",5]] as const).map(([key,label,delta],i)=><div className="morph-appearance-step-row" key={key}><span>{label}</span><div className="morph-appearance-stepper">{button(i===3?57:44+i*2,"−",()=>step(key,-delta),"Decrease "+label)}<strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong>{button(i===3?58:45+i*2,"+",()=>step(key,delta),"Increase "+label)}</div></div>)}</section>
    </div>
    <div className="morph-appearance-right">
     <section className="morph-appearance-preview-section"><h2>Classic <small>· Live preview</small></h2>
