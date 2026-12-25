@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
 import {readFileSync} from "node:fs";
 const dirs=["up","down","left","right"];
-const ids=[...colorRows.flat(),40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58];
+const ids=[...colorRows.flat(),40,41,42,43,44,46,48,50,51,52,53,54,55,56,57];
 const key=p=>p.zone+":"+p.index;
 test("all appearance controls are reachable from rail and have valid directional destinations",()=>{
  const points=[...ids.map(index=>({zone:"appearance",index})),...Array.from({length:8},(_,index)=>({zone:"rail",index}))];
@@ -23,9 +23,11 @@ test("color rows, preview, menu samples and save/cancel connect across columns",
  assert.deepEqual(move(56,"left"),p(55));
  assert.deepEqual(move(55,"left"),p(54));
  assert.deepEqual(move(54,"up"),p(57));
- assert.deepEqual(move(49,"down"),p(58));
- assert.deepEqual(move(58,"down"),p(55));
+ assert.deepEqual(move(48,"down"),p(57));
+ assert.deepEqual(move(57,"down"),p(54));
  assert.deepEqual(move(57,"up"),p(48));
+ assert.equal(move(57,"left"),null);
+ assert.equal(move(57,"right"),null);
 });
 test("appearance is full screen rather than embedded in a Steam confirm dialog",()=>{
  const home=readFileSync("src/Home.tsx","utf8");
