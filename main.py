@@ -420,7 +420,7 @@ class Plugin:
                 appearance = {**appearance, "menuFocus": "line"}
             if isinstance(appearance, dict) and ("cardGapX" in appearance or "cardGapY" in appearance):
                 appearance = {**appearance, "cardGapX": appearance.get("cardGapX", appearance.get("cardGap")), "cardGapY": appearance.get("cardGapY", appearance.get("cardGap"))}
-                if any(type(appearance[k]) is not int or not 50 <= appearance[k] <= 150 for k in ("cardGapX", "cardGapY")):
+                if any(type(appearance[k]) is not int or not 0 <= appearance[k] <= 150 for k in ("cardGapX", "cardGapY")):
                     raise ValueError("Invalid appearance spacing")
             if not isinstance(appearance, dict) or set(appearance) - {"cardGapX", "cardGapY"} != set(keys) | {"cardSize", "cardRadius", "cardGap", "cardShape", "menuFocus"} or any(not isinstance(appearance[k], str) or (appearance[k] != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", appearance[k])) for k in keys) or any(type(appearance[k]) is not int or not lo <= appearance[k] <= hi for k, lo, hi in (("cardSize", 80, 120), ("cardRadius", -1, 20), ("cardGap", 50, 150))) or appearance["cardShape"] not in ("default", "poster", "square", "wide") or appearance["menuFocus"] not in ("line", "full"):
                 raise ValueError("Invalid appearance")
