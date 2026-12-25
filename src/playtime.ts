@@ -125,12 +125,17 @@ export function watchPlaytime(account:()=>string){
  const timer=setInterval(poll,5000);
  return ()=>{clearInterval(timer);subscription?.unregister?.();ledger.stopAll(performance.now());activeAccount="";};
 }
-export function yourPlaytime(account:string,g:{provider?:string;providerId?:string;id:number;nonSteam?:boolean;playtimeKnown?:boolean;playtimeMinutes:number},shortcut?:number){
+export function yourPlaytimeMinutes(account:string,g:{provider?:string;providerId?:string;id:number;nonSteam?:boolean;playtimeKnown?:boolean;playtimeMinutes:number},shortcut?:number){
  const id=appId(g.provider?shortcut:g.id);
  const key=account?(g.provider&&g.providerId?productKey(account,g.provider,g.providerId):id&&(g.nonSteam||id>=0x80000000||value(alias(account,id)))?keyFor(account,id):""):"";
- if(!key)return g.playtimeKnown?(g.playtimeMinutes/60).toFixed(1)+" h":"—";
+ if(!key)return g.playtimeKnown?Math.max(0,g.playtimeMinutes):null;
  const ms=Math.max(stored(key),id?native(id):0,Math.max(0,g.playtimeMinutes||0)*60000);
- if(ms===0&&!g.playtimeKnown&&!value(key))return "—";
+ if(ms===0&&!g.playtimeKnown&&!value(key))return null;
+ return ms/60000;
+}
+export function yourPlaytime(account:string,g:Parameters<typeof yourPlaytimeMinutes>[1],shortcut?:number){
+ const minutes=yourPlaytimeMinutes(account,g,shortcut);if(minutes===null)return "—";
+ const ms=minutes*60000;
  if(ms>0&&ms<60000)return "< 1 min";
  if(ms>0&&ms<360000)return Math.max(1,Math.floor(ms/60000))+" min";
  return (ms/3600000).toFixed(1)+" h";

@@ -1,0 +1,42 @@
+import type {Point,Direction} from "./navigation";
+export type GameSource="steam"|"epic"|"gog"|"nonsteam";
+export type CompletedSort="year"|"title"|"duration";
+export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;unlocked:number|null;total:number|null;firstPlayed:string;completed:string};
+type GameIdentity={id:number;provider?:string;providerId?:string;nonSteam:boolean};
+export const gameSource=(g:GameIdentity):GameSource=>g.provider==="gog"?"gog":g.provider==="epic"?"epic":g.nonSteam?"nonsteam":"steam";
+export function completedKey(g:GameIdentity){const source=gameSource(g);return source+":"+(g.provider?g.providerId??"":String(g.id>>>0));}
+export const sourceLabel=(s:GameSource)=>({steam:"Steam",epic:"Epic",gog:"GOG",nonsteam:"Non-Steam"})[s];
+export const localDate=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+export function dateFromTimestamp(v:unknown){if(typeof v!=="number"||!Number.isFinite(v)||v<=0)return "";const d=new Date(v<1e12?v*1000:v);return Number.isFinite(d.getTime())&&d.getFullYear()>=1990&&d.getTime()<=Date.now()?localDate(d):"";}
+export function validDate(v:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;}
+export function sortCompleted(entries:CompletedEntry[],sort:CompletedSort){
+ return [...entries].sort((a,b)=>(sort==="title"?a.title.localeCompare(b.title):sort==="duration"?(b.playtime??-1)-(a.playtime??-1):b.completed.localeCompare(a.completed))||a.title.localeCompare(b.title)||a.key.localeCompare(b.key));
+}
+export function completedMove(p:Point,d:Direction,count:number,tools:number):Point|null{
+ const at=(zone:Point["zone"],index:number):Point=>({zone,index});
+ const i=p.index;
+ if(p.zone==="rail"){
+  if(d==="right")return at("completedTools",0);
+  if(d==="up"&&i>0)return at("rail",i-1);
+  if(d==="down"&&i<6)return at("rail",i+1);
+  return null;
+ }
+ if(p.zone==="completedTools"){
+  if(d==="left")return i>0?at("completedTools",i-1):at("rail",2);
+  if(d==="right")return i+1<tools?at("completedTools",i+1):null;
+  if(d==="down"&&count)return at("completedCard",i===0?0:Math.min(count-1,1));
+  return null;
+ }
+ if(p.zone!=="completedCard"||i<0||i>=count)return null;
+ if(d==="left")return i%2?at("completedCard",i-1):at("rail",2);
+ if(d==="right")return i%2===0&&i+1<count?at("completedCard",i+1):null;
+ if(d==="up")return i>=2?at("completedCard",i-2):at("completedTools",Math.min(tools-1,i));
+ return i+2<count?at("completedCard",i+2):i%2===1&&i+1<count?at("completedCard",i+1):null;
+}
+export function validateCompleted(e:CompletedEntry):string|null{
+ if(!validDate(e.completed)||e.completed>localDate())return "Enter a valid completion date (YYYY-MM-DD).";
+ if(e.firstPlayed&&(!validDate(e.firstPlayed)||e.firstPlayed>e.completed))return "First played must be a valid date before completion.";
+ if([e.playtime,e.hltb,e.unlocked,e.total].some(v=>v!==null&&(!Number.isFinite(v)||v<0)))return "Enter valid non-negative values.";
+ if([e.unlocked,e.total].some(v=>v!==null&&!Number.isInteger(v))||e.unlocked!==null&&e.total!==null&&e.unlocked>e.total)return "Check achievement counts.";
+ return null;
+}

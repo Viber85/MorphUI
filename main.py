@@ -36,6 +36,76 @@ def read_settings():
         raise ValueError("Invalid MorphUI Home setting")
     return {"enabled": data["enabled"]}
 
+def _completed_path(account):
+    if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,10}", account):
+        raise ValueError("Invalid Steam account")
+    return settings_path().parent / ("completed-" + account + ".json")
+
+def _validate_completed(row):
+    from datetime import date
+    import math
+    if not isinstance(row, dict):
+        raise ValueError("Invalid completed game")
+    allowed = {"key","source","gameId","providerId","title","poster","playtime","hltb","unlocked","total","firstPlayed","completed"}
+    if set(row) - allowed or row.get("source") not in ("steam","epic","gog","nonsteam"):
+        raise ValueError("Invalid source")
+    source = row["source"]
+    game_id = row.get("gameId")
+    if type(game_id) is not int or not -(2**31) <= game_id <= 2**32-1:
+        raise ValueError("Invalid game ID")
+    product = row.get("providerId")
+    if source in ("gog","epic") and (not isinstance(product,str) or not product or len(product)>200):
+        raise ValueError("Invalid external product")
+    key = source + ":" + (product if source in ("gog","epic") else str(game_id & 0xffffffff))
+    if row.get("key") != key or not isinstance(row.get("title"),str) or not 1<=len(row["title"].strip())<=500:
+        raise ValueError("Invalid game identity")
+    if "poster" in row and (not isinstance(row["poster"],str) or not row["poster"].startswith(("https://","http://")) or len(row["poster"])>4096):
+        raise ValueError("Invalid artwork")
+    for field in ("playtime","hltb","unlocked","total"):
+        value = row.get(field)
+        if value is not None and (type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=100000000 or field in ("unlocked","total") and int(value)!=value):
+            raise ValueError("Invalid game statistics")
+    if row.get("unlocked") is not None and row.get("total") is not None and row["unlocked"]>row["total"]:
+        raise ValueError("Invalid achievement counts")
+    completed = date.fromisoformat(row["completed"])
+    if completed.isoformat()!=row["completed"] or completed>date.today():
+        raise ValueError("Invalid completion date")
+    first = row.get("firstPlayed","")
+    if first and (date.fromisoformat(first).isoformat()!=first or date.fromisoformat(first)>completed):
+        raise ValueError("Invalid first played date")
+    return row
+
+def _read_completed(account):
+    path = _completed_path(account)
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if not path.parent.is_dir():
+            raise RuntimeError("Decky settings directory unavailable")
+        return []
+    if not isinstance(rows,list) or len(rows)>10000:
+        raise ValueError("Invalid completed games file")
+    return [_validate_completed(row) for row in rows]
+
+def _write_completed(account, rows):
+    path = _completed_path(account)
+    if not isinstance(rows,list) or len(rows)>10000:
+        raise ValueError("Invalid completed games")
+    rows = [_validate_completed(row) for row in rows]
+    if len({r["key"] for r in rows}) != len(rows):
+        raise ValueError("Duplicate completed games")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".completed-")
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as stream:
+            json.dump(rows,stream,ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return rows
+
 def bundled(name):
     module_spec = importlib.util.spec_from_file_location("morphui_" + name, BASE / (name + ".py"))
     module = importlib.util.module_from_spec(module_spec)
@@ -288,6 +358,18 @@ class Plugin:
             return {"ok": True, "appearance": appearance}
         except (OSError, ValueError, RuntimeError) as e:
             return {"ok": False, "reason": str(e)[:120]}
+
+    async def get_completed_games(self, account_id: str):
+        try:
+            return {"ok": True, "entries": _read_completed(account_id)}
+        except Exception as exc:
+            return {"ok": False, "reason": str(exc)}
+
+    async def save_completed_games(self, account_id: str, entries: list):
+        try:
+            return {"ok": True, "entries": _write_completed(account_id, entries)}
+        except Exception as exc:
+            return {"ok": False, "reason": str(exc)}
 
     async def get_library_tabs(self, account_id: str):
         return await asyncio.to_thread(bundled("library_tabs").load, account_id)
