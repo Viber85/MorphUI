@@ -644,6 +644,12 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-shape-icon.wide{width:38px;height:22px}
 .morph-home .morph-appearance-shape-check{position:absolute;top:3px;right:4px;color:var(--morph-accent)}
 .morph-home .morph-appearance-step-row{min-height:6vh}
+.morph-home .morph-appearance-slider-row{border-block-start:1px solid var(--editor-border);padding:4px 0;min-height:6vh;display:flex;flex-direction:column;gap:2px}
+.morph-home .morph-appearance-slider-row>div:first-child{display:flex;justify-content:space-between;font-weight:500}
+.morph-home .morph-appearance-slider-control{width:100%;min-height:24px;padding:2px 6px;display:flex;align-items:center}
+.morph-home .morph-appearance-range{appearance:none;-webkit-appearance:none;width:100%;height:5px;border-radius:4px;background:linear-gradient(to right,var(--morph-accent) 0 var(--range-fill),var(--editor-border) var(--range-fill) 100%);margin:8px 0;touch-action:none}
+.morph-home .morph-appearance-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--morph-accent);border:1px solid #ffffff55}
+.morph-home .morph-appearance-slider-control.morph-focused{outline:1px solid var(--morph-accent);outline-offset:1px}
 .morph-home .morph-appearance-stepper{display:grid;grid-template-columns:minmax(32px,1fr) 2.4fr minmax(32px,1fr);align-items:center;flex:0 0 62%;border:1px solid var(--editor-border);border-radius:6px;text-align:center;overflow:hidden;font-variant-numeric:tabular-nums}
 .morph-home .morph-appearance-stepper strong{font-weight:600;font-size:.94em}
 .morph-home .morph-appearance-stepper .morph-control:first-child{border-right:1px solid var(--editor-border)}
