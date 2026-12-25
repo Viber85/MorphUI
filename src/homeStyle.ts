@@ -148,7 +148,7 @@ export const HOME_CSS=`
  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--grid-fade)),transparent 100%);
  overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding-bottom:var(--grid-fade)}
 .morph-home .morph-grid::-webkit-scrollbar{display:none}
-.morph-home .morph-grid-row{height:var(--grid-step);padding:calc(var(--grid-gap) / 2) .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--grid-gap)}
+.morph-home .morph-grid-row{height:var(--grid-step);padding:calc(var(--grid-gap-y) / 2) .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--grid-gap)}
 .morph-home .morph-tile{position:relative;overflow:hidden;border-radius:.9cqw;background:var(--morph-surface,#1a222e);outline-width:1px;text-align:center;font-size:1.12cqw}
 .morph-home .morph-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-check{position:absolute;top:.6cqw;right:.6cqw;font-size:1.55cqw;border-radius:50%;background:#111b}
@@ -158,7 +158,7 @@ export const HOME_CSS=`
 .morph-home .morph-letters .morph-control.morph-focused{outline:none;background:white;color:#101316}
 .morph-home .morph-grid-row{align-items:center}
 .morph-home .morph-control.morph-tile{flex-direction:column;background:none;overflow:visible;outline:none}
-.morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#1a222e);width:100%;height:calc(var(--grid-step) - var(--grid-gap));border-radius:.85cqw}
+.morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#1a222e);width:100%;height:calc(var(--grid-step) - var(--grid-gap-y));border-radius:.85cqw}
 .morph-home .morph-tile:is(.morph-focused,:focus-visible) .morph-tile-art{outline:1px solid white;outline-offset:2px}
 .morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:auto 0 0;padding:2.1cqw .48cqw .52cqw;background:linear-gradient(transparent,rgba(0,0,0,.78) 63%,rgba(0,0,0,.9));color:var(--morph-text-primary,white);pointer-events:none;font-size:min(.92cqw,1.6vh);line-height:1.2;white-space:nowrap}
 .morph-home .morph-tile-info span{display:flex;align-items:center;gap:.22cqw}
@@ -357,10 +357,11 @@ export const HOME_CSS=`
 .morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
 .morph-home.morph-library{--grid-top:17vh;--grid-bottom:7.5vh;--grid-fade:clamp(8px,1.5vh,18px)}
 .morph-home.morph-library .morph-main{
- --grid-gap:calc(1.05cqw * var(--morph-card-gap-scale,1));
+ --grid-gap:calc(1.05cqw * var(--morph-card-gap-x,1));
+ --grid-gap-y:calc(1.05cqw * var(--morph-card-gap-y,1));
  --grid-card-width:calc((88cqw - 6 * var(--grid-gap)) / 7);
  --grid-card-height:min(31vh,calc(var(--grid-card-width) / var(--morph-card-aspect,.6667) * var(--morph-card-scale,1)));
- --grid-step:calc(var(--grid-card-height) + var(--grid-gap))
+ --grid-step:calc(var(--grid-card-height) + var(--grid-gap-y))
 }
 .morph-home .morph-tile-art{height:var(--grid-card-height);max-height:none;aspect-ratio:auto;border-radius:var(--morph-card-radius,.85cqw)}
 .morph-home .morph-grid-row{align-items:stretch}
@@ -403,7 +404,7 @@ export const HOME_CSS=`
 .morph-home .morph-completed-tools{display:flex;gap:.8vw;min-width:0}
 .morph-home .morph-completed-button{font-size:clamp(12px,1.3vw,20px);padding:.7vh .9vw;gap:.4vw;border:1px solid rgba(255,255,255,.22);border-radius:var(--morph-card-radius,6px);max-width:22vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home .morph-completed-add{background:var(--morph-accent);color:#fff;border-color:transparent}
-.morph-home .morph-completed-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:calc(1.7vh * var(--morph-card-gap-scale,1)) calc(1.1vw * var(--morph-card-gap-scale,1));padding:4px;scroll-padding:4px;scrollbar-width:none}
+.morph-home .morph-completed-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:calc(1.7vh * var(--morph-card-gap-y,1)) calc(1.1vw * var(--morph-card-gap-x,1));padding:4px;scroll-padding:4px;scrollbar-width:none}
 .morph-home .morph-completed-card{display:flex;justify-content:flex-start;align-items:stretch;height:calc(25vh * var(--morph-card-scale,1));min-height:124px;gap:1vw;background:var(--morph-surface,#181e26);border:1px solid rgba(255,255,255,.08);border-radius:var(--morph-card-radius,8px);overflow:hidden;outline-offset:-2px;color:var(--morph-text-primary,#fff)}
 .morph-home .morph-completed-card:is(.morph-focused,:focus-visible){outline-color:var(--morph-accent);outline-width:2px}
 .morph-home .morph-completed-art{height:100%;aspect-ratio:2/3;max-width:29%;flex:none;display:grid;place-items:center;overflow:hidden;background:rgba(255,255,255,.045);font-size:2vw}
@@ -651,7 +652,7 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-preview-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;gap:6px}
 .morph-home .morph-appearance-preview-caption{display:flex;align-items:baseline;gap:6px;font-size:.88em;font-weight:600;flex:none}
 .morph-home .morph-appearance-preview-caption small{font-weight:400;color:var(--morph-text-secondary,#a8adb5)}
-.morph-home .morph-appearance-preview-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:calc(6px * var(--preview-gap,1));align-items:center;justify-items:center;overflow:hidden}
+.morph-home .morph-appearance-preview-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:calc(6px * var(--preview-gap-y,1)) calc(6px * var(--preview-gap-x,1));align-items:center;justify-items:center;overflow:hidden}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-grid{grid-template-rows:minmax(0,1fr)}
 .morph-home .morph-appearance-preview-cover{position:relative;width:min(calc(94% * var(--preview-scale)),calc(15vh * var(--preview-aspect) * var(--preview-scale)));max-height:100%;aspect-ratio:var(--preview-aspect);border-radius:var(--preview-radius);background:var(--morph-surface,#161719);overflow:hidden;display:grid;place-items:center;outline:1px solid #ffffff20;outline-offset:-1px}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover{width:min(calc(94% * var(--preview-scale)),calc(23vh * var(--preview-aspect) * var(--preview-scale)))}
