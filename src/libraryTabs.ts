@@ -168,3 +168,18 @@ export function assignSmartExceptions(tabs:readonly LibraryTab[],id:string,
 
 export const gameKey=(game:LibraryGame):string=>game.provider&&game.providerId?game.provider+":"+game.providerId:"steam:"+game.id;
 export const validGameKey=(x:unknown):x is string=>typeof x==="string"&&/^(?:steam:[1-9][0-9]{0,15}|(?:gog|epic):[A-Za-z0-9_.-]{1,160})$/.test(x);
+
+/** Display the category of the currently filtered list, even after tab reorder. */
+export function libraryTabCount(count:number,tab:Pick<LibraryTab,"kind"|"title">):string{
+ const noun=count===1?"game":"games";
+ switch(tab.kind){
+  case "all":return count+" "+noun;
+  case "installed":return count+" installed "+noun;
+  case "steam":return count+" Steam "+noun;
+  case "nonsteam":return count+" Non-Steam "+noun;
+  case "gog":return count+" GOG "+noun;
+  case "epic":return count+" Epic "+noun;
+  case "favorites":return count+" "+(count===1?"favorite":"favorites");
+  case "custom":return count+" "+noun+" · "+tab.title;
+ }
+}

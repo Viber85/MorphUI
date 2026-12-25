@@ -1,3 +1,5 @@
+import {tabLineStart} from "./tabLineMotion";
+
 // The animation belongs only to this Home instance. Cancelling restores
 // Steam's own visibility, including any changes made while Home was active.
 export function bindHomeFooter(home:HTMLElement, basicFooter:string){
@@ -175,4 +177,44 @@ export function bindMenuLine(menu:HTMLElement){
   menu.removeEventListener("focusin",update);
   menu.removeEventListener("focusout",update);
  };
+}
+
+// The underline belongs to the actual tab. Animate from the previous visible
+// position to the new tab, including rapid changes during an active animation.
+// Once the animation ends no absolute coordinates remain to drift on resize.
+export function bindTabLine(menu:HTMLElement){
+ let current:HTMLElement|null=null;
+ let running:Animation|undefined;
+ let bounds:{left:number;width:number}|undefined;
+ const cancel=()=>{running?.cancel();running=undefined;};
+ const anchor=()=>current?.parentElement?.getBoundingClientRect();
+ const onResize=()=>{
+  const next=anchor();
+  if(next&&bounds&&(Math.abs(next.left-bounds.left)>.25||Math.abs(next.width-bounds.width)>.25))cancel();
+  bounds=next;
+ };
+ const resize=new ResizeObserver(onResize);
+ resize.observe(menu);
+ if(menu.parentElement)resize.observe(menu.parentElement);
+ const update=()=>{
+  const next=menu.querySelector<HTMLElement>(".morph-tab-target>.morph-tab-line");
+  if(next===current)return;
+  // Visibility does not affect the old line's rect; if a slide was in progress
+  // this reads the interpolated position, avoiding a jump on repeated presses.
+  const from=current?.isConnected?current.getBoundingClientRect():undefined;
+  if(current?.parentElement)resize.unobserve(current.parentElement);
+  cancel();current=next;bounds=anchor();
+  if(!current)return;
+  if(current.parentElement)resize.observe(current.parentElement);
+  if(!from||window.matchMedia("(prefers-reduced-motion: reduce)").matches||!current.animate)return;
+  const to=current.getBoundingClientRect();
+  const start=tabLineStart(from,to,parseFloat(getComputedStyle(current).width));
+  if(start)running=current.animate([{transform:start},{transform:"translateX(0px) scaleX(1)"}],{
+   duration:155,easing:"cubic-bezier(.22,1,.36,1)"
+  });
+ };
+ const mutation=new MutationObserver(update);
+ mutation.observe(menu,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+ update();
+ return ()=>{mutation.disconnect();resize.disconnect();cancel();};
 }

@@ -8,7 +8,7 @@ import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPo
 import type {PointerEvent as RailEvent} from "react";
 import {gridRowsInView,gridRowScrollTarget,gridRenderRows} from "./libraryViewport";
 import {availability,gridMove} from "./libraryGrid";
-import {DEFAULT_LIBRARY_TABS,visibleLibraryTabs,visibleHomeTabs,gamesForLibraryTab,type LibraryTab} from "./libraryTabs";
+import {DEFAULT_LIBRARY_TABS,visibleLibraryTabs,visibleHomeTabs,gamesForLibraryTab,libraryTabCount,type LibraryTab} from "./libraryTabs";
 import {TabManager} from "./TabManager";
 import {MdCheckCircle,MdClose,MdFilterList,MdSort} from "react-icons/md";
 import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
@@ -27,7 +27,7 @@ import {play} from "./steam";
 
 import {useGogSpace} from "./useGogSpace";
 import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
-import {bindMenuLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
+import {bindMenuLine,bindTabLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
 import {QuickAccessTab,footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
 import {FiHome,FiMoreHorizontal,FiDownload,FiSettings,FiPower,FiExternalLink,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
@@ -140,8 +140,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  },[]);
  useEffect(()=>{
   const cleanups=Array.from(root.current!.querySelectorAll<HTMLElement>(".morph-rail"),bindMenuLine);
+  const filters=root.current?.querySelector<HTMLElement>(".morph-filters");
+  if(filters)cleanups.push(bindTabLine(filters));
   return ()=>cleanups.forEach(cleanup=>cleanup());
- },[library,morphOpen,tabDefs]);
+ },[library,morphOpen,downloadsOpen,tabDefs]);
  const [steamGames,setGames]=useState(()=>getLibraryGames());
  const [externalGames,setExternalGames]=useState<LibraryGame[]>([]);
  useEffect(()=>{let live=true;let pending=false;const read=()=>{if(pending)return;pending=true;void externalLibrary(getActiveUserId()||"").then(v=>{if(live)setExternalGames(old=>sameGames(old,v)?old:v);}).finally(()=>{pending=false;});};read();const t=setInterval(read,10000);return()=>{live=false;clearInterval(t);};},[morphOpen]);
@@ -483,7 +485,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:getNativeGameMenuDiagnostic()});
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
-  <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
+  <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(p.zone==="filter"&&(focus.zone==="filter"?p.index===focus.index:extra==="morph-active")?" morph-tab-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!downloadsOpen&&!morphOpen)activate();
@@ -499,7 +501,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
   onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
   onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="filter"&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -654,7 +656,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </div>
   </header>
   {grid?<section aria-label="Library">
-   <div className="morph-toolbar"><strong>{query?"Search":"Library"}</strong><small>{list.length+" games"+(query?" · "+query.slice(0,28):"")}</small>
+   <div className="morph-toolbar"><strong>{query?"Search":"Library"}</strong><small>{query?list.length+(list.length===1?" game":" games")+" · "+query.slice(0,28):libraryTabCount(list.length,currentTab)}</small>
     {control({zone:"tools",index:0},<><MdFilterList/>{availabilityIndex?availability[availabilityIndex]:"Filter"}</>,()=>{
      setAvailability((availabilityIndex+1)%3);setLibraryId(undefined);setTopRow(0);if(scroll.current)scroll.current.scrollTop=0;
     },"Cycle installation filter")}

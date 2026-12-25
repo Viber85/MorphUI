@@ -13,10 +13,11 @@ export const HOME_CSS=`
 .morph-home .morph-filters{position:relative;display:flex;gap:1.1cqw;align-items:center;font-size:1.17cqw;white-space:nowrap;text-transform:uppercase}
 .morph-home .morph-filters .morph-control{padding:.5vh .18cqw;color:var(--morph-text-secondary,#eee);border-radius:0;outline:none;border-bottom:var(--morph-line) solid transparent}
 .morph-home .morph-indicator{position:absolute;background:var(--morph-accent);pointer-events:none;border-radius:0}
-/* The tab owns its underline, so rail resizing and horizontal scroll cannot
-   decouple the indicator from the focused/active tab. */
-.morph-home .morph-filters .morph-control:is(.morph-focused,:focus-visible),
-.morph-home .morph-filters:not(:has(.morph-control:is(.morph-focused,:focus-visible))) .morph-control.morph-active{border-bottom-color:var(--morph-accent)}
+/* Keep the line physically attached to its tab. Only its temporary
+   transform is animated, so resize/scroll cannot leave a stale offset. */
+.morph-home .morph-filters .morph-control{position:relative}
+.morph-home .morph-tab-line{position:absolute;left:0;right:0;bottom:calc(-1 * var(--morph-line));height:var(--morph-line);background:var(--morph-accent);pointer-events:none;visibility:hidden;transform-origin:left center}
+.morph-home .morph-tab-target>.morph-tab-line{visibility:visible}
 .morph-home .morph-rail .morph-indicator{top:0;left:.55vw;width:var(--morph-line);height:clamp(16.8px,2.16vw,32.8px)}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-indicator{transition:transform 155ms cubic-bezier(.22,1,.36,1),width 155ms cubic-bezier(.22,1,.36,1)}
