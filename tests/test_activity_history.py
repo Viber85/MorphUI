@@ -58,3 +58,15 @@ class HistoryTests(unittest.TestCase):
         result=self.run_import()
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],0)
         self.assertEqual(len(result["lifetime"]),2)
+
+    def test_exact_timestamp_milliseconds_survives_refresh(self):
+        first=self.stamp("2023-01-02T12:00:00")*1000
+        last=self.stamp("2026-12-24T11:00:00")*1000
+        self.catalog[0].update(firstPlayed=first,lastPlayed=last)
+        row=next(x for x in self.run_import()["lifetime"] if x["key"]=="steam:42")
+        self.assertEqual(row["firstPlayed"],first)
+        self.catalog[0].pop("firstPlayed")
+        self.catalog[0].pop("lastPlayed")
+        row=next(x for x in self.run_import()["lifetime"] if x["key"]=="steam:42")
+        self.assertEqual(row["firstPlayed"],first)
+        self.assertEqual(row["lastPlayed"],last)

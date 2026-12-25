@@ -1,7 +1,7 @@
 import type {Point,Direction} from "./navigation";
 export type GameSource="steam"|"epic"|"gog"|"nonsteam";
 export type CompletedSort="year"|"title"|"duration";
-export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;hltbExtras?:number|null;hltbCompletionist?:number|null;unlocked:number|null;total:number|null;firstPlayed:string;completed:string};
+export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;hltbExtras?:number|null;hltbCompletionist?:number|null;unlocked:number|null;total:number|null;firstPlayed:string;firstPlayedSource?:"recorded"|"achievement";completed:string};
 type GameIdentity={id:number;provider?:string;providerId?:string;nonSteam:boolean};
 export const gameSource=(g:GameIdentity):GameSource=>g.provider==="gog"?"gog":g.provider==="epic"?"epic":g.nonSteam?"nonsteam":"steam";
 export function completedKey(g:GameIdentity){const source=gameSource(g);return source+":"+(g.provider?g.providerId??"":String(g.id>>>0));}
@@ -98,4 +98,33 @@ export async function collectInBatches<T,R>(items:T[],collect:(item:T)=>Promise<
   result.push(...next);onProgress(result.length);
  }
  return result;
+}
+
+/** A confirmed first-played date wins. Earliest surviving evidence is labelled,
+ * never presented as the exact first launch. Ignore evidence after completion. */
+export function firstPlayedEvidence(completed:string,exact:unknown[],sessions:unknown[],achievement:unknown){
+ const before=(v:unknown)=>{const d=dateFromTimestamp(v);return d&&(!completed||d<=completed)?d:"";};
+ const first=exact.map(before).filter(Boolean).sort()[0];
+ if(first)return {firstPlayed:first,firstPlayedSource:undefined};
+ const recorded=sessions.map(before).filter(Boolean).sort()[0],unlocked=before(achievement);
+ if(recorded&&(!unlocked||recorded<=unlocked))return {firstPlayed:recorded,firstPlayedSource:"recorded" as const};
+ if(unlocked)return {firstPlayed:unlocked,firstPlayedSource:"achievement" as const};
+ return {firstPlayed:"",firstPlayedSource:undefined};
+}
+export function completionAlphabetMove(p:Point,d:Direction,count:number,tools:number,letters:readonly number[],picker:boolean,currentLetter:number|null){
+ const at=(zone:Point["zone"],index:number):Point=>({zone,index});
+ if(p.zone==="letter"){
+  const i=letters.indexOf(p.index);
+  if(d==="up"&&i>0)return at("letter",letters[i-1]);
+  if(d==="down"&&i>=0&&i+1<letters.length)return at("letter",letters[i+1]);
+  if(d==="left"&&count)return at("completedCard",0);
+  return null;
+ }
+ if(p.zone==="completedCard"&&d==="right"&&letters.length&&(picker||p.index%2===1||p.index===count-1)){
+  return at("letter",currentLetter!==null&&letters.includes(currentLetter)?currentLetter:letters[0]);
+ }
+ return picker?completedPickerMove(p,d,count):completedMove(p,d,count,tools);
+}
+export function limitForLetter(current:number,index:number,step=80){
+ return Math.max(current,Math.ceil((index+1)/step)*step);
 }

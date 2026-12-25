@@ -18,6 +18,7 @@ export type AchievementResult = {
   total:number;
   progress:number;
   latest?:{name:string,time:number,image?:string}[];
+  firstUnlocked?:number;
 };
 export type AchievementSource = {
   Apps?:{GetMyAchievementsForApp?:(id:string)=>Promise<unknown>};
@@ -39,8 +40,9 @@ export function parseAchievementResponse(source:unknown):AchievementResult|null{
     const image=typeof a.strImage==="string"&&a.strImage.startsWith("https://")?a.strImage:undefined;
     return [{name:a.strName,time,image}];
   }).sort((a,b)=>b.time-a.time).slice(0,3);
+  const dates=unlocked.map(a=>a.rtUnlocked).filter((t):t is number=>typeof t==="number"&&Number.isInteger(t)&&t>0&&t<=now);
   const total=list.length;
-  return {status:"ok",achieved,total,latest,progress:Math.round(achieved/total*100)};
+  return {status:"ok",achieved,total,latest,...(dates.length?{firstUnlocked:Math.min(...dates)}:{}),progress:Math.round(achieved/total*100)};
 }
 
 export function parseAchievementDetails(value:unknown):AchievementResult|null{

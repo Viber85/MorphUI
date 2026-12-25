@@ -111,8 +111,8 @@ function syncHistory(a:string):Promise<void>{
  })();
  historySync.set(a,{at:Date.now(),task});return task;
 }
-export async function readActivity(account:string,start:number,end:number):Promise<ActivityData>{
- void syncHistory(account);
+export async function readActivity(account:string,start:number,end:number,waitForHistory=false):Promise<ActivityData>{
+ if(waitForHistory)await syncHistory(account);else void syncHistory(account);
  const r=await read(account,Math.round(start),Math.round(end));if(!r.ok)throw Error(r.reason||"Activity unavailable");
  const rows=new Map((r.sessions??[]).map(s=>[s.id,s]));
  for(const s of queue(account).values())if(s.start<end&&s.end>start){const old=rows.get(s.id);if(!old||s.end>=old.end)rows.set(s.id,s);}

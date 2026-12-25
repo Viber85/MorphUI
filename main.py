@@ -46,7 +46,7 @@ def _validate_completed(row):
     import math
     if not isinstance(row, dict):
         raise ValueError("Invalid completed game")
-    allowed = {"key","source","gameId","providerId","title","poster","playtime","hltb","hltbExtras","hltbCompletionist","unlocked","total","firstPlayed","completed"}
+    allowed = {"key","source","gameId","providerId","title","poster","playtime","hltb","hltbExtras","hltbCompletionist","unlocked","total","firstPlayed","firstPlayedSource","completed"}
     if set(row) - allowed or row.get("source") not in ("steam","epic","gog","nonsteam"):
         raise ValueError("Invalid source")
     source = row["source"]
@@ -74,6 +74,8 @@ def _validate_completed(row):
     if completed and (completed.isoformat()!=raw_completed or completed>date.today()):
         raise ValueError("Invalid completion date")
     first = row.get("firstPlayed","")
+    if row.get("firstPlayedSource") not in (None,"recorded","achievement"):
+        raise ValueError("Invalid first played source")
     if first and (date.fromisoformat(first).isoformat()!=first or completed and date.fromisoformat(first)>completed):
         raise ValueError("Invalid first played date")
     return row
@@ -457,6 +459,32 @@ class Plugin:
             return {"ok": True, "entries": _read_completed(account_id)}
         except Exception as exc:
             return {"ok": False, "reason": str(exc)}
+
+    async def backfill_completed_dates(self, account_id: str, candidates: list):
+        try:
+            if not isinstance(candidates,list) or len(candidates)>10000:
+                raise ValueError("Invalid date candidates")
+            by_key={c["key"]:c for c in candidates if isinstance(c,dict) and isinstance(c.get("key"),str)}
+            rows=_read_completed(account_id)
+            changed=False
+            for i,row in enumerate(rows):
+                c=by_key.get(row["key"])
+                if not c or not c.get("firstPlayed") or row.get("firstPlayed") and (not row.get("firstPlayedSource") or c.get("firstPlayedSource")):
+                    continue
+                updated={**row,"firstPlayed":c["firstPlayed"]}
+                if c.get("firstPlayedSource"):
+                    updated["firstPlayedSource"]=c["firstPlayedSource"]
+                else:
+                    updated.pop("firstPlayedSource",None)
+                try:
+                    _validate_completed(updated)
+                except (ValueError,TypeError,KeyError):
+                    continue
+                rows[i]=updated
+                changed=True
+            return {"ok":True,"entries":_write_completed(account_id,rows) if changed else rows}
+        except Exception as exc:
+            return {"ok":False,"reason":str(exc)}
 
     async def save_completed_games(self, account_id: str, entries: list):
         try:

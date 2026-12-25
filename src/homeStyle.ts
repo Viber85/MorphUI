@@ -507,4 +507,25 @@ export const HOME_CSS=`
 .morph-home .morph-completed-disabled{opacity:.55}
 .morph-home .morph-completed-batch-progress{display:flex;align-items:center;gap:1.4vw;flex:none;font-size:clamp(12px,1.15vw,18px);color:var(--morph-text-secondary,#adb4bf)}
 .morph-home .morph-completed-batch-progress progress{flex:1;height:1.3vh;accent-color:var(--morph-accent)}
+
+/* Constrain to the actual Morph viewport, including Steam's handheld scaling.
+ * No horizontal scroll on focus; preserve a visible right-hand safe area. */
+.morph-home:has(.morph-completed-page){overflow:clip}
+.morph-home .morph-completed-page{inset:0 0 0 5.1%;width:auto!important;max-width:94.9%;min-width:0;margin:0;padding:5.5vh clamp(24px,4.5vw,68px) 8vh clamp(18px,3vw,46px);overflow:hidden}
+.morph-home .morph-completed-header{width:100%;min-width:0;flex-wrap:wrap;gap:1.2vh 1.4vw}
+.morph-home .morph-completed-header h1{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.morph-home .morph-completed-tools{flex:0 0 auto;max-width:100%;margin-left:auto;justify-content:flex-end;flex-wrap:wrap}
+.morph-home .morph-completed-button{max-width:100%;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;outline-offset:1px}
+.morph-home .morph-completed-picker-toolbar{width:100%;min-width:0;flex-wrap:wrap;gap:.8vw}
+.morph-home .morph-completed-search{flex:1 1 32%;overflow:hidden;min-width:120px}
+.morph-home .morph-completed-segments{flex:0 1 auto;min-width:0}
+.morph-home .morph-completed-button:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){background:var(--morph-surface,#181e26)!important;color:var(--morph-text-primary,#fff)!important;outline:2px solid var(--morph-accent)!important}
+.morph-home .morph-completed-segment-active{background:var(--morph-surface,#181e26)!important;border-color:var(--morph-accent);color:var(--morph-text-primary,#fff)!important}
+.morph-home .morph-completed-page .morph-completed-button.morph-completed-add{background:var(--morph-surface,#181e26)!important;border-color:var(--morph-accent)!important;color:var(--morph-text-primary,#fff)!important}
+.morph-home .morph-completed-body{display:flex;flex:1;min-height:0;min-width:0;width:100%;gap:1vw;overflow:hidden}
+.morph-home .morph-completed-body .morph-completed-grid{flex:1;min-width:0;width:0;overflow-x:hidden}
+.morph-home .morph-completed-letters{flex:0 0 clamp(24px,2.7vw,42px);display:grid;grid-template-rows:repeat(27,minmax(0,1fr));align-items:stretch;text-align:center;font-size:clamp(9px,1.35vh,14px);line-height:1;touch-action:none;user-select:none;pointer-events:auto}
+.morph-home .morph-completed-letters > span{display:flex;align-items:center;justify-content:center;opacity:.28;pointer-events:none}
+.morph-home .morph-completed-letters .morph-control{font:inherit;min-height:0;outline-offset:0;border-radius:2px}
+.morph-home .morph-completed-letters .morph-control:is(.morph-focused,.morph-completed-letter-active,:focus-visible){outline:none;color:var(--morph-accent);font-weight:700;background:transparent!important}
 `;

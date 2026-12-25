@@ -14,3 +14,9 @@ test("missing dates do not erase valid unlocks or alter the total",()=>{
  assert.equal(r.achieved,4);
  assert.deepEqual(read([{bAchieved:false}]).latest,[]);
 });
+
+test("earliest unlocked achievement is available independently of latest three",()=>{
+ const r=read([unlock(20),unlock(10),unlock(40),unlock(30),{...unlock(5),bAchieved:false}]);
+ assert.equal(r.firstUnlocked,10);
+ assert.equal(read([unlock(0),unlock(undefined)]).firstUnlocked,undefined);
+});

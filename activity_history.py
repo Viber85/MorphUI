@@ -51,8 +51,15 @@ def number(value):
         return 0
 
 def stamp(value):
-    n = number(value)
-    return int(n * 1000) if n < 1e11 else int(n)
+    # Steam timestamps may arrive in seconds or milliseconds. The duration
+    # helper deliberately caps smaller values and must not validate dates.
+    try:
+        n = float(value)
+        if not 0 < n < 4102444800000:
+            return 0
+        return int(n * 1000) if n < 1e11 else int(n)
+    except (ValueError,TypeError,OverflowError):
+        return 0
 
 def app_id(value):
     try:
@@ -194,8 +201,8 @@ def import_history(db, home, account, catalog, validate, now=None):
             candidates.append((app,stamp(cloud.get("lastlaunch")),stamp(cloud.get("lastexit")),"steam-cloud"))
         old = previous.get(identity["key"],{})
         ms = int(max(number(entry.get("minutes"))*60000, number(row.get("playtime"))*60000, number(old.get("ms"))))
-        dates = [v for v in (stamp(entry.get("firstPlayed")),stamp(row.get("firstplayed")), stamp(row.get("first_playtime")),int(number(old.get("firstPlayed")))) if MIN_DATE<=v<=now]
-        last = max(stamp(entry.get("lastPlayed")),stamp(row.get("lastplayed")),int(number(old.get("lastPlayed"))))
+        dates = [v for v in (stamp(entry.get("firstPlayed")),stamp(row.get("firstplayed")),stamp(row.get("firstplaytime")),stamp(row.get("first_playtime")),stamp(old.get("firstPlayed"))) if MIN_DATE<=v<=now]
+        last = max(stamp(entry.get("lastPlayed")),stamp(row.get("lastplayed")),stamp(old.get("lastPlayed")))
         if ms or dates or MIN_DATE<=last<=now:
             saved = {**identity,"ms":ms,"firstPlayed":min(dates,default=0),"lastPlayed":last if MIN_DATE<=last<=now else 0}
             db.execute("INSERT OR REPLACE INTO lifetime VALUES(?,?)",(identity["key"],json.dumps(saved,ensure_ascii=False)))

@@ -8,10 +8,11 @@ import {readActivity} from "./activityTracker";
 import {loadAchievements} from "./achievements";
 import {withRequestTimeout} from "./requestDeadline";
 import {yourPlaytimeMinutes} from "./playtime";
-import {completedKey,gameSource,sourceLabel,completionDates,collectInBatches,validateCompleted,type CompletedEntry} from "./completedCore";
+import {completedKey,gameSource,sourceLabel,completionDates,firstPlayedEvidence,collectInBatches,validateCompleted,type CompletedEntry} from "./completedCore";
 type Reply={ok:boolean;entries?:CompletedEntry[];reason?:string};
 const load=callable<[string],Reply>("get_completed_games");
 const save=callable<[string,CompletedEntry[]],Reply>("save_completed_games");
+const backfill=callable<[string,Pick<CompletedEntry,"key"|"firstPlayed"|"firstPlayedSource">[]],Reply>("backfill_completed_dates");
 export function useCompleted(account:string){
  const [state,setState]=useState<{account:string;entries:CompletedEntry[];ready:boolean;error?:string}>({account:"",entries:[],ready:false});
  const lock=useRef(false);
@@ -22,7 +23,13 @@ export function useCompleted(account:string){
   lock.current=true;
   try{const r=await save(account,rows);if(!r.ok||!r.entries)throw Error(r.reason||"Unable to save completed games.");if(getActiveUserId()===account)setState({account,entries:r.entries,ready:true});}finally{lock.current=false;}
  }
- return {ready,entries,error:state.account===account?state.error:undefined,persist};
+ async function fillDates(rows:Pick<CompletedEntry,"key"|"firstPlayed"|"firstPlayedSource">[]){
+  if(!rows.length||!ready||lock.current||getActiveUserId()!==account)return;
+  lock.current=true;
+  try{const r=await backfill(account,rows);if(r.ok&&r.entries&&getActiveUserId()===account)setState({account,entries:r.entries,ready:true});}
+  finally{lock.current=false;}
+ }
+ return {ready,entries,error:state.account===account?state.error:undefined,persist,fillDates};
 }
 export function makeCompleted(g:LibraryGame,account:string,shortcut?:number):CompletedEntry{
  const e:CompletedEntry={key:completedKey(g),source:gameSource(g),gameId:g.id,title:g.title,playtime:yourPlaytimeMinutes(account,g,shortcut),hltb:null,unlocked:g.achievementsUnlocked??null,total:g.achievementsTotal??null,...completionDates([g.firstPlayed],[g.lastPlayed])};
@@ -33,7 +40,7 @@ export function makeCompleted(g:LibraryGame,account:string,shortcut?:number):Com
 type HltbReply={status:string;data?:{main:number|null;extras:number|null;completionist:number|null}};
 const requestHltb=callable<[number,string],HltbReply>("get_hltb");
 const requestExternal=callable<[string,string,string],{ach?:{status:string;unlocked?:number;total?:number}}>("get_external_details");
-const completionHistory=(account:string)=>withRequestTimeout(readActivity(account,0,Date.now()+1),5500).catch(()=>undefined);
+const completionHistory=(account:string)=>withRequestTimeout(readActivity(account,0,Date.now()+1,true),5500).catch(()=>undefined);
 export async function collectCompleted(g:LibraryGame,account:string,shortcut?:number,sharedHistory?:ReturnType<typeof completionHistory>):Promise<CompletedEntry>{
  const entry=makeCompleted(g,account,shortcut);
  const native=window as any;
@@ -49,6 +56,7 @@ export async function collectCompleted(g:LibraryGame,account:string,shortcut?:nu
  const lives=history?.lifetime.filter(x=>x.key===entry.key)??[];
  const sessions=history?.rows.filter(x=>x.key===entry.key)??[];
  Object.assign(entry,completionDates([g.firstPlayed,...lives.map(x=>x.firstPlayed)],[g.lastPlayed,...lives.map(x=>x.lastPlayed),...sessions.map(x=>x.start)]));
+ Object.assign(entry,firstPlayedEvidence(entry.completed,[g.firstPlayed,...lives.map(x=>x.firstPlayed)],sessions.map(x=>x.start),ach&&"firstUnlocked" in ach?ach.firstUnlocked:undefined));
  const mins=Math.max(entry.playtime??-1,...lives.map(x=>x.ms/60000),sessions.length?sessions.reduce((sum,s)=>sum+s.spans.reduce((n,[a,b])=>n+b-a,0),0)/60000:-1);
  entry.playtime=mins>=0?mins:null;
  const hours=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x*60:null;
@@ -66,12 +74,35 @@ export async function collectCompletedBatch(games:{game:LibraryGame;shortcut?:nu
   return entry;
  },onProgress);
 }
+/** Backfill only missing dates (or upgrade a labelled fallback to an exact one).
+ * One account-scoped history read, then bounded native achievement requests. */
+export async function collectMissingFirstDates(entries:CompletedEntry[],games:Map<string,LibraryGame>,account:string){
+ const history=await completionHistory(account);
+ const native=window as any;
+ const todo=entries.filter(e=>!e.firstPlayed||e.firstPlayedSource);
+ const result=await collectInBatches(todo,async e=>{
+  if(getActiveUserId()!==account)throw Error("Steam account changed");
+  const lives=history?.lifetime.filter(x=>x.key===e.key)??[];
+  const sessions=history?.rows.filter(x=>x.key===e.key)??[];
+  const exact=[games.get(e.key)?.firstPlayed,...lives.map(x=>x.firstPlayed)];
+  const initial=firstPlayedEvidence(e.completed,exact,sessions.map(x=>x.start),undefined);
+  if(e.firstPlayed&&initial.firstPlayedSource)return null;
+  let achievement:number|undefined;
+  if((!initial.firstPlayed||initial.firstPlayedSource)&&!e.firstPlayed&&e.source==="steam"){
+   const a=await withRequestTimeout(loadAchievements(e.gameId,native.SteamClient,native.appDetailsStore),5500).catch(()=>undefined);
+   achievement=a?.firstUnlocked;
+  }
+  const found=firstPlayedEvidence(e.completed,exact,sessions.map(x=>x.start),achievement);
+  return found.firstPlayed?{key:e.key,...found}:null;
+ },()=>{});
+ return result.filter((r):r is NonNullable<typeof r>=>r!==null);
+}
 export function savedGame(e:CompletedEntry):LibraryGame{
  return {id:e.gameId,title:e.title,provider:e.source==="gog"||e.source==="epic"?e.source:undefined,providerId:e.providerId,nonSteam:e.source!=="steam",installed:false,favorite:false,lastPlayed:0,playtimeMinutes:e.playtime??0,playtimeKnown:e.playtime!==null,poster:e.poster};
 }
 export const completedHours=(minutes:number|null)=>minutes===null?"—":(minutes/60).toFixed(1)+" h";
 export function CompletedData({entry:e}:{entry:CompletedEntry}){
- return <span className="morph-completed-data"><span className="morph-completed-title"><strong>{e.title}</strong><small>{sourceLabel(e.source)}</small></span><span className="morph-completed-times"><span><small>YOUR PLAYTIME</small><strong>{completedHours(e.playtime)}</strong></span><span><small>HLTB MAIN STORY</small><b>{completedHours(e.hltb)}</b></span></span><span className="morph-completed-ach"><MdEmojiEvents/>{e.unlocked===null||e.total===null?"Achievements unavailable":e.unlocked+" / "+e.total+" achievements"}</span><span className="morph-completed-dates"><span>First played <b>{e.firstPlayed||"—"}</b></span><span>Completed <b>{e.completed||"—"}</b></span></span></span>;
+ return <span className="morph-completed-data"><span className="morph-completed-title"><strong>{e.title}</strong><small>{sourceLabel(e.source)}</small></span><span className="morph-completed-times"><span><small>YOUR PLAYTIME</small><strong>{completedHours(e.playtime)}</strong></span><span><small>HLTB MAIN STORY</small><b>{completedHours(e.hltb)}</b></span></span><span className="morph-completed-ach"><MdEmojiEvents/>{e.unlocked===null||e.total===null?"Achievements unavailable":e.unlocked+" / "+e.total+" achievements"}</span><span className="morph-completed-dates"><span>{e.firstPlayedSource==="achievement"?"First achievement":e.firstPlayedSource==="recorded"?"First recorded":"First played"} <b>{e.firstPlayed||"—"}</b></span><span>Completed <b>{e.completed||"—"}</b></span></span></span>;
 }
 export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:CompletedEntry;game?:LibraryGame;change:(e:CompletedEntry)=>void;fetchMetadata:boolean}){
  const meta=useMetadata(fetchMetadata?game:undefined);
@@ -89,7 +120,7 @@ export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:Com
    return next;
   });
  },[meta.hltb,meta.ach,fetchMetadata]);
- const update=(k:keyof CompletedEntry,v:string|number|null)=>{touched.current.add(k);setEntry(old=>({...old,[k]:v}));};
+ const update=(k:keyof CompletedEntry,v:string|number|null)=>{touched.current.add(k);setEntry(old=>({...old,[k]:v,...(k==="firstPlayed"?{firstPlayedSource:undefined}:{})}));};
  const num=(k:"playtime"|"hltb"|"hltbExtras"|"hltbCompletionist"|"unlocked"|"total",v:string,scale=1)=>{setRaw(old=>({...old,[k]:v}));update(k,v.trim()===""?null:Number(v)*scale);};
  return <div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:"56vh",overflowY:"auto",padding:"4px"}}>
    <div>{initial.title} · {sourceLabel(initial.source)}</div>

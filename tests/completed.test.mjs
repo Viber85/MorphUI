@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap,completedPickerMove,toggleCompletedSelection,completionPickerResults,appendCompletedBatch,collectInBatches} from "../src/completedCore.ts";
+import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap,completedPickerMove,toggleCompletedSelection,completionPickerResults,appendCompletedBatch,collectInBatches,firstPlayedEvidence,completionAlphabetMove,limitForLetter} from "../src/completedCore.ts";
 const p=(zone,index)=>({zone,index});
 test("Completed navigation covers all tools, odd last row, rail and empty library",()=>{
  const m=(zone,index,d,n=5,tools=2)=>completedMove(p(zone,index),d,n,tools);
@@ -105,4 +105,20 @@ test("metadata collection batches bound concurrency, report progress and preserv
   active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,2));active--;return n*2;
  },n=>progress.push(n));
  assert.equal(peak,3);assert.deepEqual(progress,[3,6,7]);assert.deepEqual(out,[2,4,6,8,10,12,14]);
+});
+
+test("first played exact date wins and historical evidence is labelled and bounded by completion",()=>{
+ const a=new Date(2024,0,2,12).getTime(),b=new Date(2025,0,2,12).getTime(),c=new Date(2026,0,2,12).getTime();
+ assert.deepEqual(firstPlayedEvidence("2025-12-01",[a],[b],b),{firstPlayed:"2024-01-02",firstPlayedSource:undefined});
+ assert.deepEqual(firstPlayedEvidence("2025-12-01",[],[b,c],a),{firstPlayed:"2024-01-02",firstPlayedSource:"achievement"});
+ assert.deepEqual(firstPlayedEvidence("2025-12-01",[],[a,b],b),{firstPlayed:"2024-01-02",firstPlayedSource:"recorded"});
+ assert.equal(firstPlayedEvidence("2025-12-01",[c],[c],c).firstPlayed,"");
+});
+test("alphabet focus skips unavailable letters and can reach a late picker result",()=>{
+ assert.deepEqual(completionAlphabetMove(p("completedCard",0),"right",800,2,[1,5,26],true,5),p("letter",5));
+ assert.deepEqual(completionAlphabetMove(p("letter",5),"down",800,2,[1,5,26],true,5),p("letter",26));
+ assert.equal(completionAlphabetMove(p("letter",26),"down",800,2,[1,5,26],true,26),null);
+ assert.deepEqual(completionAlphabetMove(p("completedCard",1),"right",16,2,[1,5,26],false,1),p("letter",1));
+ assert.equal(limitForLetter(80,796),800);
+ assert.equal(limitForLetter(400,82),400);
 });
