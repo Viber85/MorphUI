@@ -6,7 +6,7 @@ test("line focus uses theme accent on current tab and directly on the rail SVG",
  assert.match(HOME_CSS,/\[data-menu-focus="line"\] \.morph-filters \.morph-tab-target\{color:var\(--morph-accent\)\}/);
  assert.match(HOME_CSS,/\[data-menu-focus="line"\] \.morph-rail \[data-morph-line-target\]>svg/);
  assert.match(HOME_CSS,/\.morph-rail-target>svg\{color:var\(--morph-accent\)\}/);
- assert.doesNotMatch(HOME_CSS,/\[data-menu-focus="line"\][^\n{]*\.morph-label\{[^}]*color:/);
+ assert.match(HOME_CSS,/\.morph-rail-target>\.morph-label\{color:var\(--morph-accent\)\}/);
  assert.match(HOME_CSS,/\[data-menu-focus="line"\] \.morph-rail \.morph-control\{background-color:transparent!important;box-shadow:none!important\}/);
 });
 test("full focus shares one definition with the Appearance preview and both menu samples",()=>{
