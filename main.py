@@ -486,6 +486,32 @@ class Plugin:
         except Exception as exc:
             return {"ok":False,"reason":str(exc)}
 
+    async def backfill_completed_hltb(self, account_id: str, candidates: list):
+        """Fill only unknown HLTB fields in the current saved snapshot.
+        Do not resurrect deleted entries or overwrite manual values."""
+        try:
+            if not isinstance(candidates, list) or len(candidates) > 10000:
+                raise ValueError("Invalid HLTB candidates")
+            by_key = {c["key"]: c for c in candidates if isinstance(c, dict) and isinstance(c.get("key"), str)}
+            rows = _read_completed(account_id)
+            changed = False
+            for i, row in enumerate(rows):
+                c = by_key.get(row["key"])
+                if not c:
+                    continue
+                updated = dict(row)
+                for field in ("hltb", "hltbExtras", "hltbCompletionist"):
+                    value = c.get(field)
+                    if row.get(field) is None and type(value) in (int, float) and 0 < value <= 100000000:
+                        updated[field] = value
+                if updated != row:
+                    _validate_completed(updated)
+                    rows[i] = updated
+                    changed = True
+            return {"ok": True, "entries": _write_completed(account_id, rows) if changed else rows}
+        except Exception as exc:
+            return {"ok": False, "reason": str(exc)}
+
     async def save_completed_games(self, account_id: str, entries: list):
         try:
             return {"ok": True, "entries": _write_completed(account_id, entries)}

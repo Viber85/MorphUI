@@ -22,6 +22,7 @@ SEARCH_PATH = "/api/search/site"
 MAX_RESPONSE = 1024 * 1024
 HIT_TTL = 7 * 86400
 MISS_TTL = 12 * 3600
+SEARCH_REVISION = 2
 TIMEOUT = 8
 _AGENT = "Mozilla/5.0 (compatible; GameLibrary/0.2; SteamOS)"
 _EDITION = re.compile(r"\b(?:deluxe|standard|ultimate|complete|enhanced|definitive|gold|edition|remastered|game of the year|goty)\b", re.I)
@@ -109,7 +110,9 @@ def _selected_result(query, items):
             continue
         quality = max(SequenceMatcher(None, wanted, candidate).ratio(),
                       SequenceMatcher(None, simple, candidate).ratio())
-        if wanted == candidate or simple == candidate:
+        if wanted == candidate:
+            quality = 1.1
+        elif simple == candidate:
             quality = 1.0
         if quality > score:
             score, best = quality, raw
@@ -183,7 +186,7 @@ class HltbService:
                 except (TypeError, ValueError):
                     timestamp = 0
                 age = now - timestamp
-                fresh = math.isfinite(age) and 0 <= age < ttl
+                fresh = math.isfinite(age) and 0 <= age < ttl and (has_data or old.get("search_revision") == SEARCH_REVISION)
                 hours = data.get("extras") if has_data else None
                 if (type(hours) not in (int, float) or
                         not math.isfinite(hours) or hours <= 0):
@@ -214,7 +217,7 @@ class HltbService:
                     age = now - float(old.get("timestamp") or 0)
                 except (TypeError, ValueError):
                     age = float("inf")
-                if 0 <= age < (HIT_TTL if old.get("data") else MISS_TTL):
+                if 0 <= age < (HIT_TTL if old.get("data") else MISS_TTL) and (old.get("data") or old.get("search_revision") == SEARCH_REVISION):
                     return {"status": "ok" if old["data"] else "unavailable",
                             "data": old.get("data"), "cached": True,
                             "expires_in": max(0, int((HIT_TTL if old["data"] else MISS_TTL)-age))}
@@ -225,6 +228,14 @@ class HltbService:
         try:
             candidates = _search(name)
             result = _selected_result(name, candidates)
+            if result is None:
+                # Preserve the edition identity in ranking while giving search
+                # a second chance with punctuation/store suffixes removed.
+                simple = re.sub(r"\s+", " ", _EDITION.sub("", name)).strip(" :-–—")
+                clean = re.sub(r"[^\w\s]", " ", simple, flags=re.UNICODE)
+                clean = re.sub(r"\s+", " ", clean).strip()
+                if clean and clean.casefold() != name.casefold():
+                    result = _selected_result(name, _search(clean))
         except (urllib.error.URLError, OSError, ValueError, RuntimeError) as error:
             if isinstance(old, dict) and old.get("query") == name and old.get("data"):
                 return {"status": "ok", "data": old["data"],
@@ -232,7 +243,7 @@ class HltbService:
             return {"status": "error", "reason": type(error).__name__}
 
         with self._lock:
-            self._cache[key] = {"query": name, "timestamp": now, "data": result}
+            self._cache[key] = {"query": name, "timestamp": time.time(), "data": result, "search_revision": SEARCH_REVISION}
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 temp = self.path.with_suffix(".tmp")

@@ -24,14 +24,14 @@ export function completedMove(p:Point,d:Direction,count:number,tools:number):Poi
  if(p.zone==="completedTools"){
   if(d==="left")return i>0?at("completedTools",i-1):at("rail",2);
   if(d==="right")return i+1<tools?at("completedTools",i+1):null;
-  if(d==="down"&&count)return at("completedCard",i===0?0:Math.min(count-1,1));
+  if(d==="down"&&count)return at("completedCard",0);
   return null;
  }
  if(p.zone!=="completedCard"||i<0||i>=count)return null;
- if(d==="left")return i%2?at("completedCard",i-1):at("rail",2);
- if(d==="right")return i%2===0&&i+1<count?at("completedCard",i+1):null;
- if(d==="up")return i>=2?at("completedCard",i-2):at("completedTools",Math.min(tools-1,i));
- return i+2<count?at("completedCard",i+2):i%2===1&&i+1<count?at("completedCard",i+1):null;
+ if(d==="left")return at("rail",2);
+ if(d==="right")return null;
+ if(d==="up")return i>0?at("completedCard",i-1):at("completedTools",0);
+ return i+1<count?at("completedCard",i+1):null;
 }
 export function validateCompleted(e:CompletedEntry):string|null{
  if(e.completed&&(!validDate(e.completed)||e.completed>localDate()))return "Enter a valid completion date (YYYY-MM-DD).";
@@ -120,7 +120,7 @@ export function completionAlphabetMove(p:Point,d:Direction,count:number,tools:nu
   if(d==="left"&&count)return at("completedCard",0);
   return null;
  }
- if(p.zone==="completedCard"&&d==="right"&&letters.length&&(picker||p.index%2===1||p.index===count-1)){
+ if(p.zone==="completedCard"&&d==="right"&&letters.length&&p.index>=0&&p.index<count){
   return at("letter",currentLetter!==null&&letters.includes(currentLetter)?currentLetter:letters[0]);
  }
  return picker?completedPickerMove(p,d,count):completedMove(p,d,count,tools);

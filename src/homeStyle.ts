@@ -528,4 +528,33 @@ export const HOME_CSS=`
 .morph-home .morph-completed-letters > span{display:flex;align-items:center;justify-content:center;opacity:.28;pointer-events:none}
 .morph-home .morph-completed-letters .morph-control{font:inherit;min-height:0;outline-offset:0;border-radius:2px}
 .morph-home .morph-completed-letters .morph-control:is(.morph-focused,.morph-completed-letter-active,:focus-visible){outline:none;color:var(--morph-accent);font-weight:700;background:transparent!important}
+
+/* Completed Games archive: one game per row, labels share the same grid.
+   Keep the picker unchanged, and let global Appearance supply the colors. */
+.morph-home .morph-completed-page:not(.morph-completed-select-page){padding:3vh 2vw 7vh 2vw;gap:0;background:var(--morph-background,#08090a)}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-header{min-height:5.5vh;margin:0 0 .7vh;flex-wrap:nowrap}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-header h1{font-size:clamp(22px,2.7vw,36px);line-height:1.15;letter-spacing:-.03em}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-tools{flex-wrap:nowrap;gap:1vw}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-button{min-height:36px;padding:6px 12px;font-size:clamp(12px,1.15vw,16px);background:transparent!important;border:1px solid rgba(255,255,255,.14)!important}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:clamp(12px,1.35vw,18px);font-variant-numeric:tabular-nums;color:var(--morph-text-secondary,#adb4bf);padding:0 0 2vh;border-bottom:1px solid rgba(255,255,255,.14)}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-summary strong{font-size:inherit;color:var(--morph-text-primary,#fff);font-weight:600}
+.morph-home .morph-completed-archive{display:flex;flex-direction:column;gap:0;padding:0 3px 4px;scroll-padding-top:42px}
+.morph-home .morph-completed-archive :is(.morph-completed-columns,.morph-completed-archive-row){display:grid;grid-template-columns:minmax(0,13fr) minmax(0,27fr) minmax(0,11fr) minmax(0,8fr) minmax(0,12fr) minmax(0,14.5fr) minmax(0,14.5fr);column-gap:8px;align-items:center;padding:0 8px;font-variant-numeric:tabular-nums;text-align:center}
+.morph-home .morph-completed-columns{flex:none;position:sticky;top:0;z-index:2;min-height:36px;background:var(--morph-background,#08090a);border-bottom:1px solid rgba(255,255,255,.2);color:var(--morph-text-secondary,#adb4bf);font-weight:500;font-size:clamp(10px,1.13vw,15px);line-height:1.12}
+.morph-home .morph-completed-columns>span:first-child{grid-column:span 2;text-align:left}
+.morph-home .morph-completed-archive .morph-completed-archive-row{height:clamp(56px,10.15vh,84px);min-height:0;flex:none;border:0;border-bottom:1px solid rgba(255,255,255,.11);border-radius:0;background:transparent!important;outline-offset:-2px;overflow:hidden}
+.morph-home .morph-completed-archive .morph-completed-archive-row:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){outline:2px solid var(--morph-accent)!important;background:var(--morph-surface,#161719)!important;border-radius:4px;box-shadow:none!important}
+.morph-home .morph-completed-archive .morph-completed-art{width:100%;height:auto;max-width:none;max-height:calc(100% - 12px);aspect-ratio:16/7;border-radius:4px;font-size:clamp(13px,1.6vw,22px)}
+.morph-home .morph-completed-archive .morph-completed-title{align-items:flex-start;justify-content:center;flex-direction:column;gap:4px;min-width:0;text-align:left}
+.morph-home .morph-completed-archive .morph-completed-title strong{max-width:100%;font-size:clamp(12px,1.34vw,19px);font-weight:600;line-height:1.17;flex:none;overflow-wrap:anywhere;-webkit-line-clamp:2}
+.morph-home .morph-completed-archive .morph-completed-title small{display:flex;align-items:center;gap:4px;font-size:clamp(10px,1.04vw,14px);line-height:1.12}
+.morph-home .morph-completed-value{min-width:0;font-size:clamp(11px,1.27vw,17px);font-weight:400;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.morph-home .morph-completed-playtime{font-weight:600}
+.morph-home .morph-completed-date{display:flex;align-items:center;flex-direction:column;gap:2px;font-size:clamp(10px,1.12vw,15px)}
+.morph-home .morph-completed-date small{font-size:clamp(9px,.86vw,12px);color:var(--morph-text-secondary,#adb4bf);white-space:normal}
+.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-letters{margin-top:36px;flex-basis:clamp(20px,2.2vw,32px)}
+@media(max-width:1000px){
+ .morph-home .morph-completed-archive :is(.morph-completed-columns,.morph-completed-archive-row){column-gap:4px;padding-inline:4px;grid-template-columns:minmax(0,11fr) minmax(0,26fr) minmax(0,11fr) minmax(0,8fr) minmax(0,12fr) minmax(0,16fr) minmax(0,16fr)}
+ .morph-home .morph-completed-date{font-size:10px}
+}
 `;

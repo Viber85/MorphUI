@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {callable} from "@decky/api";
 import {TextField} from "@decky/ui";
-import {MdEmojiEvents} from "react-icons/md";
+import {SiSteam,SiEpicgames,SiGogdotcom} from "react-icons/si";
+import {FiMonitor} from "react-icons/fi";
 import {getActiveUserId,type LibraryGame} from "./steam";
 import {useMetadata} from "./metadata";
 import {readActivity} from "./activityTracker";
@@ -12,6 +13,8 @@ import {completedKey,gameSource,sourceLabel,completionDates,firstPlayedEvidence,
 type Reply={ok:boolean;entries?:CompletedEntry[];reason?:string};
 const load=callable<[string],Reply>("get_completed_games");
 const save=callable<[string,CompletedEntry[]],Reply>("save_completed_games");
+type HltbPatch=Pick<CompletedEntry,"key"|"hltb"|"hltbExtras"|"hltbCompletionist">;
+const backfillHltb=callable<[string,HltbPatch[]],Reply>("backfill_completed_hltb");
 const backfill=callable<[string,Pick<CompletedEntry,"key"|"firstPlayed"|"firstPlayedSource">[]],Reply>("backfill_completed_dates");
 export function useCompleted(account:string){
  const [state,setState]=useState<{account:string;entries:CompletedEntry[];ready:boolean;error?:string}>({account:"",entries:[],ready:false});
@@ -29,7 +32,13 @@ export function useCompleted(account:string){
   try{const r=await backfill(account,rows);if(r.ok&&r.entries&&getActiveUserId()===account)setState({account,entries:r.entries,ready:true});}
   finally{lock.current=false;}
  }
- return {ready,entries,error:state.account===account?state.error:undefined,persist,fillDates};
+ async function fillHltb(rows:HltbPatch[]){
+  if(!rows.length||!ready||lock.current||getActiveUserId()!==account)return false;
+  lock.current=true;
+  try{const r=await backfillHltb(account,rows);if(r.ok&&r.entries&&getActiveUserId()===account){setState({account,entries:r.entries,ready:true});return true;}return false;}
+  finally{lock.current=false;}
+ }
+ return {ready,entries,error:state.account===account?state.error:undefined,persist,fillDates,fillHltb};
 }
 export function makeCompleted(g:LibraryGame,account:string,shortcut?:number):CompletedEntry{
  const e:CompletedEntry={key:completedKey(g),source:gameSource(g),gameId:g.id,title:g.title,playtime:yourPlaytimeMinutes(account,g,shortcut),hltb:null,unlocked:g.achievementsUnlocked??null,total:g.achievementsTotal??null,...completionDates([g.firstPlayed],[g.lastPlayed])};
@@ -47,7 +56,7 @@ export async function collectCompleted(g:LibraryGame,account:string,shortcut?:nu
  const safe=<T,>(p:Promise<T>)=>withRequestTimeout(p,5500).catch(()=>undefined);
  const [history,hltb,ach]=await Promise.all([
   sharedHistory??completionHistory(account),
-  safe(requestHltb(g.id,g.title)),
+  withRequestTimeout(requestHltb(g.id,g.title),18000).catch(()=>undefined),
   g.provider?safe(requestExternal(g.provider,account,g.providerId||"").then(r=>{
    const a=r.ach;return a?.status==="available"?{status:"ok",achieved:a.unlocked,total:a.total}:a?.status==="none"?{status:"none",achieved:0,total:0}:undefined;
   })):safe(loadAchievements(g.id,native.SteamClient,native.appDetailsStore))
@@ -101,8 +110,22 @@ export function savedGame(e:CompletedEntry):LibraryGame{
  return {id:e.gameId,title:e.title,provider:e.source==="gog"||e.source==="epic"?e.source:undefined,providerId:e.providerId,nonSteam:e.source!=="steam",installed:false,favorite:false,lastPlayed:0,playtimeMinutes:e.playtime??0,playtimeKnown:e.playtime!==null,poster:e.poster};
 }
 export const completedHours=(minutes:number|null)=>minutes===null?"—":(minutes/60).toFixed(1)+" h";
+export function hasMissingHltb(e:CompletedEntry){
+ return e.hltb==null||e.hltbExtras==null||e.hltbCompletionist==null;
+}
+export async function collectHltbPatch(e:CompletedEntry):Promise<HltbPatch|null>{
+ const reply=await withRequestTimeout(requestHltb(e.gameId,e.title),38000).catch(()=>undefined);
+ if(reply?.status!=="ok"||!reply.data)return null;
+ const minutes=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)&&v>0?v*60:null;
+ const patch={key:e.key,hltb:e.hltb==null?minutes(reply.data.main):null,hltbExtras:e.hltbExtras==null?minutes(reply.data.extras):null,hltbCompletionist:e.hltbCompletionist==null?minutes(reply.data.completionist):null};
+ return patch.hltb!==null||patch.hltbExtras!==null||patch.hltbCompletionist!==null?patch:null;
+}
+const archiveDateFormat=new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+const archiveDate=(v:string)=>v?archiveDateFormat.format(new Date(v+"T00:00:00Z")):"—";
 export function CompletedData({entry:e}:{entry:CompletedEntry}){
- return <span className="morph-completed-data"><span className="morph-completed-title"><strong>{e.title}</strong><small>{sourceLabel(e.source)}</small></span><span className="morph-completed-times"><span><small>YOUR PLAYTIME</small><strong>{completedHours(e.playtime)}</strong></span><span><small>HLTB MAIN STORY</small><b>{completedHours(e.hltb)}</b></span></span><span className="morph-completed-ach"><MdEmojiEvents/>{e.unlocked===null||e.total===null?"Achievements unavailable":e.unlocked+" / "+e.total+" achievements"}</span><span className="morph-completed-dates"><span>{e.firstPlayedSource==="achievement"?"First achievement":e.firstPlayedSource==="recorded"?"First recorded":"First played"} <b>{e.firstPlayed||"—"}</b></span><span>Completed <b>{e.completed||"—"}</b></span></span></span>;
+ const Mark=e.source==="steam"?SiSteam:e.source==="epic"?SiEpicgames:e.source==="gog"?SiGogdotcom:FiMonitor;
+ const evidence=e.firstPlayedSource==="achievement"?"First achievement":e.firstPlayedSource==="recorded"?"First recorded":"";
+ return <><span className="morph-completed-title"><strong title={e.title}>{e.title}</strong><small><Mark/>{sourceLabel(e.source)}</small></span><span className="morph-completed-value morph-completed-playtime">{completedHours(e.playtime)}</span><span className="morph-completed-value">{completedHours(e.hltb)}</span><span className="morph-completed-value" aria-label={e.unlocked==null||e.total==null?"Achievements unavailable":e.unlocked+" of "+e.total+" achievements"}>{e.unlocked==null||e.total==null||e.total===0?"—":e.unlocked+" / "+e.total}</span><span className="morph-completed-value morph-completed-date">{archiveDate(e.firstPlayed)}{e.firstPlayed&&evidence&&<small>{evidence}</small>}</span><span className="morph-completed-value morph-completed-date">{archiveDate(e.completed)}</span></>;
 }
 export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:CompletedEntry;game?:LibraryGame;change:(e:CompletedEntry)=>void;fetchMetadata:boolean}){
  const meta=useMetadata(fetchMetadata?game:undefined);
@@ -114,8 +137,10 @@ export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:Com
   if(!fetchMetadata)return;
   setEntry(old=>{
    let next=old;
-   const fill=(k:"hltb"|"unlocked"|"total",n:number|null|undefined)=>{if(!touched.current.has(k)&&old[k]===null&&typeof n==="number"&&Number.isFinite(n)&&n>=0)next={...next,[k]:n};};
+   const fill=(k:"hltb"|"hltbExtras"|"hltbCompletionist"|"unlocked"|"total",n:number|null|undefined)=>{if(!touched.current.has(k)&&old[k]==null&&typeof n==="number"&&Number.isFinite(n)&&n>=0)next={...next,[k]:n};};
    fill("hltb",typeof meta.hltb?.data?.main==="number"?meta.hltb.data.main*60:null);
+   fill("hltbExtras",typeof meta.hltb?.data?.extras==="number"?meta.hltb.data.extras*60:null);
+   fill("hltbCompletionist",typeof meta.hltb?.data?.completionist==="number"?meta.hltb.data.completionist*60:null);
    if(meta.ach?.status==="ok"||meta.ach?.status==="none"){fill("unlocked",meta.ach.achieved);fill("total",meta.ach.total);}
    return next;
   });

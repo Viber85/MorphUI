@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap,completedPickerMove,toggleCompletedSelection,completionPickerResults,appendCompletedBatch,collectInBatches,firstPlayedEvidence,completionAlphabetMove,limitForLetter} from "../src/completedCore.ts";
 const p=(zone,index)=>({zone,index});
-test("Completed navigation covers all tools, odd last row, rail and empty library",()=>{
+test("Completed navigation covers all tools, single-column archive, rail and empty library",()=>{
  const m=(zone,index,d,n=5,tools=2)=>completedMove(p(zone,index),d,n,tools);
  assert.deepEqual(m("rail",2,"right"),p("completedTools",0));
  assert.deepEqual(m("completedTools",0,"left"),p("rail",2));
@@ -11,11 +11,12 @@ test("Completed navigation covers all tools, odd last row, rail and empty librar
  assert.deepEqual(m("rail",6,"down"),p("rail",7));
  assert.equal(m("rail",7,"down"),null);
  assert.deepEqual(m("completedTools",0,"right"),p("completedTools",1));
- assert.deepEqual(m("completedTools",1,"down"),p("completedCard",1));
- assert.deepEqual(m("completedCard",1,"up"),p("completedTools",1));
- assert.deepEqual(m("completedCard",0,"right"),p("completedCard",1));
+ assert.deepEqual(m("completedTools",1,"down"),p("completedCard",0));
+ assert.deepEqual(m("completedCard",1,"up"),p("completedCard",0));
+ assert.equal(m("completedCard",0,"right"),null);
+ assert.deepEqual(m("completedCard",0,"up"),p("completedTools",0));
  assert.deepEqual(m("completedCard",2,"left"),p("rail",2));
- assert.deepEqual(m("completedCard",1,"down"),p("completedCard",3));
+ assert.deepEqual(m("completedCard",1,"down"),p("completedCard",2));
  assert.deepEqual(m("completedCard",3,"down"),p("completedCard",4));
  assert.equal(m("completedCard",4,"right"),null);
  assert.equal(m("completedCard",4,"down"),null);
@@ -119,6 +120,8 @@ test("alphabet focus skips unavailable letters and can reach a late picker resul
  assert.deepEqual(completionAlphabetMove(p("letter",5),"down",800,2,[1,5,26],true,5),p("letter",26));
  assert.equal(completionAlphabetMove(p("letter",26),"down",800,2,[1,5,26],true,26),null);
  assert.deepEqual(completionAlphabetMove(p("completedCard",1),"right",16,2,[1,5,26],false,1),p("letter",1));
+ assert.deepEqual(completionAlphabetMove(p("completedCard",2),"right",16,2,[1,5,26],false,5),p("letter",5));
+ assert.deepEqual(completionAlphabetMove(p("completedCard",2),"left",16,2,[1,5,26],false,5),p("rail",2));
  assert.equal(limitForLetter(80,796),800);
  assert.equal(limitForLetter(400,82),400);
 });
