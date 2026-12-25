@@ -1,6 +1,6 @@
 import type {Point,Direction} from "./navigation";
 export const colorRows=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14],[16,17,18,19,20,21,22],[24,25,26,27,28,29,30],[32,33,34,35,36,37,38]];
-const leftRows=[...colorRows,[40,41,42,43],[44,45],[46,47],[48,49],[57,58]];
+const leftRows=[...colorRows,[40,41,42,43],[44],[46],[48],[57]];
 const rightRows=[[50,51],[52,53]];
 const footer=[54,55,56];
 export function appearanceMove(p:Point,d:Direction):Point|null{
@@ -12,10 +12,11 @@ export function appearanceMove(p:Point,d:Direction):Point|null{
  const align=(row:number[],from:number[],index:number)=>at(row[Math.round(from.indexOf(index)/Math.max(1,from.length-1)*(row.length-1))]);
  if(l>=0){
   const row=leftRows[l],x=row.indexOf(i);
+  if(row.length===1&&(d==="left"||d==="right"))return null;
   if(d==="left")return x>0?at(row[x-1]):rail(5);
   if(d==="right")return x<row.length-1?at(row[x+1]):at(l<5?50:52);
   if(d==="up")return l?align(leftRows[l-1],row,i):null;
-  if(d==="down")return l+1<leftRows.length?align(leftRows[l+1],row,i):at(x===0?54:55);
+  if(d==="down")return l+1<leftRows.length?align(leftRows[l+1],row,i):at(54);
  }
  if(r>=0){
   const row=rightRows[r],x=row.indexOf(i);
