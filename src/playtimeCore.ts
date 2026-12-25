@@ -26,9 +26,10 @@ export function runningAppIds(source:unknown):Set<number>|null{
  if(!Array.isArray(source))return null;
  const ids=new Set<number>();
  for(const row of source){
-  if(!row||typeof row!=="object")continue;
-  const r=row as Record<string,unknown>;
-  const id=appId(r.appid)??appId(r.unAppID)??appId(r.appID);
+  // Steam builds may expose raw numeric IDs instead of app overview rows.
+  const r=row&&typeof row==="object"?row as Record<string,unknown>:null;
+  const id=r?appId(r.appid)??appId(r.unAppID)??appId(r.appID)??appId(r.nAppID)??eventAppId({ulGameID:r.ulGameID??r.gameid??r.gameID}):
+   appId(row)??eventAppId({ulGameID:row});
   if(id!==null)ids.add(id);
  }
  return source.length&&!ids.size?null:ids;

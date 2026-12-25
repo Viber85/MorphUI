@@ -13,6 +13,7 @@ test("canonical Steam shortcut lifetime IDs include signed and 64-bit representa
  assert.equal(runningAppIds(undefined),null);
  assert.deepEqual([...runningAppIds([{appid:String(id)},{appid:42}])],[id,42]);
  assert.deepEqual([...runningAppIds([])],[]);
+ assert.deepEqual([...runningAppIds([id|0,String(id),{gameID:((BigInt(id)<<32n)|0x02000000n).toString()},42])],[id,42]);
 });
 test("confirmed sessions count real duration and exclude long suspension gaps",()=>{
  const values=new Map();
@@ -61,8 +62,9 @@ test("runtime records ordinary non-Steam playtime from actual Steam events and r
   assert.equal(play.yourPlaytime("user",{id,nonSteam:true,playtimeMinutes:0}),"1 min");
   play.linkShortcut("user","epic","abc",id);
   assert.equal(play.yourPlaytime("user",{id:12,provider:"epic",providerId:"abc",playtimeMinutes:0},id),"1 min");
-  // Adoption without a lifetime start event (e.g. Decky reloads while playing).
-  window.SteamUIStore.RunningApps=[{appid:other}];now+=5000;tick();
+  // A manually added EXE launched directly in Steam: no MorphUI launch,
+  // provider binding, or lifetime callback; Steam reports raw shortcut IDs.
+  window.SteamUIStore.RunningApps=[other|0];now+=5000;tick();
   now+=5000;tick();
   assert.equal(play.yourPlaytime("user",{id:other,nonSteam:true,playtimeMinutes:0}),"< 1 min");
   window.SteamUIStore.RunningApps=[];now+=5000;tick();
