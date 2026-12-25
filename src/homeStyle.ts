@@ -360,11 +360,12 @@ export const HOME_CSS=`
  --grid-gap:calc(1.05cqw * var(--morph-card-gap-x,1));
  --grid-gap-y:calc(1.05cqw * var(--morph-card-gap-y,1));
  --grid-card-width:calc((88cqw - 6 * var(--grid-gap)) / 7);
+ --grid-tile-width:calc(var(--grid-card-width) * min(1,var(--morph-card-scale,1)));
  --grid-card-height:min(31vh,calc(var(--grid-card-width) / var(--morph-card-aspect,.6667) * var(--morph-card-scale,1)));
  --grid-step:calc(var(--grid-card-height) + var(--grid-gap-y))
 }
 .morph-home .morph-tile-art{height:var(--grid-card-height);max-height:none;aspect-ratio:auto;border-radius:var(--morph-card-radius,.85cqw)}
-.morph-home .morph-grid-row{align-items:stretch}
+.morph-home .morph-grid-row{align-items:stretch;grid-template-columns:repeat(7,minmax(0,var(--grid-tile-width)));justify-content:start}
 .morph-home .morph-grid-spacer{position:relative}
 .morph-home .morph-grid-row>.morph-tile{height:var(--grid-card-height);min-height:0}
 
@@ -373,6 +374,8 @@ export const HOME_CSS=`
 .morph-home[data-menu-focus="line"] .morph-filters .morph-tab-target{color:var(--morph-accent)}
 .morph-home[data-menu-focus="line"] .morph-rail [data-morph-line-target]>svg,
 .morph-home[data-menu-focus="line"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)}
+.morph-home[data-menu-focus="line"] .morph-rail [data-morph-line-target]>.morph-label,
+.morph-home[data-menu-focus="line"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>.morph-label{color:var(--morph-accent)}
 @media(prefers-reduced-motion:no-preference){
  .morph-home[data-menu-focus="line"] .morph-filters .morph-control,
  .morph-home[data-menu-focus="line"] .morph-rail .morph-control>svg{transition:color 155ms ease}
@@ -652,7 +655,7 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-preview-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;gap:6px}
 .morph-home .morph-appearance-preview-caption{display:flex;align-items:baseline;gap:6px;font-size:.88em;font-weight:600;flex:none}
 .morph-home .morph-appearance-preview-caption small{font-weight:400;color:var(--morph-text-secondary,#a8adb5)}
-.morph-home .morph-appearance-preview-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:calc(6px * var(--preview-gap-y,1)) calc(6px * var(--preview-gap-x,1));align-items:center;justify-items:center;overflow:hidden}
+.morph-home .morph-appearance-preview-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,calc((100% - 18px * var(--preview-gap-x,1)) / 4 * min(1,var(--preview-scale,1)))));grid-template-rows:repeat(2,minmax(0,1fr));gap:calc(6px * var(--preview-gap-y,1)) calc(6px * var(--preview-gap-x,1));align-items:center;justify-items:center;overflow:hidden}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-grid{grid-template-rows:minmax(0,1fr)}
 .morph-home .morph-appearance-preview-cover{position:relative;width:min(calc(94% * var(--preview-scale)),calc(15vh * var(--preview-aspect) * var(--preview-scale)));max-height:100%;aspect-ratio:var(--preview-aspect);border-radius:var(--preview-radius);background:var(--morph-surface,#161719);overflow:hidden;display:grid;place-items:center;outline:1px solid #ffffff20;outline-offset:-1px}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover{width:min(calc(94% * var(--preview-scale)),calc(23vh * var(--preview-aspect) * var(--preview-scale)))}
