@@ -4,8 +4,11 @@ import {TextField} from "@decky/ui";
 import {MdEmojiEvents} from "react-icons/md";
 import {getActiveUserId,type LibraryGame} from "./steam";
 import {useMetadata} from "./metadata";
+import {readActivity} from "./activityTracker";
+import {loadAchievements} from "./achievements";
+import {withRequestTimeout} from "./requestDeadline";
 import {yourPlaytimeMinutes} from "./playtime";
-import {completedKey,gameSource,sourceLabel,dateFromTimestamp,localDate,type CompletedEntry} from "./completedCore";
+import {completedKey,gameSource,sourceLabel,completionDates,type CompletedEntry} from "./completedCore";
 type Reply={ok:boolean;entries?:CompletedEntry[];reason?:string};
 const load=callable<[string],Reply>("get_completed_games");
 const save=callable<[string,CompletedEntry[]],Reply>("save_completed_games");
@@ -22,23 +25,49 @@ export function useCompleted(account:string){
  return {ready,entries,error:state.account===account?state.error:undefined,persist};
 }
 export function makeCompleted(g:LibraryGame,account:string,shortcut?:number):CompletedEntry{
- const e:CompletedEntry={key:completedKey(g),source:gameSource(g),gameId:g.id,title:g.title,playtime:yourPlaytimeMinutes(account,g,shortcut),hltb:null,unlocked:g.achievementsUnlocked??null,total:g.achievementsTotal??null,firstPlayed:dateFromTimestamp(g.firstPlayed),completed:localDate()};
+ const e:CompletedEntry={key:completedKey(g),source:gameSource(g),gameId:g.id,title:g.title,playtime:yourPlaytimeMinutes(account,g,shortcut),hltb:null,unlocked:g.achievementsUnlocked??null,total:g.achievementsTotal??null,...completionDates([g.firstPlayed],[g.lastPlayed])};
  if(g.providerId)e.providerId=g.providerId;
  if(g.poster&&/^https?:\/\//i.test(g.poster))e.poster=g.poster;
  return e;
+}
+type HltbReply={status:string;data?:{main:number|null;extras:number|null;completionist:number|null}};
+const requestHltb=callable<[number,string],HltbReply>("get_hltb");
+const requestExternal=callable<[string,string,string],{ach?:{status:string;unlocked?:number;total?:number}}>("get_external_details");
+export async function collectCompleted(g:LibraryGame,account:string,shortcut?:number):Promise<CompletedEntry>{
+ const entry=makeCompleted(g,account,shortcut);
+ const native=window as any;
+ const safe=<T,>(p:Promise<T>)=>withRequestTimeout(p,5500).catch(()=>undefined);
+ const [history,hltb,ach]=await Promise.all([
+  safe(readActivity(account,0,Date.now()+1)),
+  safe(requestHltb(g.id,g.title)),
+  g.provider?safe(requestExternal(g.provider,account,g.providerId||"").then(r=>{
+   const a=r.ach;return a?.status==="available"?{status:"ok",achieved:a.unlocked,total:a.total}:a?.status==="none"?{status:"none",achieved:0,total:0}:undefined;
+  })):safe(loadAchievements(g.id,native.SteamClient,native.appDetailsStore))
+ ]);
+ if(getActiveUserId()!==account)throw Error("Steam account changed");
+ const lives=history?.lifetime.filter(x=>x.key===entry.key)??[];
+ const sessions=history?.rows.filter(x=>x.key===entry.key)??[];
+ Object.assign(entry,completionDates([g.firstPlayed,...lives.map(x=>x.firstPlayed)],[g.lastPlayed,...lives.map(x=>x.lastPlayed),...sessions.map(x=>x.start)]));
+ const mins=Math.max(entry.playtime??-1,...lives.map(x=>x.ms/60000),sessions.length?sessions.reduce((sum,s)=>sum+s.spans.reduce((n,[a,b])=>n+b-a,0),0)/60000:-1);
+ entry.playtime=mins>=0?mins:null;
+ const hours=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)&&x>=0?x*60:null;
+ entry.hltb=hours(hltb?.data?.main);entry.hltbExtras=hours(hltb?.data?.extras);entry.hltbCompletionist=hours(hltb?.data?.completionist);
+ if(ach&&(ach.status==="ok"||ach.status==="none")&&typeof ach.achieved==="number"&&typeof ach.total==="number"&&Number.isInteger(ach.achieved)&&Number.isInteger(ach.total)&&ach.achieved>=0&&ach.total>=ach.achieved){entry.unlocked=ach.achieved;entry.total=ach.total;}
+ if(entry.unlocked!==null&&entry.total!==null&&entry.unlocked>entry.total){entry.unlocked=null;entry.total=null;}
+ return entry;
 }
 export function savedGame(e:CompletedEntry):LibraryGame{
  return {id:e.gameId,title:e.title,provider:e.source==="gog"||e.source==="epic"?e.source:undefined,providerId:e.providerId,nonSteam:e.source!=="steam",installed:false,favorite:false,lastPlayed:0,playtimeMinutes:e.playtime??0,playtimeKnown:e.playtime!==null,poster:e.poster};
 }
 export const completedHours=(minutes:number|null)=>minutes===null?"—":(minutes/60).toFixed(1)+" h";
 export function CompletedData({entry:e}:{entry:CompletedEntry}){
- return <span className="morph-completed-data"><span className="morph-completed-title"><strong>{e.title}</strong><small>{sourceLabel(e.source)}</small></span><span className="morph-completed-times"><span><small>YOUR PLAYTIME</small><strong>{completedHours(e.playtime)}</strong></span><span><small>HLTB MAIN STORY</small><b>{completedHours(e.hltb)}</b></span></span><span className="morph-completed-ach"><MdEmojiEvents/>{e.unlocked===null||e.total===null?"Achievements unavailable":e.unlocked+" / "+e.total+" achievements"}</span><span className="morph-completed-dates"><span>First played <b>{e.firstPlayed||"—"}</b></span><span>Completed <b>{e.completed}</b></span></span></span>;
+ return <span className="morph-completed-data"><span className="morph-completed-title"><strong>{e.title}</strong><small>{sourceLabel(e.source)}</small></span><span className="morph-completed-times"><span><small>YOUR PLAYTIME</small><strong>{completedHours(e.playtime)}</strong></span><span><small>HLTB MAIN STORY</small><b>{completedHours(e.hltb)}</b></span></span><span className="morph-completed-ach"><MdEmojiEvents/>{e.unlocked===null||e.total===null?"Achievements unavailable":e.unlocked+" / "+e.total+" achievements"}</span><span className="morph-completed-dates"><span>First played <b>{e.firstPlayed||"—"}</b></span><span>Completed <b>{e.completed||"—"}</b></span></span></span>;
 }
 export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:CompletedEntry;game?:LibraryGame;change:(e:CompletedEntry)=>void;fetchMetadata:boolean}){
  const meta=useMetadata(fetchMetadata?game:undefined);
  const [entry,setEntry]=useState(initial);
  const touched=useRef(new Set<keyof CompletedEntry>());
- const [raw,setRaw]=useState<Partial<Record<"playtime"|"hltb"|"unlocked"|"total",string>>>({});
+ const [raw,setRaw]=useState<Partial<Record<"playtime"|"hltb"|"hltbExtras"|"hltbCompletionist"|"unlocked"|"total",string>>>({});
  useEffect(()=>{change(entry)},[entry]);
  useEffect(()=>{
   if(!fetchMetadata)return;
@@ -55,9 +84,11 @@ export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:Com
  return <div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:"56vh",overflowY:"auto",padding:"4px"}}>
    <div>{initial.title} · {sourceLabel(initial.source)}</div>
    <TextField label="First played (YYYY-MM-DD, optional)" value={entry.firstPlayed} onChange={e=>update("firstPlayed",e.target.value)}/>
-   <TextField label="Completed (YYYY-MM-DD)" value={entry.completed} onChange={e=>update("completed",e.target.value)}/>
-   <TextField label="Your playtime (hours)" value={raw.playtime??(entry.playtime===null?"":String(entry.playtime/60))} onChange={e=>num("playtime",e.target.value,60)}/>
-   <TextField label="HLTB Main Story (hours)" value={raw.hltb??(entry.hltb===null?"":String(entry.hltb/60))} onChange={e=>num("hltb",e.target.value,60)}/>
+   <TextField label="Completed (YYYY-MM-DD, optional)" value={entry.completed} onChange={e=>update("completed",e.target.value)}/>
+   <TextField label="Your playtime (hours)" value={raw.playtime??(entry.playtime===null?"":(entry.playtime/60).toFixed(1))} onChange={e=>num("playtime",e.target.value,60)}/>
+   <TextField label="HLTB Main Story (hours)" value={raw.hltb??(entry.hltb===null?"":(entry.hltb/60).toFixed(1))} onChange={e=>num("hltb",e.target.value,60)}/>
+   <TextField label="HLTB Main + Extras (hours)" value={raw.hltbExtras??(entry.hltbExtras==null?"":(entry.hltbExtras/60).toFixed(1))} onChange={e=>num("hltbExtras",e.target.value,60)}/>
+   <TextField label="HLTB Completionist (hours)" value={raw.hltbCompletionist??(entry.hltbCompletionist==null?"":(entry.hltbCompletionist/60).toFixed(1))} onChange={e=>num("hltbCompletionist",e.target.value,60)}/>
    <TextField label="Achievements unlocked" value={raw.unlocked??(entry.unlocked===null?"":String(entry.unlocked))} onChange={e=>num("unlocked",e.target.value,1)}/>
    <TextField label="Achievements total" value={raw.total??(entry.total===null?"":String(entry.total))} onChange={e=>num("total",e.target.value,1)}/>
    <small>Leave unknown values blank. Playtime and achievements are saved as a completion snapshot.</small>

@@ -1,7 +1,7 @@
 import type {Point,Direction} from "./navigation";
 export type GameSource="steam"|"epic"|"gog"|"nonsteam";
 export type CompletedSort="year"|"title"|"duration";
-export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;unlocked:number|null;total:number|null;firstPlayed:string;completed:string};
+export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;hltbExtras?:number|null;hltbCompletionist?:number|null;unlocked:number|null;total:number|null;firstPlayed:string;completed:string};
 type GameIdentity={id:number;provider?:string;providerId?:string;nonSteam:boolean};
 export const gameSource=(g:GameIdentity):GameSource=>g.provider==="gog"?"gog":g.provider==="epic"?"epic":g.nonSteam?"nonsteam":"steam";
 export function completedKey(g:GameIdentity){const source=gameSource(g);return source+":"+(g.provider?g.providerId??"":String(g.id>>>0));}
@@ -34,9 +34,26 @@ export function completedMove(p:Point,d:Direction,count:number,tools:number):Poi
  return i+2<count?at("completedCard",i+2):i%2===1&&i+1<count?at("completedCard",i+1):null;
 }
 export function validateCompleted(e:CompletedEntry):string|null{
- if(!validDate(e.completed)||e.completed>localDate())return "Enter a valid completion date (YYYY-MM-DD).";
- if(e.firstPlayed&&(!validDate(e.firstPlayed)||e.firstPlayed>e.completed))return "First played must be a valid date before completion.";
- if([e.playtime,e.hltb,e.unlocked,e.total].some(v=>v!==null&&(!Number.isFinite(v)||v<0)))return "Enter valid non-negative values.";
+ if(e.completed&&(!validDate(e.completed)||e.completed>localDate()))return "Enter a valid completion date (YYYY-MM-DD).";
+ if(e.firstPlayed&&(!validDate(e.firstPlayed)||(e.completed&&e.firstPlayed>e.completed)))return "First played must be a valid date before completion.";
+ if([e.playtime,e.hltb,e.hltbExtras??null,e.hltbCompletionist??null,e.unlocked,e.total].some(v=>v!==null&&(!Number.isFinite(v)||v<0)))return "Enter valid non-negative values.";
  if([e.unlocked,e.total].some(v=>v!==null&&!Number.isInteger(v))||e.unlocked!==null&&e.total!==null&&e.unlocked>e.total)return "Check achievement counts.";
  return null;
+}
+
+/** Last known launch is a completion-date proxy, not a claim about finishing the story. */
+export function completionDates(first:unknown[],last:unknown[]){
+ const starts=first.map(dateFromTimestamp).filter(Boolean).sort(),ends=last.map(dateFromTimestamp).filter(Boolean).sort();
+ const completed=ends.at(-1)??"",firstPlayed=starts[0]??"";
+ return {completed,firstPlayed:completed&&firstPlayed>completed?"":firstPlayed};
+}
+export function completionSummary(entries:CompletedEntry[]){
+ return {games:entries.length,minutes:entries.reduce((n,e)=>n+(e.playtime??0),0),known:entries.filter(e=>e.playtime!==null).length,unlocked:entries.reduce((n,e)=>n+(e.unlocked??0),0),achievementKnown:entries.some(e=>e.unlocked!==null)};
+}
+export function appendCompleted(entries:CompletedEntry[],entry:CompletedEntry){
+ return entries.some(e=>e.key===entry.key)?entries:[...entries,entry];
+}
+
+export function isControlTap(press:{x:number;y:number;moved:boolean;key:string},x:number,y:number,target:string|undefined){
+ return !press.moved&&Math.hypot(x-press.x,y-press.y)<=10&&target===press.key;
 }

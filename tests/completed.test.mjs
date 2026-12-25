@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted} from "../src/completedCore.ts";
+import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap} from "../src/completedCore.ts";
 const p=(zone,index)=>({zone,index});
 test("Completed navigation covers all tools, odd last row, rail and empty library",()=>{
  const m=(zone,index,d,n=5,tools=2)=>completedMove(p(zone,index),d,n,tools);
@@ -50,4 +50,25 @@ test("Date and achievement validation preserves unknown data",()=>{
  assert.equal(validDate("2024-02-30"),false);
  assert.ok(validateCompleted({...row,firstPlayed:"2025-01-01"}));
  assert.ok(validateCompleted({...row,unlocked:11,total:10}));
+});
+
+test("automatic completion uses latest known launch; no fabricated date",()=>{
+ const a=new Date(2024,0,2,12).getTime(),b=new Date(2025,3,7,12).getTime();
+ assert.deepEqual(completionDates([a/1000],[a,b/1000]),{firstPlayed:"2024-01-02",completed:"2025-04-07"});
+ assert.deepEqual(completionDates([a],[undefined,0]),{firstPlayed:"2024-01-02",completed:""});
+ assert.equal(completionDates([b],[a]).firstPlayed,"");
+ assert.equal(validateCompleted({completed:"",firstPlayed:"",playtime:null,hltb:null,unlocked:null,total:null}),null);
+});
+test("duplicate completion preserves original snapshot and summary ignores missing durations",()=>{
+ const a={key:"steam:1",playtime:100,unlocked:3},b={key:"steam:2",playtime:null,unlocked:null};
+ const rows=appendCompleted([a],b);
+ assert.equal(appendCompleted(rows,{...a,playtime:800}),rows);
+ assert.deepEqual(completionSummary(rows),{games:2,minutes:100,known:1,unlocked:3,achievementKnown:true});
+});
+test("taps only activate the same target, never a scroll or a dragged release",()=>{
+ const p={x:100,y:100,moved:false,key:"completedCard:1"};
+ assert.equal(isControlTap(p,104,104,"completedCard:1"),true);
+ assert.equal(isControlTap(p,104,104,"completedCard:2"),false);
+ assert.equal(isControlTap(p,100,150,"completedCard:1"),false);
+ assert.equal(isControlTap({...p,moved:true},100,100,"completedCard:1"),false);
 });

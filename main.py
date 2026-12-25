@@ -46,7 +46,7 @@ def _validate_completed(row):
     import math
     if not isinstance(row, dict):
         raise ValueError("Invalid completed game")
-    allowed = {"key","source","gameId","providerId","title","poster","playtime","hltb","unlocked","total","firstPlayed","completed"}
+    allowed = {"key","source","gameId","providerId","title","poster","playtime","hltb","hltbExtras","hltbCompletionist","unlocked","total","firstPlayed","completed"}
     if set(row) - allowed or row.get("source") not in ("steam","epic","gog","nonsteam"):
         raise ValueError("Invalid source")
     source = row["source"]
@@ -61,17 +61,20 @@ def _validate_completed(row):
         raise ValueError("Invalid game identity")
     if "poster" in row and (not isinstance(row["poster"],str) or not row["poster"].startswith(("https://","http://")) or len(row["poster"])>4096):
         raise ValueError("Invalid artwork")
-    for field in ("playtime","hltb","unlocked","total"):
+    for field in ("playtime","hltb","hltbExtras","hltbCompletionist","unlocked","total"):
         value = row.get(field)
         if value is not None and (type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=100000000 or field in ("unlocked","total") and int(value)!=value):
             raise ValueError("Invalid game statistics")
     if row.get("unlocked") is not None and row.get("total") is not None and row["unlocked"]>row["total"]:
         raise ValueError("Invalid achievement counts")
-    completed = date.fromisoformat(row["completed"])
-    if completed.isoformat()!=row["completed"] or completed>date.today():
+    raw_completed = row.get("completed")
+    if not isinstance(raw_completed,str):
+        raise ValueError("Invalid completion date")
+    completed = date.fromisoformat(raw_completed) if raw_completed else None
+    if completed and (completed.isoformat()!=raw_completed or completed>date.today()):
         raise ValueError("Invalid completion date")
     first = row.get("firstPlayed","")
-    if first and (date.fromisoformat(first).isoformat()!=first or date.fromisoformat(first)>completed):
+    if first and (date.fromisoformat(first).isoformat()!=first or completed and date.fromisoformat(first)>completed):
         raise ValueError("Invalid first played date")
     return row
 

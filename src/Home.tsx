@@ -1,7 +1,7 @@
 import {ActivityPage,ActivityDates,useActivity,filterLabel,duration} from "./GameActivity";
 import {activityMove,activityRange,periods,sources,sessionDuration,type Period,type SourceFilter,type ActivityIdentity,type ActivitySession} from "./activityCore";
-import {CompletedData,CompletedEditor,makeCompleted,savedGame,useCompleted} from "./CompletedGames";
-import {completedKey,completedMove,sortCompleted,sourceLabel,gameSource,validateCompleted,type CompletedSort,type CompletedEntry} from "./completedCore";
+import {CompletedData,CompletedEditor,collectCompleted,completedHours,savedGame,useCompleted} from "./CompletedGames";
+import {completedKey,completedMove,sortCompleted,sourceLabel,gameSource,validateCompleted,appendCompleted,completionSummary,isControlTap,type CompletedSort,type CompletedEntry} from "./completedCore";
 import {linkShortcut,trackShortcut,subscribePlaytime,yourPlaytime} from "./playtime";
 import {openDownloadOptions} from "./DownloadOptions";
 import {carouselGames} from "./carousel";
@@ -124,6 +124,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const tabManagerFirst=useRef<HTMLDivElement|null>(null);
  const account=getActiveUserId()||"";
  const completedStore=useCompleted(account);
+ const addingCompleted=useRef(false),completedDialog=useRef(false);
+ const [completedPending,setCompletedPending]=useState(false);
+ const completedTouchActions=useRef(new Map<string,()=>void>());
+ completedTouchActions.current.clear();
+ const completedView=useRef(false);completedView.current=completedOpen&&completedPicker;
  const [tabsReady,setTabsReady]=useState(false);
  useEffect(()=>{let live=true;setTabsReady(false);setTabDefs(DEFAULT_LIBRARY_TABS);if(account)void callable<[string],{ok:boolean;tabs?:LibraryTab[]}>("get_library_tabs")(account).then(v=>{if(live&&v.ok&&v.tabs?.length){setTabDefs(v.tabs);setTabsReady(true);}}).catch(()=>{});return()=>{live=false;};},[account]);
  const saveTabs=async(next:LibraryTab[])=>{if(!tabsReady||!account)throw Error("Tab settings unavailable");const v=await callable<[string,LibraryTab[]],{ok:boolean;tabs?:LibraryTab[];reason?:string}>("save_library_tabs")(account,next);if(!v.ok||!v.tabs)throw Error(v.reason||"Unable to save tabs");setTabDefs(v.tabs);};
@@ -278,7 +283,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   for(const g of games){
    const b=g.nonSteam&&!g.provider&&bindings?.account===account?bindings.items[g.id>>>0]:undefined;
    const linked=b?externalGames.find(x=>x.provider===b[0]&&x.providerId===b[1]):undefined;
-   const resolved:LibraryGame=linked?{...linked,playtimeMinutes:g.playtimeMinutes,playtimeKnown:g.playtimeKnown,firstPlayed:g.firstPlayed,poster:g.poster||linked.poster}:b&&(b[0]==="gog"||b[0]==="epic")?{...g,provider:b[0],providerId:b[1]}:g;
+   const resolved:LibraryGame=linked?{...linked,playtimeMinutes:g.playtimeMinutes,playtimeKnown:g.playtimeKnown,firstPlayed:g.firstPlayed,lastPlayed:g.lastPlayed,poster:g.poster||linked.poster}:b&&(b[0]==="gog"||b[0]==="epic")?{...g,provider:b[0],providerId:b[1]}:g;
    const key=completedKey(resolved);
    if(!map.has(key)||linked)map.set(key,resolved);
   }
@@ -289,28 +294,42 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const pickerPage=Math.min(completedPage,pickerPages-1);
  const pickerRows=pickable.slice(pickerPage*18,pickerPage*18+18);
  const completedCount=completedPicker?pickerRows.length:completedEntries.length;
+ const completedStats=completionSummary(completedEntries);
  useEffect(()=>{if(completedOpen&&focus.zone==="completedCard"&&focus.index>=completedCount)setRequest({zone:"completedTools",index:0});},[completedOpen,completedCount,focus.zone,focus.index]);
  const openCompleted=()=>{setActivityOpen(false);setMorphOpen(false);setDownloadsOpen(false);setSortOrigin(null);setCompletedPicker(false);setCompletedOpen(true);setRequest({zone:"completedTools",index:0});};
  const closeCompleted=()=>{if(completedPicker){setCompletedPicker(false);setRequest({zone:"completedTools",index:0});}else{setCompletedOpen(false);setRequest({zone:"rail",index:2});}};
  const openCompletedPicker=()=>{if(!completedStore.ready){toaster.toast({title:"MorphUI",body:completedStore.error||"Completed games storage is not ready."});return;}setCompletedQuery("");setCompletedPage(0);setCompletedPicker(true);setRequest({zone:"completedTools",index:0});};
- const searchCompleted=()=>{let term=completedQuery;const close=()=>{modal.Close();setRequest({zone:"completedTools",index:0});};const modal=showModal(<ConfirmModal strTitle="Find a completed game" strOKButtonText="Search" onOK={()=>{setCompletedQuery(term.trim());setCompletedPage(0);close();}} onCancel={close}><SearchField initial={completedQuery} change={v=>{term=v;}}/></ConfirmModal>);};
- const editCompleted=(game:LibraryGame,existing?:CompletedEntry,origin:Point={zone:"completedTools",index:0})=>{
-  if(!completedStore.ready)return;
-  const shortcut=game.provider&&bindings?.account===account?Object.entries(bindings.items).find(([,v])=>v[0]===game.provider&&v[1]===game.providerId)?.[0]:undefined;
-  if(shortcut&&game.provider&&game.providerId)linkShortcut(account,game.provider,game.providerId,Number(shortcut));
-  let current=existing??makeCompleted(game,account,shortcut?Number(shortcut):undefined);
+ const searchCompleted=()=>{completedDialog.current=true;let term=completedQuery;const close=()=>{completedDialog.current=false;modal.Close();setRequest({zone:"completedTools",index:0});};const modal=showModal(<ConfirmModal strTitle="Find a completed game" strOKButtonText="Search" onOK={()=>{setCompletedQuery(term.trim());setCompletedPage(0);close();}} onCancel={close}><SearchField initial={completedQuery} change={v=>{term=v;}}/></ConfirmModal>);};
+ const addCompleted=async(game:LibraryGame)=>{
+  if(!completedStore.ready||addingCompleted.current||completedStore.entries.some(e=>e.key===completedKey(game)))return;
+  addingCompleted.current=true;setCompletedPending(true);
+  try{
+   const shortcut=game.provider&&bindings?.account===account?Object.entries(bindings.items).find(([,v])=>v[0]===game.provider&&v[1]===game.providerId)?.[0]:undefined;
+   if(shortcut&&game.provider&&game.providerId)linkShortcut(account,game.provider,game.providerId,Number(shortcut));
+   const entry=await collectCompleted(game,account,shortcut?Number(shortcut):undefined);
+   const error=validateCompleted(entry);if(error)throw Error(error);
+   await completedStore.persist(appendCompleted(completedStore.entries,entry));
+   toaster.toast({title:"Completed games",body:game.title+" added to Completed Games"});
+   if(completedView.current){setCompletedPicker(false);setRequest({zone:"completedTools",index:0});}
+  }catch(e){toaster.toast({title:"Completed games",body:String(e)});}
+  finally{addingCompleted.current=false;setCompletedPending(false);}
+ };
+ const editCompleted=(game:LibraryGame,existing:CompletedEntry,origin:Point={zone:"completedTools",index:0})=>{
+  if(!completedStore.ready||addingCompleted.current)return;
+  completedDialog.current=true;
+  let current=existing;
   let pending=false;
-  const close=()=>{modal.Close();setRequest(origin);};
+  const close=()=>{completedDialog.current=false;modal.Close();setRequest(origin);};
   const save=async()=>{
    if(pending)return;
    const error=validateCompleted(current);if(error){toaster.toast({title:"Completed games",body:error});return;}
    pending=true;
-   try{await completedStore.persist([...completedStore.entries.filter(e=>e.key!==current.key),current]);modal.Close();setCompletedPicker(false);setRequest({zone:"completedTools",index:0});}
+   try{await completedStore.persist([...completedStore.entries.filter(e=>e.key!==current.key),current]);completedDialog.current=false;modal.Close();setCompletedPicker(false);setRequest({zone:"completedTools",index:0});}
    catch(e){toaster.toast({title:"Completed games",body:String(e)});}finally{pending=false;}
   };
-  const remove=async()=>{if(pending||!existing)return;pending=true;try{await completedStore.persist(completedStore.entries.filter(e=>e.key!==existing.key));modal.Close();setRequest({zone:"completedTools",index:0});}catch(e){toaster.toast({title:"Completed games",body:String(e)});}finally{pending=false;}};
-  const modal=showModal(<ConfirmModal strTitle={existing?"Edit completed game":"Add completed game"} strOKButtonText="Save" onOK={()=>void save()} onCancel={close}>
-   <CompletedEditor initial={current} game={game} change={e=>{current=e;}} fetchMetadata={!existing}/>
+  const remove=async()=>{if(pending||!existing)return;pending=true;try{await completedStore.persist(completedStore.entries.filter(e=>e.key!==existing.key));completedDialog.current=false;modal.Close();setRequest({zone:"completedTools",index:0});}catch(e){toaster.toast({title:"Completed games",body:String(e)});}finally{pending=false;}};
+  const modal=showModal(<ConfirmModal strTitle="Edit details" strOKButtonText="Save" onOK={()=>void save()} onCancel={close}>
+   <CompletedEditor initial={current} game={game} change={e=>{current=e;}} fetchMetadata={false}/>
    {existing&&<Focusable style={{padding:10,color:"#f88"}} onActivate={()=>{const confirm=showModal(<ConfirmModal strTitle="Remove from completed games?" strOKButtonText="Remove" onOK={()=>{confirm.Close();void remove();}} onCancel={()=>confirm.Close()}>The game itself will not be deleted.</ConfirmModal>);}}>Remove entry</Focusable>}
   </ConfirmModal>);
  };
@@ -414,47 +433,61 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const el=root.current;if(!el)return;
   const doc=el.ownerDocument,win=doc.defaultView;if(!win)return;
   const inside=(r:DOMRect,x:number,y:number)=>x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
-  const hit=(x:number,y:number)=>{
+  type Hit={key:string;index:number;viewport:HTMLElement;vertical:boolean};
+  const hit=(x:number,y:number):Hit|null=>{
    if(!el.isConnected||!inside(el.getBoundingClientRect(),x,y)||el.querySelector(".morph-sort-layer"))return null;
+   const page=el.querySelector<HTMLElement>(".morph-completed-page");
+   if(page){
+    if(completedDialog.current)return null;
+    const grid=page.querySelector<HTMLElement>(".morph-completed-grid");
+    const rail=el.querySelector<HTMLElement>(".morph-rail");
+    if(!inside(page.getBoundingClientRect(),x,y)&&(!rail||!inside(rail.getBoundingClientRect(),x,y)))return null;
+    for(const node of [...page.querySelectorAll<HTMLElement>("[data-morph-zone]"),...(rail?.querySelectorAll<HTMLElement>("[data-morph-zone]")??[])]){
+     const zone=node.dataset.morphZone,index=Number(node.dataset.morphIndex);
+     if(zone==="completedCard"&&(!grid||!inside(grid.getBoundingClientRect(),x,y)))continue;
+     if(inside(node.getBoundingClientRect(),x,y))return {key:zone+":"+index,index,viewport:zone==="completedCard"&&grid?grid:page,vertical:true};
+    }
+    // Consume empty space too; Steam must not receive taps beneath this page.
+    return {key:"blank",index:-1,viewport:grid&&inside(grid.getBoundingClientRect(),x,y)?grid:page,vertical:true};
+   }
    const viewport=el.querySelector<HTMLElement>(".morph-tab-viewport");
    if(!viewport||!inside(viewport.getBoundingClientRect(),x,y))return null;
    for(const node of viewport.querySelectorAll<HTMLElement>('[data-morph-zone="filter"]')){
-    if(inside(node.getBoundingClientRect(),x,y))return {index:Number(node.dataset.morphIndex),viewport};
+    if(inside(node.getBoundingClientRect(),x,y))return {key:"tab:"+node.dataset.morphIndex,index:Number(node.dataset.morphIndex),viewport,vertical:false};
    }
    return null;
   };
-  let press:{id:number;x:number;y:number;scroll:number;index:number;viewport:HTMLElement;moved:boolean}|null=null;
+  const action=(h:Hit)=>{if(h.vertical)completedTouchActions.current.get(h.key)?.();else tabTapAction.current(h.index);};
+  let press:{id:number;x:number;y:number;scroll:number;hit:Hit;moved:boolean}|null=null;
   let last:{x:number;y:number;at:number}|null=null;
   const stop=(e:Event)=>{if(e.cancelable)e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();};
   const recent=(x:number,y:number)=>!!last&&performance.now()-last.at<650&&Math.hypot(x-last.x,y-last.y)<32;
   const begin=(id:number,x:number,y:number)=>{
-   const tab=hit(x,y);if(!tab)return false;
-   press={id,x,y,scroll:tab.viewport.scrollLeft,index:tab.index,viewport:tab.viewport,moved:false};return true;
+   const h=hit(x,y);if(!h)return false;
+   press={id,x,y,scroll:h.vertical?h.viewport.scrollTop:h.viewport.scrollLeft,hit:h,moved:false};return true;
   };
   const move=(id:number,x:number,y:number)=>{
    if(!press||press.id!==id)return false;
    if(Math.hypot(x-press.x,y-press.y)>10)press.moved=true;
-   if(press.moved)press.viewport.scrollLeft=press.scroll+press.x-x;
+   if(press.moved){const h=press.hit;if(h.vertical)h.viewport.scrollTop=press.scroll+press.y-y;else h.viewport.scrollLeft=press.scroll+press.x-x;}
    return true;
   };
   const finish=(id:number,x:number,y:number)=>{
    if(!press||press.id!==id)return false;
    const state=press;press=null;last={x,y,at:performance.now()};
-   if(!state.moved&&Math.hypot(x-state.x,y-state.y)<=10&&hit(x,y)?.index===state.index)tabTapAction.current(state.index);
+   if(isControlTap({...state,key:state.hit.key},x,y,hit(x,y)?.key))action(state.hit);
    return true;
   };
-  // Handle real touch events first as Steam may synthesize a click against
-  // its own header. Prevent the compatibility mouse event at touchstart.
-  const touchStart=(e:TouchEvent)=>{const t=e.changedTouches[0];if(!t)return;if(press&&press.id===-1&&hit(t.clientX,t.clientY)){stop(e);return;}if(e.touches.length===1&&begin(t.identifier,t.clientX,t.clientY))stop(e);};
+  const touchStart=(e:TouchEvent)=>{const t=e.changedTouches[0];if(!t)return;if(e.touches.length===1&&begin(t.identifier,t.clientX,t.clientY))stop(e);};
   const touchMove=(e:TouchEvent)=>{for(const t of Array.from(e.changedTouches))if(move(t.identifier,t.clientX,t.clientY)){stop(e);break;}};
   const touchEnd=(e:TouchEvent)=>{for(const t of Array.from(e.changedTouches))if(finish(t.identifier,t.clientX,t.clientY)||recent(t.clientX,t.clientY)){stop(e);break;}};
   const touchCancel=(e:TouchEvent)=>{if(press){press=null;stop(e);}};
-  const down=(e:PointerEvent)=>{if(!e.isPrimary||e.button!==0)return;if(e.pointerType==="touch"){if(hit(e.clientX,e.clientY))stop(e);return;}if(begin(-1,e.clientX,e.clientY))stop(e);};
-  const motion=(e:PointerEvent)=>{if(e.pointerType!=="touch"&&move(-1,e.clientX,e.clientY))stop(e);};
-  const up=(e:PointerEvent)=>{if(e.pointerType!=="touch"&&finish(-1,e.clientX,e.clientY))stop(e);};
+  const down=(e:PointerEvent)=>{if(!e.isPrimary||e.button!==0)return;if(begin(-1,e.clientX,e.clientY))stop(e);};
+  const motion=(e:PointerEvent)=>{if(move(-1,e.clientX,e.clientY))stop(e);};
+  const up=(e:PointerEvent)=>{if(finish(-1,e.clientX,e.clientY)||recent(e.clientX,e.clientY)||press&&!!hit(e.clientX,e.clientY))stop(e);};
   const mouse=(e:MouseEvent)=>{if(hit(e.clientX,e.clientY)||recent(e.clientX,e.clientY))stop(e);};
-  const click=(e:MouseEvent)=>{if(recent(e.clientX,e.clientY)){stop(e);return;}const tab=hit(e.clientX,e.clientY);if(tab){stop(e);tabTapAction.current(tab.index);}};
-  const cancel=()=>{press=null;};
+  const click=(e:MouseEvent)=>{if(recent(e.clientX,e.clientY)){stop(e);return;}const h=hit(e.clientX,e.clientY);if(h){stop(e);action(h);}};
+  const cancel=()=>{if(press?.id===-1)press=null;};
   const listeners:[string,EventListener][]=[
    ["touchstart",touchStart as EventListener],["touchmove",touchMove as EventListener],["touchend",touchEnd as EventListener],["touchcancel",touchCancel as EventListener],
    ["pointerdown",down as EventListener],["pointermove",motion as EventListener],["pointerup",up as EventListener],["pointercancel",cancel],
@@ -600,8 +633,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(!appId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
   if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:getNativeGameMenuDiagnostic()});
  }
- const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
-  <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(p.zone==="filter"&&(focus.zone==="filter"?p.index===focus.index:extra==="morph-active")?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
+ const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>{
+  if(completedOpen&&(p.zone==="completedCard"||p.zone==="completedTools"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(p.zone==="rail"&&p.index!==2)setCompletedOpen(false);setFocus(p);onFocus?.();activate();});
+  return <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(p.zone==="filter"&&(focus.zone==="filter"?p.index===focus.index:extra==="morph-active")?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!activityOpen&&!completedOpen&&!downloadsOpen&&!morphOpen)activate();
@@ -619,7 +653,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
   onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
   onCancelButton={activityOpen?e=>{e.preventDefault();e.stopPropagation();closeActivity();}:completedOpen?e=>{e.preventDefault();e.stopPropagation();closeCompleted();}:downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});else if(grid)home();else enterGrid(tab,true);}:undefined}
-  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="filter"&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Completed","Activity","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
+  onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="filter"&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Completed","Activity","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>;
+ };
  useEffect(()=>{
   const el=root.current;if(!el)return;
   const handler=(event:Event)=>{
@@ -872,7 +907,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <span key={letter}>{letter}</span>)}</div></div>}
   {activityOpen&&<ActivityPage a={activity} control={control} selectPeriod={selectActivityPeriod} customDates={customActivityDates} selectSource={selectActivitySource} sessionDetails={activitySessionDetails} art={activityArt} completedReady={completedStore.ready} status={<div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div>}/>}
   {completedOpen&&<section className="morph-integration-page morph-completed-page" aria-label="Completed games">
-    <header className="morph-completed-header"><h1>{completedPicker?"Add completed game":"Completed games"} <small>{completedPicker?pickable.length:completedEntries.length} games</small></h1>
+    <header className="morph-completed-header"><h1>{completedPicker?"Add completed game":"Completed games"} <small>{completedPicker?pickable.length:completedEntries.length} {(completedPicker?pickable.length:completedEntries.length)===1?"game":"games"}</small></h1>
      <div className="morph-completed-tools">
       {completedPicker?<>
        {control({zone:"completedTools",index:0},<><MdSearch/>{completedQuery||"Search"}</>,searchCompleted,"Search games","morph-completed-button")}
@@ -884,15 +919,17 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
       </>}
      </div>
     </header>
-    {!completedStore.ready?<p role="status">{completedStore.error||"Loading completed games…"}</p>:completedCount===0?<p>{completedPicker?"No matching games.":"No completed games. Add a game you have finished."}</p>:<div className={"morph-completed-grid"+(completedPicker?" morph-completed-picker":"")} key={completedPicker?"picker"+pickerPage:"completed"+completedSort}>
-      {completedPicker?pickerRows.map((g,i)=>control({zone:"completedCard",index:i},<><span className="morph-completed-art"><Asset key={completedKey(g)} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/></span><span className="morph-completed-picker-title"><strong>{g.title}</strong><small>{sourceLabel(gameSource(g))}</small></span></>,()=>editCompleted(g,undefined,{zone:"completedCard",index:i}),g.title,"morph-completed-card")):
+    {!completedPicker&&completedStore.ready&&<div className="morph-completed-summary"><div><small>Completed games</small><strong>{completedStats.games}</strong></div><div><small>Total playtime</small><strong>{completedStats.known?completedHours(completedStats.minutes):"—"}</strong></div><div><small>Achievements unlocked</small><strong>{completedStats.achievementKnown?completedStats.unlocked:"—"}</strong></div></div>}
+    {completedPending&&<p role="status" className="morph-completed-progress">Retrieving game statistics…</p>}
+    {!completedStore.ready?<p role="status">{completedStore.error||"Loading completed games…"}</p>:completedCount===0?<p>{completedPicker?"No matching games.":"No completed games. Add a game you have finished."}</p>:<div className={"morph-completed-grid"+(completedPicker?" morph-completed-picker":completedCount===1?" morph-completed-single":"")} key={completedPicker?"picker"+pickerPage:"completed"+completedSort}>
+      {completedPicker?pickerRows.map((g,i)=>control({zone:"completedCard",index:i},<><span className="morph-completed-art"><Asset key={completedKey(g)} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/></span><span className="morph-completed-picker-title"><strong>{g.title}</strong><small>{sourceLabel(gameSource(g))}</small></span></>,()=>void addCompleted(g),g.title,"morph-completed-card")):
       completedEntries.map((e,i)=>{const g=completedGames.get(e.key)??savedGame(e);return control({zone:"completedCard",index:i},<><span className="morph-completed-art"><Asset key={e.key} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/></span><CompletedData entry={e}/></>,()=>editCompleted(g,e,{zone:"completedCard",index:i}),e.title+" · "+sourceLabel(e.source),"morph-completed-card");})}
      </div>}
    </section>}
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.14</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.15</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{const close=()=>{modal.Close();setRequest({zone:"integration",index:4});};const modal=showModal(<ConfirmModal strTitle="Appearance" strOKButtonText="Done" onOK={close} onCancel={close}><AppearancePanel store={appearance}/></ConfirmModal>);},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
