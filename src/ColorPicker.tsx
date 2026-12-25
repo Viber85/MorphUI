@@ -13,7 +13,7 @@ export function hsvToHex({h,s,v}:HSV):string{
  const rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
  return "#"+rgb.map(n=>Math.round((n+m)*255).toString(16).padStart(2,"0")).join("");
 }
-export function ColorPicker({value,onChange,onClose}:{value:string;onChange:(v:string)=>void;onClose:()=>void}){
+export function ColorPicker({value,onChange,onClose,onCancel=onClose}:{value:string;onChange:(v:string)=>void;onClose:()=>void;onCancel?:()=>void}){
  const [state,setState]=useState(()=>hexToHSV(value));
  const current=useRef(state);
  const update=(patch:Partial<HSV>)=>{const next={...current.current,...patch};current.current=next;setState(next);onChange(hsvToHex(next));};
@@ -38,12 +38,12 @@ export function ColorPicker({value,onChange,onClose}:{value:string;onChange:(v:s
   else update({s:clamp(v.s+dx*.02),v:clamp(v.v+dy*.02)});
  };
  return <div style={{display:"flex",flexDirection:"column",gap:10,padding:10,background:"var(--morph-surface,#20252c)",borderRadius:6}}>
- <Focusable onButtonDown={e=>pad("sv",e)} onCancelButton={onClose} aria-label="Saturation and brightness; use directional buttons to adjust" style={{padding:0}}>
+ <Focusable onButtonDown={e=>pad("sv",e)} onCancelButton={onCancel} aria-label="Saturation and brightness; use directional buttons to adjust" style={{padding:0}}>
   <div {...pointer("sv")} style={{height:136,position:"relative",touchAction:"none",borderRadius:4,background:"linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl("+state.h+",100%,50%))"}}>
    <span style={{position:"absolute",left:state.s*100+"%",top:(1-state.v)*100+"%",transform:"translate(-50%,-50%)",width:15,height:15,border:"2px solid white",boxShadow:"0 0 0 1px #000",borderRadius:"50%",pointerEvents:"none"}}/>
   </div>
  </Focusable>
- <Focusable onButtonDown={e=>pad("h",e)} onCancelButton={onClose} aria-label="Hue; use left and right to adjust" style={{padding:0}}>
+ <Focusable onButtonDown={e=>pad("h",e)} onCancelButton={onCancel} aria-label="Hue; use left and right to adjust" style={{padding:0}}>
   <div {...pointer("h")} style={{position:"relative",height:24,touchAction:"none",borderRadius:4,background:"linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"}}>
    <span style={{position:"absolute",left:state.h/360*100+"%",top:0,height:"100%",width:5,transform:"translateX(-50%)",border:"2px solid white",boxShadow:"0 0 0 1px #000",pointerEvents:"none"}}/>
   </div>

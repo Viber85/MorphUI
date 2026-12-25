@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
+import {readFileSync} from "node:fs";
+const dirs=["up","down","left","right"];
+const ids=[...colorRows.flat(),40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56];
+const key=p=>p.zone+":"+p.index;
+test("all appearance controls are reachable from rail and have valid directional destinations",()=>{
+ const points=[...ids.map(index=>({zone:"appearance",index})),...Array.from({length:8},(_,index)=>({zone:"rail",index}))];
+ const allowed=new Set(points.map(key)),seen=new Set(),queue=[{zone:"rail",index:5}];
+ while(queue.length){const p=queue.shift();if(seen.has(key(p)))continue;seen.add(key(p));for(const d of dirs){const n=appearanceMove(p,d);if(n){assert.ok(allowed.has(key(n)),key(n));queue.push(n);}}}
+ assert.deepEqual([...allowed].filter(k=>!seen.has(k)),[]);
+ for(const p of points)for(const d of dirs){const n=appearanceMove(p,d);if(n)assert.ok(allowed.has(key(n)));}
+});
+test("color rows, preview, menu samples and save/cancel connect across columns",()=>{
+ const move=(index,d)=>appearanceMove({zone:"appearance",index},d);
+ const p=index=>({zone:"appearance",index});
+ assert.deepEqual(move(7,"right"),p(50));
+ assert.deepEqual(move(50,"left"),p(7));
+ assert.deepEqual(move(50,"down"),p(52));
+ assert.deepEqual(move(52,"right"),p(53));
+ assert.deepEqual(move(53,"down"),p(56));
+ assert.deepEqual(move(56,"left"),p(55));
+ assert.deepEqual(move(55,"left"),p(54));
+ assert.deepEqual(move(54,"up"),p(48));
+ assert.deepEqual(move(49,"down"),p(55));
+});
+test("appearance is full screen rather than embedded in a Steam confirm dialog",()=>{
+ const home=readFileSync("src/Home.tsx","utf8");
+ const panel=readFileSync("src/appearance.tsx","utf8");
+ assert.ok(!home.includes('strTitle="Appearance"'));
+ assert.ok(home.includes('appearanceMove(p,d)'));
+ assert.ok(home.includes('appearancePicker.current'));
+ assert.ok(panel.includes('morph-appearance-workspace'));
+ assert.ok(panel.includes('store.setPreview(null)'));
+ assert.ok(panel.includes('if(ok)onClose()'));
+ assert.ok(panel.includes('if(cancel)setDraft'));
+});

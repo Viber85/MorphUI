@@ -1,6 +1,10 @@
-import {useEffect,useState,useRef,type CSSProperties} from "react";
+import {useEffect,useState,useRef,type CSSProperties,type ReactNode} from "react";
 import {callable} from "@decky/api";
-import {Focusable} from "@decky/ui";
+import {ConfirmModal,showModal} from "@decky/ui";
+import {FiHome,FiSettings,FiDownload,FiCheck} from "react-icons/fi";
+import {LuLibrary} from "react-icons/lu";
+import type {Point} from "./navigation";
+import type {LibraryGame} from "./steam";
 import {ColorPicker} from "./ColorPicker";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string};
@@ -54,36 +58,58 @@ const palettes:Record<keyof Colors,string[]>={
  secondary:["#a8adb5","#c3c6cb","#93a9c5","#c2b69b","#dddddd"]
 };
 const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text"};
-export function AppearancePanel({store}:{store:ReturnType<typeof useAppearance>}){
+type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:string)=>ReactNode;
+const shapeOptions=["default","poster","square","wide"] as const;
+const ink=(hex:string)=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#000":"#fff";};
+const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5"};
+export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus}:{store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void}){
  const [draft,setDraft]=useState(store.value);
  const [message,setMessage]=useState("");
  const [pending,setPending]=useState(false);
- const [applied,setApplied]=useState(store.value);
- const [colorKey,setColorKey]=useState<keyof Colors|null>(null);
- const [section,setSection]=useState<"colors"|"cards"|"menus">("colors");
+ const [view,setView]=useState<"home"|"library">("library");
+ const saving=useRef(false);
+ useEffect(()=>{if(store.ready)setDraft(store.value);},[store.ready]);
  useEffect(()=>{store.setPreview(draft);},[draft]);
  useEffect(()=>()=>store.setPreview(null),[]);
- const submit=async(next:Appearance)=>{setPending(true);setMessage("");const ok=await store.apply(next);if(ok){setApplied(next);setMessage("Appearance saved");}else setMessage("Unable to save appearance");setPending(false);};
- const btn={padding:"8px 12px",background:"var(--morph-surface,#333)",borderRadius:4,color:"var(--morph-text-primary,#fff)",minHeight:32};
- const step=(key:"cardSize"|"cardRadius"|"cardGap",delta:number)=>setDraft(old=>normalizeAppearance({...old,[key]:old[key]+delta}));
+ const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){setDraft(change);setMessage("");}};
+ const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)onClose();else setMessage("Unable to save appearance. Please try again.");};
+ const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
+ const step=(key:"cardSize"|"cardRadius"|"cardGap",delta:number)=>edit(old=>normalizeAppearance({...old,[key]:old[key]+delta}));
+ const picker=(key:keyof Colors,index:number)=>{
+  if(!store.ready)return;
+  const previous=draft[key];onPicker(true);
+  let closed=false;
+  const close=(cancel=false)=>{if(closed)return;closed=true;if(cancel)setDraft(old=>({...old,[key]:previous}));onPicker(false);modal.Close();onFocus(index);};
+  const modal=showModal(<ConfirmModal strTitle={labels[key]} strOKButtonText="Done" onOK={()=>close()} onCancel={()=>close(true)}><ColorPicker value={previous||fallbackColors[key]} onChange={c=>setDraft(old=>({...old,[key]:c}))} onClose={()=>close()} onCancel={()=>close(true)}/></ConfirmModal>);
+ };
  const aspect=draft.cardShape==="square"?1:draft.cardShape==="wide"?16/9:2/3;
- return <div style={{display:"flex",flexDirection:"column",gap:12,maxHeight:"65vh",overflowY:"auto",padding:4,...appearanceStyle(draft),background:draft.background||"#101419",color:draft.primary||"#fff"}}>
- <div style={{background:draft.background||"#101419",color:draft.primary||"#fff",padding:10,borderRadius:6}}>
- <strong>Classic · Live preview</strong><div style={{display:"flex",gap:10,alignItems:"center",margin:"8px 0"}}><span style={{padding:"4px 8px",color:draft.menuFocus==="line"?(draft.accent||"#e52561"):(draft.primary||"#fff"),borderRadius:draft.menuFocus==="full"?6:0,borderBottom:draft.menuFocus==="line"?"3px solid "+(draft.accent||"#e52561"):"3px solid transparent",boxShadow:draft.menuFocus==="full"?"inset 0 0 0 1px "+(draft.accent||"#e52561"):"none",background:draft.menuFocus==="full"?"rgba(255,255,255,.16)":"transparent"}}>Home</span><span>Library</span></div>
- <div style={{display:"flex",alignItems:"center",gap:8*draft.cardGap/100,overflow:"hidden",height:92}}>{[0,1,2,3,4].map(i=><div key={i} style={{flex:"none",height:60*draft.cardSize/100,width:60*aspect*draft.cardSize/100,borderRadius:draft.cardRadius<0?5:draft.cardRadius,background:draft.surface||"#394350",border:i===0?"2px solid "+(draft.accent||"#e52561"):"1px solid #777"}}/>)}</div>
- <div style={{padding:8,background:draft.surface||"#20252c",borderRadius:4}}>Game title <small style={{display:"block",color:draft.secondary||"#a8adb5"}}>Global appearance preview</small></div>
- </div>
- <div style={{display:"flex",gap:8}}>{(["colors","cards","menus"] as const).map(s=><Focusable key={s} style={{...btn,borderBottom:section===s?"2px solid "+(draft.accent||"#e52561"):"2px solid transparent"}} onActivate={()=>{setSection(s);setColorKey(null);}}>{s==="colors"?"Colors":s==="cards"?"Game cards":"Menus"}</Focusable>)}</div>
- {section==="colors"?keys.map(key=><div key={key}><div style={{marginBottom:6}}>{labels[key]}</div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
- {["",...palettes[key]].map(c=><Focusable key={c||"default"} onActivate={()=>{setDraft(old=>({...old,[key]:c}));}} style={{width:36,height:32,display:"grid",placeItems:"center",background:c||"#333",color:"#fff",textShadow:"0 1px 3px #000",border:draft[key]===c?"2px solid white":"1px solid #777",borderRadius:4}} aria-label={labels[key]+": "+(c||"Classic default")}>{draft[key]===c?"✓":c?"":"D"}</Focusable>)}
- <Focusable style={{...btn,display:"flex",alignItems:"center",gap:8}} onActivate={()=>setColorKey(old=>old===key?null:key)}><span style={{width:20,height:20,borderRadius:3,background:draft[key]||palettes[key][0],border:"1px solid #888"}}/>Custom color</Focusable></div>{colorKey===key&&<ColorPicker value={draft[key]||palettes[key][0]} onChange={c=>setDraft(old=>({...old,[key]:c}))} onClose={()=>setColorKey(null)}/>}</div>):section==="cards"?<>
- <div>Card shape</div><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(["default","poster","square","wide"] as const).map(s=><Focusable key={s} style={{...btn,borderBottom:draft.cardShape===s?"2px solid "+(draft.accent||"#e52561"):"2px solid transparent"}} onActivate={()=>setDraft(old=>({...old,cardShape:s}))}>{s}</Focusable>)}</div>
- {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGap","Card spacing",10]] as const).map(([key,label,delta])=><div key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span>{label}</span><div style={{display:"flex",alignItems:"center",gap:8}}><Focusable style={btn} onActivate={()=>step(key,-delta)} aria-label={"Decrease "+label}>−</Focusable><span>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</span><Focusable style={btn} onActivate={()=>step(key,delta)} aria-label={"Increase "+label}>+</Focusable></div></div>)}
- </>:<>
- <div>Menu focus style</div><div style={{display:"flex",gap:8}}>{(["line","full"] as const).map(mode=><Focusable key={mode} style={{...btn,flex:1,border:"1px solid "+(draft.menuFocus===mode?(draft.accent||"#e52561"):"#777")}} onActivate={()=>setDraft(old=>({...old,menuFocus:mode}))}>{draft.menuFocus===mode?"✓ ":""}{mode==="line"?"Animated line":"Full focus"}</Focusable>)}</div>
- <small>Applies to the top tabs and left navigation on Home and Library.</small>
- </>}
- <div style={{display:"flex",gap:10}}><Focusable style={btn} onActivate={()=>{setDraft({...defaults});setColorKey(null);}}>Reset</Focusable><Focusable style={{...btn,background:draft.accent||"#e52561"}} onActivate={()=>{if(!pending&&store.ready)void submit(draft);}}>{pending?"Saving…":"Apply"}</Focusable></div>
- <small>{!store.ready?store.error||"Appearance unavailable":message||(JSON.stringify(applied)!==JSON.stringify(draft)?"Live preview · Apply to save":"Changes apply to all MorphUI pages")}</small>
- </div>;
+ const previewGames=games.slice(0,view==="library"?8:4);
+ const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap":String(draft.cardGap/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
+ const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
+ return <section className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
+  <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
+  <div className="morph-appearance-workspace">
+   <div className="morph-appearance-left">
+    <section className="morph-appearance-colors"><h2>Colors</h2>{keys.map((key,row)=><div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
+      {["",...palettes[key]].map((c,i)=>button(row*8+i,<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>edit(old=>({...old,[key]:c})),labels[key]+": "+(c||"Classic default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
+      {button(row*8+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Custom<span className="morph-appearance-color-word"> color</span></>,()=>picker(key,row*8+palettes[key].length+1),labels[key]+": Custom color","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
+    </div></div>)}</section>
+    <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
+    {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGap","Card spacing",10]] as const).map(([key,label,delta],i)=><div className="morph-appearance-step-row" key={key}><span>{label}</span><div className="morph-appearance-stepper">{button(44+i*2,"−",()=>step(key,-delta),"Decrease "+label)}<strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong>{button(45+i*2,"+",()=>step(key,delta),"Increase "+label)}</div></div>)}</section>
+   </div>
+   <div className="morph-appearance-right">
+    <section className="morph-appearance-preview-section"><h2>Classic <small>· Live preview</small></h2>
+     <div className="morph-appearance-preview" style={previewStyle} data-preview-focus={draft.menuFocus} data-preview-view={view}>
+      <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home",view==="home"?"chosen":"")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library",view==="library"?"chosen":"")}</div>
+      <div className="morph-appearance-preview-body"><div className="morph-appearance-mini-rail"><FiHome className={view==="home"?"chosen":""}/><LuLibrary className={view==="library"?"chosen":""}/><FiDownload/><FiSettings/></div>
+       <div className="morph-appearance-preview-content">{view==="library"&&<div className="morph-appearance-preview-caption">Library <small>{games.length} games</small></div>}<div className="morph-appearance-preview-grid">{previewGames.map((g,i)=><div key={g.id+":"+i} className={"morph-appearance-preview-cover"+(i===0?" chosen":"")}>{art(g)}<span>{g.title}</span></div>)}{!previewGames.length&&<p>No games available for preview.</p>}</div>
+       {view==="home"&&previewGames[0]&&<div className="morph-appearance-preview-detail"><strong>{previewGames[0].title}</strong><small>{previewGames[0].provider==="gog"?"GOG":previewGames[0].provider==="epic"?"Epic":previewGames[0].nonSteam?"Non-Steam":"Steam"}</small><span>Play</span></div>}</div>
+      </div>
+     </div>
+    </section>
+    <section className="morph-appearance-menus"><h2>Menus</h2><p>Menu focus style for top tabs and left navigation.</p><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div></section>
+   </div>
+  </div>
+  <footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>({...defaults})),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>B</b> Back</span></footer>
+ </section>;
 }

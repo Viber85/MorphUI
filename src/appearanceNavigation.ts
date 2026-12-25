@@ -1,0 +1,33 @@
+import type {Point,Direction} from "./navigation";
+export const colorRows=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14],[16,17,18,19,20,21,22],[24,25,26,27,28,29,30],[32,33,34,35,36,37,38]];
+const leftRows=[...colorRows,[40,41,42,43],[44,45],[46,47],[48,49]];
+const rightRows=[[50,51],[52,53]];
+const footer=[54,55,56];
+export function appearanceMove(p:Point,d:Direction):Point|null{
+ const at=(index:number):Point=>({zone:"appearance",index});
+ const rail=(index:number):Point=>({zone:"rail",index});
+ if(p.zone==="rail")return d==="right"?at(0):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
+ if(p.zone!=="appearance")return at(0);
+ const i=p.index,l=leftRows.findIndex(r=>r.includes(i)),r=rightRows.findIndex(row=>row.includes(i)),f=footer.indexOf(i);
+ const align=(row:number[],from:number[],index:number)=>at(row[Math.round(from.indexOf(index)/Math.max(1,from.length-1)*(row.length-1))]);
+ if(l>=0){
+  const row=leftRows[l],x=row.indexOf(i);
+  if(d==="left")return x>0?at(row[x-1]):rail(5);
+  if(d==="right")return x<row.length-1?at(row[x+1]):at(l<5?50:52);
+  if(d==="up")return l?align(leftRows[l-1],row,i):null;
+  if(d==="down")return l+1<leftRows.length?align(leftRows[l+1],row,i):at(x===0?54:55);
+ }
+ if(r>=0){
+  const row=rightRows[r],x=row.indexOf(i);
+  if(d==="left")return x?at(row[x-1]):at(r===0?7:43);
+  if(d==="right")return x+1<row.length?at(row[x+1]):null;
+  if(d==="up")return r?at(rightRows[r-1][x]):null;
+  if(d==="down")return r+1<rightRows.length?at(rightRows[r+1][x]):at(x?56:55);
+ }
+ if(f>=0){
+  if(d==="left")return f?at(footer[f-1]):rail(5);
+  if(d==="right")return f+1<footer.length?at(footer[f+1]):null;
+  if(d==="up")return at(f===0?48:f===1?52:53);
+ }
+ return null;
+}
