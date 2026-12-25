@@ -41,6 +41,7 @@ import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCo
 import {statusAbove,nextPoint,integrationMove,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
 import {AppearancePanel,useAppearance,appearanceStyle} from "./appearance";
+import {centeredTabPosition} from "./headerTabLayout";
 import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions,getNativeGameMenuDiagnostic} from "./nativeGameContextMenu";
@@ -287,7 +288,30 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  },[grid,list.length]);
  const changeTab=(i:number)=>enterGrid(i);
  useEffect(()=>{const el=root.current?.querySelector<HTMLElement>(".morph-filters .morph-active");el?.scrollIntoView({block:"nearest",inline:"nearest"});},[tabId,homeTabId,filter,library,tabDefs]);
- useEffect(()=>{const header=root.current?.querySelector<HTMLElement>(".morph-header");const tray=header?.querySelector<HTMLElement>(".morph-status");if(!header||!tray)return;const measure=()=>{const a=header.getBoundingClientRect(),b=tray.getBoundingClientRect();if(a.width<=0||b.width<=0)return;const main=header.closest(".morph-main");const gridEdge=main?.querySelector<HTMLElement>(".morph-grid");const carousel=main?.querySelector<HTMLElement>(".morph-carousel");const first=grid?gridEdge:carousel;const bounds=first?.getBoundingClientRect();const left=bounds&&bounds.width>0?bounds.left+(grid?0:parseFloat(getComputedStyle(carousel!).paddingLeft)||0):a.left+a.width*(grid?.0685:.098);const gap=Math.max(24,a.width*.035);const right=Math.max(left+80,b.left-gap);header.style.setProperty("--morph-tab-left",Math.max(0,left-a.left)+"px");header.style.setProperty("--morph-tab-max",Math.max(80,right-left)+"px");};const ro=new ResizeObserver(measure);ro.observe(header);ro.observe(tray);measure();return()=>ro.disconnect();},[library,grid,!!trayDownload,morphOpen,downloadsOpen]);
+ useEffect(()=>{
+  const home=root.current;
+  const header=home?.querySelector<HTMLElement>(".morph-header");
+  const tray=header?.querySelector<HTMLElement>(".morph-status");
+  const shell=header?.querySelector<HTMLElement>(".morph-tab-shell");
+  if(!home||!header||!tray||!shell)return;
+  const measure=()=>{
+   const a=header.getBoundingClientRect(),b=tray.getBoundingClientRect(),screen=home.getBoundingClientRect();
+   const cssWidth=parseFloat(getComputedStyle(header).width);
+   if(a.width<=0||b.width<=0||cssWidth<=0)return;
+   const scale=a.width/cssWidth;
+   const left=cssWidth*(grid?.0685:.098);
+   const gap=Math.max(12,cssWidth*.018);
+   const right=Math.max(left,(b.left-a.left)/scale-gap);
+   header.style.setProperty("--morph-tab-max",Math.max(0,right-left)+"px");
+   const menuWidth=shell.getBoundingClientRect().width/scale;
+   const screenCenter=(screen.left+screen.width/2-a.left)/scale;
+   header.style.setProperty("--morph-tab-center",centeredTabPosition(screenCenter,left,right,menuWidth)+"px");
+  };
+  const ro=new ResizeObserver(measure);
+  for(const node of [home,header,tray,shell])ro.observe(node);
+  measure();return()=>ro.disconnect();
+ },[library,grid,!!trayDownload,morphOpen,downloadsOpen]);
+
  const activateFilter=(i:number)=>{const next=homeTabs[i];if(next){rememberedHomeTab=next.id;setHomeTabId(next.id);}};
  // Resolve the visible tab by geometry, not the event target: the native
  // Steam header can be the hit target even while MorphUI is drawn below it.
@@ -485,7 +509,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:getNativeGameMenuDiagnostic()});
  }
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>(
-  <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(p.zone==="filter"&&(focus.zone==="filter"?p.index===focus.index:extra==="morph-active")?" morph-tab-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
+  <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(p.zone==="filter"&&(focus.zone==="filter"?p.index===focus.index:extra==="morph-active")?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!downloadsOpen&&!morphOpen)activate();
@@ -626,7 +650,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const storePage=()=>{if(detailGame?.provider){if(meta.externalUrl)Navigation.NavigateToExternalWeb(meta.externalUrl);else unavailable();}else if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
  const ach=meta.ach;const avatarUrl=avatar();
- return <div ref={root} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen||downloadsOpen?" morph-integrations-open":"")}>
+ return <div ref={root} data-menu-focus={(appearance.preview??appearance.value).menuFocus} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen||downloadsOpen?" morph-integrations-open":"")}>
   <style>{HOME_CSS}</style>
   {!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}

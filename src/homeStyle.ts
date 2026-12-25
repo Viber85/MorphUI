@@ -321,16 +321,12 @@ export const HOME_CSS=`
 .morph-home .morph-tab-smart-body>.morph-tab-manager-action{align-self:flex-start}
 .morph-home .morph-tab-smart-empty{color:var(--morph-text-secondary,#a8adb5);padding:2vh 0}
 
-/* Center tabs on the display while keeping a measured clear space for tray. */
+/* Center the natural-width tab group on the physical display. The measured
+   limits only constrain it when the rail or system tray would overlap. */
 .morph-home .morph-header{justify-content:center;padding:0;gap:0}
 .morph-home .morph-header .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center}
-.morph-home .morph-tab-shell{flex:0 1 auto;width:max-content;max-width:var(--morph-tab-max,56%);min-width:0;justify-content:center}
+.morph-home .morph-tab-shell{position:absolute;left:var(--morph-tab-center,50%);transform:translateX(-50%);flex:0 1 auto;width:max-content;max-width:var(--morph-tab-max,62%);min-width:0;justify-content:center}
 .morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;min-width:0;max-width:100%}
-
-/* Center navigation between first cover and the fixed system tray. */
-.morph-home .morph-header{justify-content:center;padding-left:var(--morph-tab-left,9.8cqw);padding-right:0}
-.morph-home .morph-tab-shell{position:absolute;left:var(--morph-tab-left,9.8cqw);width:var(--morph-tab-max,62%);max-width:var(--morph-tab-max,62%);justify-content:center}
-.morph-home .morph-tab-viewport{flex:0 1 auto;width:max-content;max-width:100%}
 
 .morph-home .morph-tabs-page .morph-tab-home-checkbox{align-self:flex-start;background:transparent!important;justify-content:flex-start;padding-left:.2vw;gap:.7vw}
 .morph-home .morph-tab-home-checkbox svg{font-size:1.35em;color:var(--morph-accent)}
@@ -366,4 +362,11 @@ export const HOME_CSS=`
 .morph-home .morph-grid-spacer{position:relative}
 .morph-home .morph-grid-row>.morph-tile{height:var(--grid-card-height);min-height:0}
 
+/* Full focus mirrors the HLTB button: accent outline and subtle fill. */
+.morph-home[data-menu-focus="full"] .morph-tab-line,
+.morph-home[data-menu-focus="full"] .morph-rail .morph-indicator{display:none!important}
+.morph-home[data-menu-focus="full"] .morph-filters .morph-control{padding:.5vh .55cqw;border-bottom-color:transparent;border-radius:1vh}
+.morph-home[data-menu-focus="full"] .morph-rail .morph-control{border-radius:1vh}
+.morph-home[data-menu-focus="full"] .morph-filters .morph-tab-target,
+.morph-home[data-menu-focus="full"] .morph-rail .morph-rail-target{outline:none!important;box-shadow:inset 0 0 0 1px var(--morph-accent)!important;background-color:rgba(255,255,255,.16)}
 `;
