@@ -13,7 +13,10 @@ export const HOME_CSS=`
 .morph-home .morph-filters{position:relative;display:flex;gap:1.1cqw;align-items:center;font-size:1.17cqw;white-space:nowrap;text-transform:uppercase}
 .morph-home .morph-filters .morph-control{padding:.5vh .18cqw;color:var(--morph-text-secondary,#eee);border-radius:0;outline:none;border-bottom:var(--morph-line) solid transparent}
 .morph-home .morph-indicator{position:absolute;background:var(--morph-accent);pointer-events:none;border-radius:0}
-.morph-home .morph-filters .morph-indicator{left:0;bottom:0;height:var(--morph-line)}
+/* The tab owns its underline, so rail resizing and horizontal scroll cannot
+   decouple the indicator from the focused/active tab. */
+.morph-home .morph-filters .morph-control:is(.morph-focused,:focus-visible),
+.morph-home .morph-filters:not(:has(.morph-control:is(.morph-focused,:focus-visible))) .morph-control.morph-active{border-bottom-color:var(--morph-accent)}
 .morph-home .morph-rail .morph-indicator{top:0;left:.55vw;width:var(--morph-line);height:clamp(16.8px,2.16vw,32.8px)}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-indicator{transition:transform 155ms cubic-bezier(.22,1,.36,1),width 155ms cubic-bezier(.22,1,.36,1)}
@@ -139,17 +142,16 @@ export const HOME_CSS=`
 .morph-home .morph-toolbar strong{font-size:1.8cqw}
 .morph-home .morph-toolbar small{margin-right:auto;font-size:1.1cqw}
 .morph-home .morph-toolbar .morph-control{gap:.5em;padding:.35em}
-.morph-home.morph-library .morph-main{--grid-gap:1cqw;--grid-step:calc(min(17.8cqw,31.5vh) + var(--grid-gap));
- --grid-top:calc((14.5vh + 53vh - var(--grid-step)) / 2);
- --grid-full:calc(2 * var(--grid-step));
- --grid-preview:clamp(0px,calc(93vh - var(--grid-top) - var(--grid-full)),calc(.42 * var(--grid-step)))}
-.morph-home .morph-grid{position:absolute;inset:var(--grid-top) 4.25cqw auto 6.85cqw;height:calc(var(--grid-full) + var(--grid-preview));mask-image:linear-gradient(to bottom,#000 var(--grid-full),transparent 100%);overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding:0 0 var(--grid-preview)}
+.morph-home .morph-grid{position:absolute;inset:var(--grid-top) 4.25cqw var(--grid-bottom) 6.85cqw;
+ mask-image:linear-gradient(to bottom,#000 calc(100% - var(--grid-fade)),transparent 100%);
+ -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--grid-fade)),transparent 100%);
+ overflow-y:auto;scrollbar-width:none;overflow-anchor:none;scroll-padding-bottom:var(--grid-fade)}
 .morph-home .morph-grid::-webkit-scrollbar{display:none}
 .morph-home .morph-grid-row{height:var(--grid-step);padding:calc(var(--grid-gap) / 2) .45cqw;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--grid-gap)}
 .morph-home .morph-tile{position:relative;overflow:hidden;border-radius:.9cqw;background:var(--morph-surface,#1a222e);outline-width:1px;text-align:center;font-size:1.12cqw}
 .morph-home .morph-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-check{position:absolute;top:.6cqw;right:.6cqw;font-size:1.55cqw;border-radius:50%;background:#111b}
-.morph-home .morph-letters{position:absolute;inset:var(--grid-top) 0 auto auto;height:var(--grid-full);width:4.15cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
+.morph-home .morph-letters{position:absolute;inset:var(--grid-top) 0 calc(var(--grid-bottom) + var(--grid-fade)) auto;width:4.15cqw;display:grid;grid-template-rows:repeat(27,1fr);font-size:min(1.05cqw,1.8vh);text-align:center}
 .morph-home .morph-letters span{opacity:.35}
 .morph-home .morph-letters .morph-current{color:var(--morph-accent);font-weight:700}
 .morph-home .morph-letters .morph-control.morph-focused{outline:none;background:white;color:#101316}
@@ -350,16 +352,17 @@ export const HOME_CSS=`
 .morph-home .morph-cover.morph-selected{width:calc(16.75cqw * var(--morph-card-scale,1));height:min(35.5vh,calc(34.85vh * var(--morph-card-scale,1)))}
 .morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
 .morph-home.morph-library .morph-main{
- --grid-gap:calc(.8cqw * var(--morph-card-gap-scale,1));
+ --grid-gap:calc(1.05cqw * var(--morph-card-gap-scale,1));
  --grid-card-width:calc((88cqw - 6 * var(--grid-gap)) / 7);
  --grid-card-height:min(31vh,calc(var(--grid-card-width) / var(--morph-card-aspect,.6667) * var(--morph-card-scale,1)));
  --grid-step:calc(var(--grid-card-height) + var(--grid-gap));
  --grid-top:17vh;
- --grid-full:min(calc(93vh - var(--grid-top)),calc(2 * var(--grid-step)));
- --grid-preview:clamp(0px,calc(93vh - var(--grid-top) - var(--grid-full)),calc(.42 * var(--grid-step)))
+ --grid-bottom:7.5vh;
+ --grid-fade:clamp(8px,1.5vh,18px)
 }
 .morph-home .morph-tile-art{height:var(--grid-card-height);max-height:none;aspect-ratio:auto;border-radius:var(--morph-card-radius,.85cqw)}
 .morph-home .morph-grid-row{align-items:stretch}
+.morph-home .morph-grid-spacer{position:relative}
 .morph-home .morph-grid-row>.morph-tile{height:var(--grid-card-height);min-height:0}
 
 `;

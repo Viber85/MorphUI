@@ -6,6 +6,7 @@ import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,typ
 import {GridInfo,useGridInfo} from "./GridInfo";
 import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
+import {gridRowsInView,gridRowScrollTarget,gridRenderRows} from "./libraryViewport";
 import {availability,gridMove} from "./libraryGrid";
 import {DEFAULT_LIBRARY_TABS,visibleLibraryTabs,visibleHomeTabs,gamesForLibraryTab,type LibraryTab} from "./libraryTabs";
 import {TabManager} from "./TabManager";
@@ -128,6 +129,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
  const [libraryId,setLibraryId]=useState<number>();
  const [topRow,setTopRow]=useState(0);
+ const [rowsInView,setRowsInView]=useState(5);
  const scroll=useRef<HTMLDivElement>(null);
  const [request,setRequest]=useState<Point|null>(null);
  const lastCoverMenu=useRef({index:-1,time:-Infinity});
@@ -137,7 +139,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(root.current)return bindHomeFooter(root.current,footerClasses?.BasicFooter??"");
  },[]);
  useEffect(()=>{
-  const cleanups=Array.from(root.current!.querySelectorAll<HTMLElement>(".morph-rail,.morph-filters"),bindMenuLine);
+  const cleanups=Array.from(root.current!.querySelectorAll<HTMLElement>(".morph-rail"),bindMenuLine);
   return ()=>cleanups.forEach(cleanup=>cleanup());
  },[library,morphOpen,tabDefs]);
  const [steamGames,setGames]=useState(()=>getLibraryGames());
@@ -161,7 +163,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const alphabet=alphabetLetters(sort==="alphabetical-desc");
  const [query,setQuery]=useState("");
  const matches=useMemo(()=>library?(query?games.filter(g=>g.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())):gamesForLibraryTab(currentTab,games).games).filter(g=>availabilityIndex===0||(availabilityIndex===1?g.installed:!g.installed)):[],[games,library,currentTab,availabilityIndex,query]);
- const {ordered:list,notice}=useGridInfo(matches,sort,grid,topRow);
+ const {ordered:list,notice}=useGridInfo(matches,sort,grid,topRow,rowsInView);
  const [sortOrigin,setSortOrigin]=useState<Point|null>(null);
  const [draft,setDraft]=useState(()=>sortDraft(sort));
  const showSort=(origin:Point={zone:"tools",index:1})=>{
@@ -261,13 +263,26 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const jump=(index:number)=>{
   setLibraryId(list[index]?.id);setTopRow(Math.floor(index/7));setRequest({zone:"cover",index});
  };
- const rowHeight=(el:HTMLElement)=>el.querySelector(".morph-grid-row")?.getBoundingClientRect().height||1;
+ const rowHeight=(el:HTMLElement)=>el.querySelector(".morph-grid-row")?.getBoundingClientRect().height||0;
+ const fadeHeight=(el:HTMLElement)=>parseFloat(getComputedStyle(el).scrollPaddingBottom)||0;
  function revealCard(index:number){
   const el=scroll.current;if(!el)return;
-  const step=rowHeight(el),row=Math.floor(index/7);
-  if(row*step<el.scrollTop-.5)el.scrollTop=row*step;
-  else if((row-1)*step>el.scrollTop+.5)el.scrollTop=(row-1)*step;
+  const step=rowHeight(el);
+  if(step>0)el.scrollTop=gridRowScrollTarget(Math.floor(index/7),step,el.scrollTop,el.clientHeight,fadeHeight(el));
  }
+ useEffect(()=>{
+  if(!grid||!scroll.current)return;
+  const el=scroll.current;
+  const measure=()=>{
+   const step=rowHeight(el);if(step<=0||el.clientHeight<=0)return;
+   setRowsInView(gridRowsInView(step,el.clientHeight));
+   setTopRow(Math.max(0,Math.floor((el.scrollTop+.5)/step)));
+  };
+  const observer=new ResizeObserver(measure);
+  observer.observe(el);
+  const spacer=el.querySelector(".morph-grid-spacer");if(spacer)observer.observe(spacer);
+  measure();return()=>observer.disconnect();
+ },[grid,list.length]);
  const changeTab=(i:number)=>enterGrid(i);
  useEffect(()=>{const el=root.current?.querySelector<HTMLElement>(".morph-filters .morph-active");el?.scrollIntoView({block:"nearest",inline:"nearest"});},[tabId,homeTabId,filter,library,tabDefs]);
  useEffect(()=>{const header=root.current?.querySelector<HTMLElement>(".morph-header");const tray=header?.querySelector<HTMLElement>(".morph-status");if(!header||!tray)return;const measure=()=>{const a=header.getBoundingClientRect(),b=tray.getBoundingClientRect();if(a.width<=0||b.width<=0)return;const main=header.closest(".morph-main");const gridEdge=main?.querySelector<HTMLElement>(".morph-grid");const carousel=main?.querySelector<HTMLElement>(".morph-carousel");const first=grid?gridEdge:carousel;const bounds=first?.getBoundingClientRect();const left=bounds&&bounds.width>0?bounds.left+(grid?0:parseFloat(getComputedStyle(carousel!).paddingLeft)||0):a.left+a.width*(grid?.0685:.098);const gap=Math.max(24,a.width*.035);const right=Math.max(left+80,b.left-gap);header.style.setProperty("--morph-tab-left",Math.max(0,left-a.left)+"px");header.style.setProperty("--morph-tab-max",Math.max(80,right-left)+"px");};const ro=new ResizeObserver(measure);ro.observe(header);ro.observe(tray);measure();return()=>ro.disconnect();},[library,grid,!!trayDownload,morphOpen,downloadsOpen]);
@@ -349,8 +364,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const target=request.zone==="cover"&&!visible.length?{zone:"filter" as const,index:library?tab:filter}:
     request.index===-1?{zone:"cover" as const,index:selectedIndex}:request;
   if(grid&&scroll.current&&target.zone==="cover"){
-   const el=scroll.current,row=Math.floor(target.index/7),step=rowHeight(el);
-   el.scrollTop=(row>=topRow&&row<=topRow+1?topRow:row)*step;
+   revealCard(target.index);
   }
   let frame=0,attempt=0;
   const restore=()=>{
@@ -425,7 +439,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid){
    const dest=gridMove(p,d,list.length,cursor,tab,[...starts.keys()],alphabet.indexOf(initial(selected?.title??"")));
    if(dest){
-    if(dest.zone==="cover"&&Math.abs(Math.floor(dest.index/7)-topRow)>2)jump(dest.index);
+    if(dest.zone==="cover"&&!gridRenderRows(topRow,rowsInView,Math.ceil(list.length/7)).includes(Math.floor(dest.index/7)))jump(dest.index);
     else if(dest.zone!==p.zone||dest.index!==p.index)focusPoint(dest,code[d]);
     return true;
    }
@@ -626,7 +640,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </nav>
   <div className="morph-main" style={morphOpen||downloadsOpen?{display:"none"}:undefined}>
   <header className="morph-header">
-   <div className="morph-tab-shell"><span className="morph-bumper">L1</span><div className="morph-tab-viewport"><div className="morph-filters">{library?tabs.map((name,i)=>control({zone:"filter",index:i},name,()=>changeTab(i),name,!query&&i===tab?"morph-active":"")):homeNames.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),name,i===filter?"morph-active":""))}<span className="morph-indicator" aria-hidden="true" hidden/></div></div><span className="morph-bumper">R1</span></div>
+   <div className="morph-tab-shell"><span className="morph-bumper">L1</span><div className="morph-tab-viewport"><div className="morph-filters">{library?tabs.map((name,i)=>control({zone:"filter",index:i},name,()=>changeTab(i),name,!query&&i===tab?"morph-active":"")):homeNames.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),name,i===filter?"morph-active":""))}</div></div><span className="morph-bumper">R1</span></div>
    <div className="morph-status">
     {trayDownload&&control({zone:"status",index:0},<span className="morph-tray-download"><span className="morph-tray-art">{trayGame?<Asset key={trayGame.id+":"+(trayGame.poster||"")} game={trayGame} urls={[...posterCandidates(trayGame),...heroCandidates(trayGame)]} alt={trayGame.title} fallback={<FiDownload/>}/>:<FiDownload/>}</span><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,(trayGame?.title||"Downloads")+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
     {control({zone:"status",index:0+(trayDownload?1:0)},<MdSearch/>,search,"Search games")}
@@ -647,10 +661,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     {notice&&<span>{notice}</span>}
     {control({zone:"tools",index:1},<><MdSort/>{sortLabel(sort)}</>,showSort,"Sort games")}
    </div>
-   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;setTopRow(Math.max(0,Math.floor((el.scrollTop+.5)/rowHeight(el))));}}>
+   <div className="morph-grid" ref={scroll} onScroll={e=>{const el=e.currentTarget;const step=rowHeight(el);if(step>0)setTopRow(Math.max(0,Math.floor((el.scrollTop+.5)/step)));}}>
     {!list.length&&<p>No games match this filter.</p>}
-    <div style={{height:"calc("+Math.ceil(list.length/7)+" * var(--grid-step) + var(--grid-preview))",position:"relative"}}>
-    {Array.from({length:6},(_,k)=>topRow+k-2).filter(row=>row>=0&&row*7<list.length).map(row=>
+    <div className="morph-grid-spacer" style={{height:"calc("+Math.ceil(list.length/7)+" * var(--grid-step) + var(--grid-fade))"}}>
+    {gridRenderRows(topRow,rowsInView,Math.ceil(list.length/7)).map(row=>
      <div key={row} className="morph-grid-row" style={{position:"absolute",left:0,right:0,top:"calc("+row+" * var(--grid-step))"}}>
      {list.slice(row*7,row*7+7).map((g,j)=>{
       const data=downloads.get(g.id);

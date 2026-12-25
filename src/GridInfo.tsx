@@ -29,7 +29,7 @@ export function GridInfo({game}:{game:LibraryGame}){
  </span>;
 }
 const checked=new Map<number,number>();
-export function useGridInfo(games:LibraryGame[],sort:HomeSort,grid:boolean,row:number){
+export function useGridInfo(games:LibraryGame[],sort:HomeSort,grid:boolean,row:number,rowsInView=3){
  const kind=externalSortKind(sort);
  const [revision,refresh]=useState(0);
  const [,redraw]=useState(0);
@@ -58,7 +58,7 @@ export function useGridInfo(games:LibraryGame[],sort:HomeSort,grid:boolean,row:n
  },[grid,games,kind]);
  useEffect(()=>{
   if(!grid)return;
-  const visible=ordered.slice(row*7,row*7+21);
+  const visible=ordered.slice(row*7,(row+rowsInView)*7);
   let live=true,stop=()=>{};
   const timer=setTimeout(()=>{
    if(kind!=="hltb")stop=startSortMetadata("hltb",visible,()=>{});
@@ -90,6 +90,6 @@ export function useGridInfo(games:LibraryGame[],sort:HomeSort,grid:boolean,row:n
    })();
   },350);
   return ()=>{live=false;clearTimeout(timer);stop();};
- },[ordered,row,grid,kind,sort]);
+ },[ordered,row,rowsInView,grid,kind,sort]);
  return {ordered,notice};
 }
