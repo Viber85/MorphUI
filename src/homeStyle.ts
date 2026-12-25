@@ -377,13 +377,24 @@ export const HOME_CSS=`
  .morph-home[data-menu-focus="line"] .morph-rail .morph-control>svg{transition:color 155ms ease}
 }
 
-/* Full focus mirrors the HLTB button: accent outline and subtle fill. */
+/* Full focus uses the same material as Appearance Live preview:
+   accent foreground, thin accent frame, configured surface and a 4px radius.
+   Inset frame avoids changing tab width or rail alignment. */
 .morph-home[data-menu-focus="full"] .morph-tab-line,
 .morph-home[data-menu-focus="full"] .morph-rail .morph-indicator{display:none!important}
-.morph-home[data-menu-focus="full"] .morph-filters .morph-control{padding:.5vh .55cqw;border-bottom-color:transparent;border-radius:1vh}
-.morph-home[data-menu-focus="full"] .morph-rail .morph-control{border-radius:1vh}
+.morph-home[data-menu-focus="full"] .morph-filters .morph-control{padding:.5vh .55cqw;border-bottom-color:transparent;border-radius:4px}
+.morph-home[data-menu-focus="full"] .morph-rail .morph-control{border-radius:4px}
 .morph-home[data-menu-focus="full"] .morph-filters .morph-tab-target,
-.morph-home[data-menu-focus="full"] .morph-rail .morph-rail-target{outline:none!important;box-shadow:inset 0 0 0 1px var(--morph-accent)!important;background-color:rgba(255,255,255,.16)}
+.morph-home[data-menu-focus="full"] .morph-rail [data-morph-line-target],
+.morph-home[data-menu-focus="full"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target,
+.morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-preview-nav .morph-control.chosen,
+.morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-mini-rail .chosen,
+.morph-home .morph-appearance-menu-sample.full>div:first-child,
+.morph-home .morph-appearance-menu-sample.full .morph-appearance-menu-tabs span:first-child,
+.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{color:var(--morph-accent)!important;background-color:var(--morph-surface,#161719)!important;box-shadow:inset 0 0 0 1px var(--morph-accent)!important;border-radius:4px;outline:none!important}
+.morph-home[data-menu-focus="full"] .morph-rail [data-morph-line-target]>svg,
+.morph-home[data-menu-focus="full"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)!important}
+.morph-home[data-menu-focus="line"] .morph-filters .morph-control,.morph-home[data-menu-focus="line"] .morph-rail .morph-control{background-color:transparent!important;box-shadow:none!important}
 
 .morph-home .morph-completed-page{padding:3.3vh 2.6vw 7vh;display:flex;flex-direction:column;overflow:hidden}
 .morph-home .morph-completed-header{display:flex;align-items:center;justify-content:space-between;gap:1vw;margin-bottom:2vh;flex:none}
@@ -423,7 +434,7 @@ export const HOME_CSS=`
 .morph-home .morph-activity-period,.morph-home .morph-activity-small{font-size:clamp(11px,1.25vw,17px);padding:5px clamp(4px,.9vw,12px);min-height:32px;gap:4px;white-space:nowrap;outline-offset:-1px;border-radius:4px}
 .morph-home .morph-activity-period{border-bottom:2px solid transparent;color:var(--morph-text-secondary,#adb4bf);border-radius:0}
 .morph-home .morph-activity-period.morph-activity-active{color:var(--morph-accent);font-weight:600;border-bottom-color:var(--morph-accent)}
-.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{border:1px solid var(--morph-accent);border-radius:4px;background:rgba(255,255,255,.09);color:var(--morph-text-primary,#fff)}
+.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{border-bottom-color:transparent}
 .morph-home .morph-activity-small{border:1px solid rgba(255,255,255,.18);background:transparent}
 .morph-home .morph-activity-small svg{flex:none}
 .morph-home .morph-activity-source-filter{min-width:clamp(90px,13vw,180px);justify-content:space-between}
@@ -453,6 +464,7 @@ export const HOME_CSS=`
 .morph-home .morph-activity-bar-value{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:clamp(9px,.85vw,13px);line-height:14px;color:var(--morph-text-primary,#fff);font-weight:500;pointer-events:none}
 .morph-home .morph-activity-bar-value-visible,.morph-home .morph-activity-bar:is(.morph-focused,.gpfocus,:focus-visible) .morph-activity-bar-value{display:block}
 .morph-home .morph-activity-selected,.morph-home .morph-activity-page .morph-control:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-1px;box-shadow:none!important}
+.morph-home[data-menu-focus="full"] .morph-activity-page .morph-activity-period.morph-activity-active:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-2px}
 .morph-home .morph-activity-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.2vw;flex:1;min-height:0;overflow:hidden}
 .morph-home .morph-activity-side{display:flex;flex-direction:column;gap:8px;border-left:1px solid rgba(255,255,255,.13);padding-left:1.2vw;min-width:0;min-height:0;overflow:auto;scrollbar-width:none}
 .morph-home .morph-activity-most{flex:none}
@@ -628,10 +640,13 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-preview-nav{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 8px;border-bottom:1px solid #ffffff24;flex:none}
 .morph-home .morph-appearance-preview-nav .morph-control{gap:6px;padding:3px 12px;color:var(--morph-text-secondary,#a8adb5);font-size:.9em;border-bottom:2px solid transparent;border-radius:0}
 .morph-home .morph-appearance-preview-nav .morph-control.chosen{color:var(--morph-accent);border-color:var(--morph-accent)}
-.morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-preview-nav .morph-control.chosen{border:1px solid var(--morph-accent);background:var(--morph-surface,#161719);border-radius:4px}
+.morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-preview-nav .morph-control.chosen{border-bottom-color:transparent}
+.morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-preview-nav .morph-control.chosen:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid #fff!important;outline-offset:-3px}
 .morph-home .morph-appearance-preview-body{display:flex;flex:1;min-height:0;gap:6px;padding:6px}
 .morph-home .morph-appearance-mini-rail{display:flex;flex-direction:column;gap:10px;padding:4px;border-right:1px solid #ffffff17;color:var(--morph-text-secondary,#a8adb5);flex:none}
 .morph-home .morph-appearance-mini-rail svg{width:16px;height:16px;stroke-width:1.4}
+.morph-home .morph-appearance-mini-rail>span{display:grid;place-items:center;position:relative;width:24px;height:24px;margin:-4px;flex:none}
+.morph-home .morph-appearance-preview[data-preview-focus="line"] .morph-appearance-mini-rail .chosen:before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:2px;background:var(--morph-accent)}
 .morph-home .morph-appearance-mini-rail .chosen{color:var(--morph-accent)}
 .morph-home .morph-appearance-preview-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;gap:6px}
 .morph-home .morph-appearance-preview-caption{display:flex;align-items:baseline;gap:6px;font-size:.88em;font-weight:600;flex:none}
@@ -655,10 +670,10 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-menu-sample{background:#0f1011;border-radius:4px;padding:4px;font-size:.83em;display:flex;flex-direction:column;gap:4px}
 .morph-home .morph-appearance-menu-sample>div{display:flex;align-items:center;gap:6px;padding:4px 6px;border-left:2px solid transparent}
 .morph-home .morph-appearance-menu-sample.line>div:first-child{border-color:var(--morph-accent);color:var(--morph-accent)}
-.morph-home .morph-appearance-menu-sample.full>div:first-child{border:1px solid var(--morph-accent);background:#ffffff12;border-radius:4px}
+.morph-home .morph-appearance-menu-sample.full>div:first-child{border-left-color:transparent}
 .morph-home .morph-appearance-menu-sample .morph-appearance-menu-tabs{border-top:1px solid #ffffff20;display:flex;justify-content:space-between;gap:4px;border-left:0;padding:4px 2px 0;font-size:.9em}
 .morph-home .morph-appearance-menu-sample.line .morph-appearance-menu-tabs span:first-child{color:var(--morph-accent);border-bottom:2px solid var(--morph-accent)}
-.morph-home .morph-appearance-menu-sample.full .morph-appearance-menu-tabs span:first-child{border:1px solid var(--morph-accent);border-radius:3px;padding-inline:3px}
+.morph-home .morph-appearance-menu-sample.full .morph-appearance-menu-tabs span:first-child{padding-inline:3px}
 .morph-home .morph-appearance-footer{display:flex;align-items:center;gap:8px;flex:none;border-top:1px solid var(--editor-border);padding-top:1vh}
 .morph-home .morph-appearance-footer>div:not(.morph-control){flex:1}
 .morph-home .morph-appearance-page .morph-appearance-action{padding:6px 12px;border:1px solid var(--editor-border);min-height:5vh;font-weight:600;white-space:nowrap}
