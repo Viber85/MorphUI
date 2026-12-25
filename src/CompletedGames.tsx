@@ -80,7 +80,7 @@ export function CompletedEditor({initial,game,change,fetchMetadata}:{initial:Com
   });
  },[meta.hltb,meta.ach,fetchMetadata]);
  const update=(k:keyof CompletedEntry,v:string|number|null)=>{touched.current.add(k);setEntry(old=>({...old,[k]:v}));};
- const num=(k:"playtime"|"hltb"|"unlocked"|"total",v:string,scale=1)=>{setRaw(old=>({...old,[k]:v}));update(k,v.trim()===""?null:Number(v)*scale);};
+ const num=(k:"playtime"|"hltb"|"hltbExtras"|"hltbCompletionist"|"unlocked"|"total",v:string,scale=1)=>{setRaw(old=>({...old,[k]:v}));update(k,v.trim()===""?null:Number(v)*scale);};
  return <div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:"56vh",overflowY:"auto",padding:"4px"}}>
    <div>{initial.title} · {sourceLabel(initial.source)}</div>
    <TextField label="First played (YYYY-MM-DD, optional)" value={entry.firstPlayed} onChange={e=>update("firstPlayed",e.target.value)}/>

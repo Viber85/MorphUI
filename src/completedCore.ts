@@ -44,7 +44,7 @@ export function validateCompleted(e:CompletedEntry):string|null{
 /** Last known launch is a completion-date proxy, not a claim about finishing the story. */
 export function completionDates(first:unknown[],last:unknown[]){
  const starts=first.map(dateFromTimestamp).filter(Boolean).sort(),ends=last.map(dateFromTimestamp).filter(Boolean).sort();
- const completed=ends.at(-1)??"",firstPlayed=starts[0]??"";
+ const completed=ends[ends.length-1]??"",firstPlayed=starts[0]??"";
  return {completed,firstPlayed:completed&&firstPlayed>completed?"":firstPlayed};
 }
 export function completionSummary(entries:CompletedEntry[]){
