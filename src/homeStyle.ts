@@ -487,4 +487,24 @@ export const HOME_CSS=`
 .morph-home .morph-completed-single .morph-completed-times strong{font-size:clamp(30px,4vw,48px)}
 .morph-home .morph-completed-picker .morph-completed-card{height:14vh;min-height:80px}
 .morph-home .morph-completed-progress{margin:0;color:var(--morph-text-secondary,#adb4bf);font-size:clamp(13px,1.2vw,20px)}
+
+/* Same compact artwork/checklist language as manual custom tab membership. */
+.morph-home .morph-completed-select-page{gap:1.6vh}
+.morph-home .morph-completed-picker-toolbar{display:flex;align-items:center;gap:1vw;flex:none}
+.morph-home .morph-completed-search{flex:1;justify-content:flex-start;max-width:none;min-width:0}
+.morph-home .morph-completed-search span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.morph-home .morph-completed-segments{display:flex;gap:.45vw;flex:none}
+.morph-home .morph-completed-segment-active{background:var(--morph-accent)!important;color:var(--morph-text-primary,#fff)!important}
+.morph-home .morph-completed-picker-toolbar>small{font-size:clamp(11px,1.15vw,18px);color:var(--morph-text-secondary,#adb4bf);white-space:nowrap}
+.morph-home .morph-completed-picker-list{grid-template-columns:minmax(0,1fr);gap:0;align-content:start;padding:4px 5px}
+.morph-home .morph-completed-picker-list .morph-completed-list-row{height:9vh;min-height:54px;gap:1.5vw;align-items:center;padding:.7vh .8vw;border:0;border-bottom:1px solid rgba(255,255,255,.13);border-radius:3px;background:transparent!important}
+.morph-home .morph-completed-picker-list .morph-completed-list-row:is(.morph-focused,:focus-visible){background:var(--morph-surface,#181e26)!important}
+.morph-home .morph-completed-list-art{width:10vw;height:7.3vh;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:3px;background:var(--morph-surface,#181e26);font-size:2vw}
+.morph-home .morph-completed-list-art img{width:100%;height:100%;object-fit:cover}
+.morph-home .morph-completed-checkbox{flex:none;font-size:clamp(22px,2.4vw,36px);margin-right:.5vw;color:var(--morph-text-secondary,#adb4bf)}
+.morph-home .morph-completed-checked .morph-completed-checkbox{color:var(--morph-accent)}
+.morph-home .morph-completed-picker-list .morph-completed-list-more{height:6vh;min-height:40px;justify-content:center;align-items:center;font-size:clamp(13px,1.3vw,19px)}
+.morph-home .morph-completed-disabled{opacity:.55}
+.morph-home .morph-completed-batch-progress{display:flex;align-items:center;gap:1.4vw;flex:none;font-size:clamp(12px,1.15vw,18px);color:var(--morph-text-secondary,#adb4bf)}
+.morph-home .morph-completed-batch-progress progress{flex:1;height:1.3vh;accent-color:var(--morph-accent)}
 `;

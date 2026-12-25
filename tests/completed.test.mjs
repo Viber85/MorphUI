@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap} from "../src/completedCore.ts";
+import {completedMove,completedKey,gameSource,sortCompleted,validDate,validateCompleted,completionDates,appendCompleted,completionSummary,isControlTap,completedPickerMove,toggleCompletedSelection,completionPickerResults,appendCompletedBatch,collectInBatches} from "../src/completedCore.ts";
 const p=(zone,index)=>({zone,index});
 test("Completed navigation covers all tools, odd last row, rail and empty library",()=>{
  const m=(zone,index,d,n=5,tools=2)=>completedMove(p(zone,index),d,n,tools);
@@ -71,4 +71,38 @@ test("taps only activate the same target, never a scroll or a dragged release",(
  assert.equal(isControlTap(p,104,104,"completedCard:2"),false);
  assert.equal(isControlTap(p,100,150,"completedCard:1"),false);
  assert.equal(isControlTap({...p,moved:true},100,100,"completedCard:1"),false);
+});
+
+test("checkbox selection is stable across search and already completed games are excluded",()=>{
+ const games=[{id:1,title:"Alpha",nonSteam:false},{id:2,title:"Beta",nonSteam:false},{id:-1,title:"Alpha GOG",nonSteam:true,provider:"gog",providerId:"1"}];
+ let keys=toggleCompletedSelection([],"steam:1");
+ keys=toggleCompletedSelection(keys,"gog:1");
+ assert.deepEqual(completionPickerResults(games,["steam:2"],keys,"gog",false).map(completedKey),["gog:1"]);
+ assert.deepEqual(completionPickerResults(games,["steam:2"],keys,"",true).map(completedKey),["steam:1","gog:1"]);
+ assert.deepEqual(toggleCompletedSelection(keys,"steam:1"),["gog:1"]);
+});
+test("batch append retains existing snapshots and suppresses duplicate provider keys",()=>{
+ const a={key:"steam:1",title:"Old"},b={key:"gog:1",title:"New"};
+ assert.deepEqual(appendCompletedBatch([a],[{...a,title:"Overwrite"},b,b]),[a,b]);
+});
+test("single column picker navigates toolbar, list, more and rail safely",()=>{
+ assert.deepEqual(completedPickerMove(p("completedTools",1),"down",80),p("completedTools",4));
+ assert.deepEqual(completedPickerMove(p("completedTools",2),"down",80),p("completedCard",0));
+ assert.deepEqual(completedPickerMove(p("completedCard",0),"up",80),p("completedTools",2));
+ assert.deepEqual(completedPickerMove(p("completedCard",79),"down",81),p("completedCard",80));
+ assert.deepEqual(completedPickerMove(p("completedCard",80),"left",81),p("rail",2));
+ for(let n=0;n<12;n++)for(const zone of ["rail","completedTools","completedCard"]){
+  const count=zone==="rail"?8:zone==="completedTools"?5:n;
+  for(let i=0;i<count;i++)for(const d of ["up","down","left","right"]){
+   const dest=completedPickerMove(p(zone,i),d,n);
+   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?8:dest.zone==="completedTools"?5:n));
+  }
+ }
+});
+test("metadata collection batches bound concurrency, report progress and preserve ordering",async()=>{
+ let active=0,peak=0;const progress=[];
+ const out=await collectInBatches([1,2,3,4,5,6,7],async n=>{
+  active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,2));active--;return n*2;
+ },n=>progress.push(n));
+ assert.equal(peak,3);assert.deepEqual(progress,[3,6,7]);assert.deepEqual(out,[2,4,6,8,10,12,14]);
 });

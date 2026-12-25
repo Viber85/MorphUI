@@ -8,7 +8,7 @@ import {readActivity} from "./activityTracker";
 import {loadAchievements} from "./achievements";
 import {withRequestTimeout} from "./requestDeadline";
 import {yourPlaytimeMinutes} from "./playtime";
-import {completedKey,gameSource,sourceLabel,completionDates,type CompletedEntry} from "./completedCore";
+import {completedKey,gameSource,sourceLabel,completionDates,collectInBatches,validateCompleted,type CompletedEntry} from "./completedCore";
 type Reply={ok:boolean;entries?:CompletedEntry[];reason?:string};
 const load=callable<[string],Reply>("get_completed_games");
 const save=callable<[string,CompletedEntry[]],Reply>("save_completed_games");
@@ -33,12 +33,13 @@ export function makeCompleted(g:LibraryGame,account:string,shortcut?:number):Com
 type HltbReply={status:string;data?:{main:number|null;extras:number|null;completionist:number|null}};
 const requestHltb=callable<[number,string],HltbReply>("get_hltb");
 const requestExternal=callable<[string,string,string],{ach?:{status:string;unlocked?:number;total?:number}}>("get_external_details");
-export async function collectCompleted(g:LibraryGame,account:string,shortcut?:number):Promise<CompletedEntry>{
+const completionHistory=(account:string)=>withRequestTimeout(readActivity(account,0,Date.now()+1),5500).catch(()=>undefined);
+export async function collectCompleted(g:LibraryGame,account:string,shortcut?:number,sharedHistory?:ReturnType<typeof completionHistory>):Promise<CompletedEntry>{
  const entry=makeCompleted(g,account,shortcut);
  const native=window as any;
  const safe=<T,>(p:Promise<T>)=>withRequestTimeout(p,5500).catch(()=>undefined);
  const [history,hltb,ach]=await Promise.all([
-  safe(readActivity(account,0,Date.now()+1)),
+  sharedHistory??completionHistory(account),
   safe(requestHltb(g.id,g.title)),
   g.provider?safe(requestExternal(g.provider,account,g.providerId||"").then(r=>{
    const a=r.ach;return a?.status==="available"?{status:"ok",achieved:a.unlocked,total:a.total}:a?.status==="none"?{status:"none",achieved:0,total:0}:undefined;
@@ -55,6 +56,15 @@ export async function collectCompleted(g:LibraryGame,account:string,shortcut?:nu
  if(ach&&(ach.status==="ok"||ach.status==="none")&&typeof ach.achieved==="number"&&typeof ach.total==="number"&&Number.isInteger(ach.achieved)&&Number.isInteger(ach.total)&&ach.achieved>=0&&ach.total>=ach.achieved){entry.unlocked=ach.achieved;entry.total=ach.total;}
  if(entry.unlocked!==null&&entry.total!==null&&entry.unlocked>entry.total){entry.unlocked=null;entry.total=null;}
  return entry;
+}
+export async function collectCompletedBatch(games:{game:LibraryGame;shortcut?:number}[],account:string,onProgress:(count:number)=>void){
+ const history=completionHistory(account);
+ return collectInBatches(games,async ({game,shortcut})=>{
+  if(getActiveUserId()!==account)throw Error("Steam account changed");
+  const entry=await collectCompleted(game,account,shortcut,history);
+  const error=validateCompleted(entry);if(error)throw Error(game.title+": "+error);
+  return entry;
+ },onProgress);
 }
 export function savedGame(e:CompletedEntry):LibraryGame{
  return {id:e.gameId,title:e.title,provider:e.source==="gog"||e.source==="epic"?e.source:undefined,providerId:e.providerId,nonSteam:e.source!=="steam",installed:false,favorite:false,lastPlayed:0,playtimeMinutes:e.playtime??0,playtimeKnown:e.playtime!==null,poster:e.poster};

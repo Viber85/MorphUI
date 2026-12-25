@@ -57,3 +57,45 @@ export function appendCompleted(entries:CompletedEntry[],entry:CompletedEntry){
 export function isControlTap(press:{x:number;y:number;moved:boolean;key:string},x:number,y:number,target:string|undefined){
  return !press.moved&&Math.hypot(x-press.x,y-press.y)<=10&&target===press.key;
 }
+
+/** Stable provider-aware selection; changing the search only changes visible rows. */
+export function toggleCompletedSelection(previous:string[],key:string){
+ return previous.includes(key)?previous.filter(x=>x!==key):[...previous,key];
+}
+export function completionPickerResults<T extends GameIdentity&{title:string}>(games:Iterable<T>,existing:Iterable<string>,selected:Iterable<string>,query:string,onlySelected:boolean){
+ const done=new Set(existing),checked=new Set(selected),q=query.normalize("NFKD").toLocaleLowerCase().trim();
+ return [...games].filter(g=>!done.has(completedKey(g))&&(!onlySelected||checked.has(completedKey(g)))&&g.title.normalize("NFKD").toLocaleLowerCase().includes(q))
+  .sort((a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:"base"}));
+}
+export function appendCompletedBatch(existing:CompletedEntry[],added:CompletedEntry[]){
+ const keys=new Set(existing.map(e=>e.key)),result=[...existing];
+ for(const row of added)if(!keys.has(row.key)){keys.add(row.key);result.push(row);}
+ return result;
+}
+// Two toolbar rows: Cancel/Save, then Search/All/Selected. One list column.
+export function completedPickerMove(p:Point,d:Direction,count:number):Point|null{
+ const at=(zone:Point["zone"],index:number):Point=>({zone,index});
+ const i=p.index;
+ if(p.zone==="rail")return completedMove(p,d,count,5);
+ if(p.zone==="completedCard"){
+  if(i<0||i>=count)return null;
+  if(d==="left")return at("rail",2);
+  if(d==="up")return i?at("completedCard",i-1):at("completedTools",2);
+  if(d==="down"&&i+1<count)return at("completedCard",i+1);
+  return null;
+ }
+ if(p.zone!=="completedTools"||i<0||i>4)return null;
+ if(d==="left")return i===0||i===2?at("rail",2):at("completedTools",i-1);
+ if(d==="right")return i===1||i===4?null:at("completedTools",i+1);
+ if(d==="up")return i>=2?at("completedTools",i===4?1:0):null;
+ if(d==="down")return i<2?at("completedTools",i===0?2:4):count?at("completedCard",0):null;
+ return null;
+}
+export async function collectInBatches<T,R>(items:T[],collect:(item:T)=>Promise<R>,onProgress:(n:number)=>void,batchSize=3){
+ const result:R[]=[];
+ for(let i=0;i<items.length;i+=batchSize){
+  const next=await Promise.all(items.slice(i,i+batchSize).map(collect));
+  result.push(...next);onProgress(result.length);
+ }
+ return result;
+}
