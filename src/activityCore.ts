@@ -99,15 +99,50 @@ export class SessionCapture{
  reset(account:string){for(const k of this.active.keys())if(k.startsWith(account+":"))this.active.delete(k);}
  has(account:string,id:number){return this.active.has(account+":"+id);}
 }
-export type ActivityCounts={period:number;tools:number;bars:number;top:number;sessions:number};
+export type ActivityCounts={period:number;tools:number;bars:number;top:number;sessions:number;activePeriod?:number};
 export function activityMove(p:Point,d:Direction,c:ActivityCounts):Point|null{
  const at=(zone:Point["zone"],index:number):Point=>({zone,index});
  const i=p.index;
- if(p.zone==="rail"){if(d==="right")return at("activityPeriod",0);if(d==="up"&&i>0)return at("rail",i-1);if(d==="down"&&i<7)return at("rail",i+1);return null;}
- if(p.zone==="activityPeriod"){if(d==="left")return i?at(p.zone,i-1):at("rail",3);if(d==="right"&&i+1<c.period)return at(p.zone,i+1);if(d==="down")return at("activityTools",0);return null;}
- if(p.zone==="activityTools"){if(d==="left")return i?at(p.zone,i-1):at("rail",3);if(d==="right"&&i+1<c.tools)return at(p.zone,i+1);if(d==="up")return at("activityPeriod",0);if(d==="down")return c.bars?at("activityBar",0):c.sessions?at("activitySession",0):c.top?at("activityTop",0):null;return null;}
- if(p.zone==="activityBar"){if(d==="left")return i?at(p.zone,i-1):at("rail",3);if(d==="right")return i+1<c.bars?at(p.zone,i+1):c.top?at("activityTop",0):null;if(d==="up")return at("activityTools",0);if(d==="down"&&c.sessions)return at("activitySession",0);return null;}
- if(p.zone==="activityTop"){if(d==="left")return c.bars?at("activityBar",c.bars-1):at("activityTools",0);if(d==="up")return i?at(p.zone,i-1):at("activityTools",c.tools-1);if(d==="down")return i+1<c.top?at(p.zone,i+1):c.sessions?at("activitySession",0):null;return null;}
- if(p.zone==="activitySession"){if(d==="left")return at("rail",3);if(d==="right"&&c.top)return at("activityTop",0);if(d==="up")return i?at(p.zone,i-1):c.bars?at("activityBar",0):at("activityTools",0);if(d==="down"&&i+1<c.sessions)return at(p.zone,i+1);}
+ const pick=(zone:Point["zone"],idx:number,count:number)=>count>0?at(zone,Math.max(0,Math.min(count-1,idx))):null;
+ const period=()=>pick("activityPeriod",c.activePeriod??0,c.period);
+ const bar=(fraction:number)=>pick("activityBar",Math.round((c.bars-1)*fraction),c.bars);
+ const lower=(right:boolean)=>right?(pick("activityTop",0,c.top)??pick("activitySession",0,c.sessions)):(pick("activitySession",0,c.sessions)??pick("activityTop",0,c.top));
+ if(p.zone==="rail"){if(d==="right")return period();if(d==="up"&&i>0)return at("rail",i-1);if(d==="down"&&i<7)return at("rail",i+1);return null;}
+ if(p.zone==="activityPeriod"){
+  if(d==="left")return i?at(p.zone,i-1):at("rail",3);
+  if(d==="right")return i+1<c.period?at(p.zone,i+1):c.tools>2?at("activityTools",2):null;
+  if(d==="down")return c.tools>0?at("activityTools",i<c.period/2?0:Math.min(1,c.tools-1)):bar(.5)??lower(false);
+  return null;
+ }
+ if(p.zone==="activityTools"){
+  // 0/1 are the centered date arrows; 2/3 are source/reset at the top right.
+  if(i>=2){
+   if(d==="left")return i===2?pick("activityPeriod",c.period-1,c.period):at(p.zone,i-1);
+   if(d==="right")return i+1<c.tools?at(p.zone,i+1):null;
+   if(d==="down")return c.tools>1?at(p.zone,1):bar(.9)??lower(true);
+   return null;
+  }
+  if(d==="left")return i?at(p.zone,0):at("rail",3);
+  if(d==="right")return i===0&&c.tools>1?at(p.zone,1):null;
+  if(d==="up")return i===0?period():(c.tools>2?at(p.zone,2):period());
+  if(d==="down")return bar(i===0?.45:.55)??lower(i===1);
+ }
+ if(p.zone==="activityBar"){
+  if(d==="left")return i?at(p.zone,i-1):at("rail",3);
+  if(d==="right")return i+1<c.bars?at(p.zone,i+1):null;
+  if(d==="up")return c.tools?at("activityTools",i<c.bars/2?0:Math.min(1,c.tools-1)):period();
+  if(d==="down")return lower(i>=c.bars*.62);
+ }
+ if(p.zone==="activityTop"){
+  if(d==="left")return pick("activitySession",i,c.sessions)??at("rail",3);
+  if(d==="up")return i?at(p.zone,i-1):bar(.82)??period();
+  if(d==="down")return i+1<c.top?at(p.zone,i+1):null;
+ }
+ if(p.zone==="activitySession"){
+  if(d==="left")return at("rail",3);
+  if(d==="right")return pick("activityTop",i,c.top);
+  if(d==="up")return i?at(p.zone,i-1):bar(.3)??period();
+  if(d==="down")return i+1<c.sessions?at(p.zone,i+1):null;
+ }
  return null;
 }

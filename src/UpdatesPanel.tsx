@@ -7,7 +7,7 @@ import {
 import { MdSystemUpdate } from "react-icons/md";
 import {withRequestTimeout as limited} from "./requestDeadline";
 
-const ACTIVE_UI="0.2.18";
+const ACTIVE_UI="0.2.19";
 const PENDING="morphui.restartOffer";
 function pendingVersion(){
  try{
