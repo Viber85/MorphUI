@@ -185,7 +185,7 @@ export const HOME_CSS=`
 /* The alphabet rail stays above the transient overlay and keeps its native
    focus targets/pointer capture. Its container tracks the main content width. */
 .morph-home .morph-alphabet-layer{position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;pointer-events:none;z-index:4;transition:left var(--rail-motion)}
-.morph-home .morph-alphabet-overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:rgba(6,9,14,.90);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity 140ms ease,visibility 0s linear 140ms}
+.morph-home .morph-alphabet-overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:rgba(6,9,14,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity 140ms ease,visibility 0s linear 140ms}
 .morph-home .morph-alphabet-overlay.morph-alphabet-visible{opacity:1;visibility:visible;transition:opacity 120ms ease,visibility 0s}
 .morph-home .morph-alphabet-overlay>span{font-size:clamp(72px,15vh,160px);font-weight:700;line-height:1;color:#fff;text-align:center}
 .morph-home.morph-alphabet-active .morph-letters .morph-control.morph-focused{background:none;color:var(--morph-accent)}

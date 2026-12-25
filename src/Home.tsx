@@ -1,4 +1,4 @@
-import {linkShortcut,yourPlaytime} from "./playtime";
+import {linkShortcut,trackShortcut,subscribePlaytime,yourPlaytime} from "./playtime";
 import {openDownloadOptions} from "./DownloadOptions";
 import {carouselGames} from "./carousel";
 
@@ -233,9 +233,13 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    refresh();const timer=setInterval(refresh,15000);
    return()=>{live=false;clearInterval(timer)};
  },[account]);
- const trackLaunch=(id:number)=>{
-   const pair=bindings?.account===account?bindings.items[id>>>0]:undefined;
-   if(pair)linkShortcut(account,pair[0],pair[1],id);
+ const [,refreshPlaytime]=useState(0);
+ useEffect(()=>subscribePlaytime(()=>refreshPlaytime(n=>n+1)),[]);
+ const trackLaunch=(game:LibraryGame)=>{
+   if(!game.nonSteam)return;
+   const pair=bindings?.account===account?bindings.items[game.id>>>0]:undefined;
+   if(pair)linkShortcut(account,pair[0],pair[1],game.id);
+   else trackShortcut(account,game.id);
  };
  const binding=selected?.nonSteam&&!selected.provider&&bindings?.account===account?bindings.items[selected.id>>>0]:undefined;
  const linked=binding?externalGames.find(g=>g.provider===binding[0]&&g.providerId===binding[1]):undefined;
@@ -724,7 +728,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
       {control({zone:"cover",index:i},
         <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} game={g} alt={g.title}
           fallback={<span className="morph-cover-name">{g.title}</span>}/>,
-        ()=>{setSelection(g);if(!g.provider&&!data?.transfer)trackLaunch(g.id);if(data?.transfer){if(active)enterTransfer();return;}if(active){if(g.provider)gogLaunch.activate();else install.launch();return;}if(g.provider){void activateExternalGame(g,getActiveUserId()||"");return;}if(data?.installed??g.installed){play({...g,installed:true});return;}if(!openSteamInstallWizard(g.id,g.nonSteam).opened)toaster.toast({title:"MorphUI",body:"Steam could not open the installation dialog."});},
+        ()=>{setSelection(g);if(!g.provider&&!data?.transfer)trackLaunch(g);if(data?.transfer){if(active)enterTransfer();return;}if(active){if(g.provider)gogLaunch.activate();else install.launch();return;}if(g.provider){void activateExternalGame(g,getActiveUserId()||"");return;}if(data?.installed??g.installed){play({...g,installed:true});return;}if(!openSteamInstallWizard(g.id,g.nonSteam).opened)toaster.toast({title:"MorphUI",body:"Steam could not open the installation dialog."});},
         data?.transfer?"Download controls":g.title,"morph-poster",()=>setSelection(g))}
       {data?.transfer&&<DownloadCard snapshot={data} selected={active}
         controls={active&&<DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel}
@@ -742,7 +746,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <div className="morph-owned"><span>Owned on {detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic Games":"Steam"}</span>{!detailGame?.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
      {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:gogLaunch.label}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId){unavailable();return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
-       snapshot?.transfer?enterTransfer:()=>{trackLaunch(selected.id);install.launch()},snapshot?.transfer?"Download controls":install.label,
+       snapshot?.transfer?enterTransfer:()=>{trackLaunch(selected);install.launch()},snapshot?.transfer?"Download controls":install.label,
        "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
      {(!selected.provider&&install.mode==="install"||selected.provider&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});},"Controller settings","morph-soft-focus")}
@@ -788,7 +792,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.9</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.10</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{const close=()=>{modal.Close();setRequest({zone:"integration",index:4});};const modal=showModal(<ConfirmModal strTitle="Appearance" strOKButtonText="Done" onOK={close} onCancel={close}><AppearancePanel store={appearance}/></ConfirmModal>);},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
