@@ -8,8 +8,8 @@ import type {LibraryGame} from "./steam";
 import {ColorPicker} from "./ColorPicker";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string};
-export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardGap:number;menuFocus:"line"|"full"};
-export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardSize:100,cardShape:"default",cardRadius:-1,cardGap:100,menuFocus:"line"};
+export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardGap:number;cardGapX:number;cardGapY:number;menuFocus:"line"|"full"};
+export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardSize:100,cardShape:"default",cardRadius:-1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
 const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary"];
 const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
 export function normalizeAppearance(raw:unknown):Appearance{
@@ -18,6 +18,7 @@ export function normalizeAppearance(raw:unknown):Appearance{
  const r=raw as Record<string,unknown>;
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
  for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
+ for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(50,Math.min(150,Math.round(v))):result.cardGap;}
  if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
  if(r.menuFocus==="full")result.menuFocus="full";
  }
@@ -31,7 +32,9 @@ export function appearanceStyle(a:Appearance):CSSProperties{
  if(a.primary)css["--morph-text-primary"]=a.primary;
  if(a.secondary)css["--morph-text-secondary"]=a.secondary;
  css["--morph-card-scale"]=String(a.cardSize/100);
- css["--morph-card-gap-scale"]=String(a.cardGap/100);
+ css["--morph-card-gap-scale"]=String(a.cardGapX/100);
+ css["--morph-card-gap-x"]=String(a.cardGapX/100);
+ css["--morph-card-gap-y"]=String(a.cardGapY/100);
  if(a.cardRadius>=0)css["--morph-card-radius"]=a.cardRadius+"px";
  if(a.cardShape!=="default"){css["--morph-card-aspect"]=a.cardShape==="poster"?"0.6667":a.cardShape==="square"?"1":"1.7778";}
  return css as CSSProperties;
@@ -72,9 +75,9 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  useEffect(()=>{store.setPreview(draft);},[draft]);
  useEffect(()=>()=>store.setPreview(null),[]);
  const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){setDraft(change);setMessage("");}};
- const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)onClose();else setMessage("Unable to save appearance. Please try again.");};
+ const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to save appearance. Please try again.");};
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
- const step=(key:"cardSize"|"cardRadius"|"cardGap",delta:number)=>edit(old=>normalizeAppearance({...old,[key]:old[key]+delta}));
+ const step=(key:"cardSize"|"cardRadius"|"cardGapX"|"cardGapY",delta:number)=>edit(old=>normalizeAppearance({...old,[key]:old[key]+delta}));
  const picker=(key:keyof Colors,index:number)=>{
   if(!store.ready)return;
   const previous=draft[key];onPicker(true);
@@ -84,7 +87,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  };
  const aspect=draft.cardShape==="square"?1:draft.cardShape==="wide"?16/9:2/3;
  const previewGames=games.slice(0,view==="library"?8:4);
- const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap":String(draft.cardGap/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
+ const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap-x":String(draft.cardGapX/100),"--preview-gap-y":String(draft.cardGapY/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
  return <section className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
   <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
@@ -95,7 +98,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
       {button(row*8+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Custom<span className="morph-appearance-color-word"> color</span></>,()=>picker(key,row*8+palettes[key].length+1),labels[key]+": Custom color","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
     </div></div>)}</section>
     <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
-    {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGap","Card spacing",10]] as const).map(([key,label,delta],i)=><div className="morph-appearance-step-row" key={key}><span>{label}</span><div className="morph-appearance-stepper">{button(44+i*2,"−",()=>step(key,-delta),"Decrease "+label)}<strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong>{button(45+i*2,"+",()=>step(key,delta),"Increase "+label)}</div></div>)}</section>
+    {([["cardSize","Card size",5],["cardRadius","Corner radius",1],["cardGapX","Horizontal spacing",10],["cardGapY","Vertical spacing",10]] as const).map(([key,label,delta],i)=><div className="morph-appearance-step-row" key={key}><span>{label}</span><div className="morph-appearance-stepper">{button(i===3?57:44+i*2,"−",()=>step(key,-delta),"Decrease "+label)}<strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong>{button(i===3?58:45+i*2,"+",()=>step(key,delta),"Increase "+label)}</div></div>)}</section>
    </div>
    <div className="morph-appearance-right">
     <section className="morph-appearance-preview-section"><h2>Classic <small>· Live preview</small></h2>
