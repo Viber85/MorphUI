@@ -180,9 +180,16 @@ export const HOME_CSS=`
 .morph-home .morph-download-buttons{display:flex;gap:1vw}
 .morph-home .morph-download-back{margin-bottom:2vh;padding:.7vh 1vw;font-size:clamp(12px,1vw,18px)}
 .morph-home .morph-download-page .morph-integration-header{margin-bottom:1.5vh}
-.morph-home .morph-letters{touch-action:none;user-select:none;cursor:pointer}
+.morph-home .morph-letters{touch-action:none;user-select:none;cursor:pointer;pointer-events:auto}
 .morph-home .morph-letters>*{pointer-events:none}
-.morph-home .morph-letters .morph-preview{position:absolute;right:4.4cqw;top:45%;background:var(--morph-surface,#101820);padding:.4em;font-size:3cqw;border-radius:.5cqw}
+/* The alphabet rail stays above the transient overlay and keeps its native
+   focus targets/pointer capture. Its container tracks the main content width. */
+.morph-home .morph-alphabet-layer{position:absolute;inset:0 0 0 var(--shift);container-type:inline-size;pointer-events:none;z-index:4;transition:left var(--rail-motion)}
+.morph-home .morph-alphabet-overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:rgba(6,9,14,.90);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;transition:opacity 140ms ease,visibility 0s linear 140ms}
+.morph-home .morph-alphabet-overlay.morph-alphabet-visible{opacity:1;visibility:visible;transition:opacity 120ms ease,visibility 0s}
+.morph-home .morph-alphabet-overlay>span{font-size:clamp(72px,15vh,160px);font-weight:700;line-height:1;color:#fff;text-align:center}
+.morph-home.morph-alphabet-active .morph-letters .morph-control.morph-focused{background:none;color:var(--morph-accent)}
+@media(prefers-reduced-motion:reduce){.morph-home .morph-alphabet-layer,.morph-home .morph-alphabet-overlay{transition:none!important}}
 .morph-home .morph-toolbar .morph-control,.morph-home .morph-sort-row .morph-control{outline-width:1px;outline-offset:1px;border-radius:.42vw}
 .morph-home .morph-sort-layer{position:absolute;inset:0;z-index:5;display:flex;justify-content:flex-end;background:rgba(0,0,0,.54);overscroll-behavior:contain;touch-action:none}
 .morph-home .morph-sort-panel{width:37vw;height:100%;padding:4vh 1.65vw 11vh;background:var(--morph-surface,#0b1425);color:var(--morph-text-primary,white);display:grid;grid-template-rows:8vh repeat(11,1fr);font-size:min(1.48vw,2.38vh)}
@@ -348,14 +355,12 @@ export const HOME_CSS=`
 .morph-home .morph-cover{width:calc(12.3cqw * var(--morph-card-scale,1));height:min(32vh,calc(25.6vh * var(--morph-card-scale,1)));border-radius:var(--morph-card-radius,1.3cqw)}
 .morph-home .morph-cover.morph-selected{width:calc(16.75cqw * var(--morph-card-scale,1));height:min(35.5vh,calc(34.85vh * var(--morph-card-scale,1)))}
 .morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
+.morph-home.morph-library{--grid-top:17vh;--grid-bottom:7.5vh;--grid-fade:clamp(8px,1.5vh,18px)}
 .morph-home.morph-library .morph-main{
  --grid-gap:calc(1.05cqw * var(--morph-card-gap-scale,1));
  --grid-card-width:calc((88cqw - 6 * var(--grid-gap)) / 7);
  --grid-card-height:min(31vh,calc(var(--grid-card-width) / var(--morph-card-aspect,.6667) * var(--morph-card-scale,1)));
- --grid-step:calc(var(--grid-card-height) + var(--grid-gap));
- --grid-top:17vh;
- --grid-bottom:7.5vh;
- --grid-fade:clamp(8px,1.5vh,18px)
+ --grid-step:calc(var(--grid-card-height) + var(--grid-gap))
 }
 .morph-home .morph-tile-art{height:var(--grid-card-height);max-height:none;aspect-ratio:auto;border-radius:var(--morph-card-radius,.85cqw)}
 .morph-home .morph-grid-row{align-items:stretch}

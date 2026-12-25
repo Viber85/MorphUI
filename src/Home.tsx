@@ -4,7 +4,7 @@ import {carouselGames} from "./carousel";
 
 import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,type HomeSort} from "./homeSort";
 import {GridInfo,useGridInfo} from "./GridInfo";
-import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter} from "./libraryAlphabet";
+import {alphabetLetters,letterForTitle as initial,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter,alphabetPreviewLetter} from "./libraryAlphabet";
 import type {PointerEvent as RailEvent} from "react";
 import {gridRowsInView,gridRowScrollTarget,gridRenderRows} from "./libraryViewport";
 import {availability,gridMove} from "./libraryGrid";
@@ -41,7 +41,7 @@ import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCo
 import {statusAbove,nextPoint,integrationMove,type Point,type Direction,type Counts} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
 import {AppearancePanel,useAppearance,appearanceStyle} from "./appearance";
-import {centeredTabPosition} from "./headerTabLayout";
+import {centeredTabPosition,homeTabBounds} from "./headerTabLayout";
 import {useMetadata,useInstallSpace} from "./metadata";
 import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions,getNativeGameMenuDiagnostic} from "./nativeGameContextMenu";
@@ -198,6 +198,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  },[targets,sort]);
  const drag=useRef<number|null>(null);
  const [preview,setPreview]=useState<string|null>(null);
+ const alphabetEnabled=grid&&starts.size>0&&!morphOpen&&!downloadsOpen&&!sortOrigin;
+ const alphabetLetter=alphabetPreviewLetter(alphabetEnabled,preview,focus.zone==="letter"?focus.index:null,alphabet,starts,request?.zone==="cover");
+ const [lastAlphabetLetter,setLastAlphabetLetter]=useState("");
+ useEffect(()=>{if(alphabetLetter!==null)setLastAlphabetLetter(alphabetLetter);},[alphabetLetter]);
+ useEffect(()=>{if(!alphabetEnabled){drag.current=null;setPreview(null);}},[alphabetEnabled]);
  function scrub(e:RailEvent<HTMLDivElement>,finish=false){
   if(e.pointerId!==drag.current)return;
   e.preventDefault();e.stopPropagation();
@@ -302,10 +307,16 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    const left=cssWidth*(grid?.0685:.098);
    const gap=Math.max(12,cssWidth*.018);
    const right=Math.max(left,(b.left-a.left)/scale-gap);
-   header.style.setProperty("--morph-tab-max",Math.max(0,right-left)+"px");
-   const menuWidth=shell.getBoundingClientRect().width/scale;
    const screenCenter=(screen.left+screen.width/2-a.left)/scale;
-   header.style.setProperty("--morph-tab-center",centeredTabPosition(screenCenter,left,right,menuWidth)+"px");
+   if(!library){
+    const bounds=homeTabBounds(screenCenter,left,right);
+    header.style.setProperty("--morph-tab-max",bounds.maxWidth+"px");
+    header.style.setProperty("--morph-tab-center",bounds.center+"px");
+   }else{
+    header.style.setProperty("--morph-tab-max",Math.max(0,right-left)+"px");
+    const menuWidth=shell.getBoundingClientRect().width/scale;
+    header.style.setProperty("--morph-tab-center",centeredTabPosition(screenCenter,left,right,menuWidth)+"px");
+   }
   };
   const ro=new ResizeObserver(measure);
   for(const node of [home,header,tray,shell])ro.observe(node);
@@ -524,7 +535,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onMenuButton={canOpenCoverMenu(p)?e=>openCoverMenu(p,e,e.detail?.is_repeat):undefined}
   onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
   onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
-  onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onCancelButton={downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});else if(grid)home();else enterGrid(tab,true);}:undefined}
   onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{p.zone==="filter"&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>);
  useEffect(()=>{
   const el=root.current;if(!el)return;
@@ -650,7 +661,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const storePage=()=>{if(detailGame?.provider){if(meta.externalUrl)Navigation.NavigateToExternalWeb(meta.externalUrl);else unavailable();}else if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
  const ach=meta.ach;const avatarUrl=avatar();
- return <div ref={root} data-menu-focus={(appearance.preview??appearance.value).menuFocus} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(morphOpen||downloadsOpen?" morph-integrations-open":"")}>
+ return <div ref={root} data-menu-focus={(appearance.preview??appearance.value).menuFocus} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(morphOpen||downloadsOpen?" morph-integrations-open":"")}>
   <style>{HOME_CSS}</style>
   {!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}
@@ -702,14 +713,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
      })}</div>)}
     </div>
    </div>
-   {starts.size>0&&<div className="morph-letters"
-    onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;drag.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);scrub(e);}}
-    onPointerMove={e=>scrub(e)} onPointerUp={e=>scrub(e,true)}
-    onLostPointerCapture={()=>{drag.current=null;setPreview(null);}}>
-    {preview&&<b className="morph-preview">{preview}</b>}
-    {alphabet.map((letter,i)=>starts.has(i)?
-    control({zone:"letter",index:i},letter,()=>jump(starts.get(i)!),"Jump to "+letter,(preview??initial(selected?.title??""))===letter?"morph-current":""):
-    <span key={letter}>{letter}</span>)}</div>}
+
   </section>:<>
   <div className="morph-carousel-wrap">
    <section className="morph-carousel" aria-label="Games">
@@ -772,10 +776,19 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </section>}
   </>}
   </div>
+  {grid&&<div className={"morph-alphabet-overlay"+(alphabetLetter?" morph-alphabet-visible":"")} aria-hidden="true"><span>{alphabetLetter??lastAlphabetLetter}</span></div>}
+  {grid&&starts.size>0&&!morphOpen&&!downloadsOpen&&<div className="morph-alphabet-layer"><div className="morph-letters" aria-label="Library alphabet"
+    onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;drag.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);scrub(e);}}
+    onPointerMove={e=>scrub(e)} onPointerUp={e=>scrub(e,true)}
+    onPointerCancel={()=>{drag.current=null;setPreview(null);}}
+    onLostPointerCapture={()=>{drag.current=null;setPreview(null);}}>
+    {alphabet.map((letter,i)=>starts.has(i)?
+    control({zone:"letter",index:i},letter,()=>jump(starts.get(i)!),"Jump to "+letter,(alphabetLetter??initial(selected?.title??""))===letter?"morph-current":""):
+    <span key={letter}>{letter}</span>)}</div></div>}
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:3},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.2</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.8</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{const close=()=>{modal.Close();setRequest({zone:"integration",index:4});};const modal=showModal(<ConfirmModal strTitle="Appearance" strOKButtonText="Done" onOK={close} onCancel={close}><AppearancePanel store={appearance}/></ConfirmModal>);},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>

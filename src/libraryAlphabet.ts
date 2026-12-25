@@ -98,3 +98,15 @@ export function nearestPopulatedLetter(
   }
   return null;
 }
+
+/** A pointer scrub takes priority over controller focus. Suppress the
+ * overlay once a jump back to a game is requested or the rail is hidden. */
+export function alphabetPreviewLetter(
+ enabled:boolean,pointer:string|null,focusedIndex:number|null,
+ order:readonly string[],populated:ReadonlyMap<number,number>,leavingRail:boolean
+):string|null{
+ if(!enabled)return null;
+ if(pointer!==null)return pointer;
+ if(leavingRail||focusedIndex===null||!populated.has(focusedIndex))return null;
+ return order[focusedIndex]??null;
+}
