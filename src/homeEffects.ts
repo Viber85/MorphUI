@@ -120,11 +120,17 @@ export function bindMenuLine(menu:HTMLElement){
  const line=menu.querySelector<HTMLElement>(".morph-indicator")!;
  const vertical=menu.classList.contains("morph-rail");
  let pressed:HTMLElement|null=null;
+ let colorTarget:HTMLElement|null=null;
  let releaseTimer=0;
  const update=()=>{
   const item=pressed??menu.querySelector<HTMLElement>(".morph-control.morph-focused, .morph-control:focus-visible")
     ??menu.querySelector<HTMLElement>(".morph-active");
   line.hidden=!item;
+  if(vertical&&colorTarget!==item){
+   colorTarget?.removeAttribute("data-morph-line-target");
+   colorTarget=item;
+   colorTarget?.setAttribute("data-morph-line-target","");
+  }
   if(!item)return;
   if(vertical){
    line.style.transform="translateY("+(item.offsetTop+item.offsetHeight/2)+"px) translateY(-50%)";
@@ -172,6 +178,7 @@ export function bindMenuLine(menu:HTMLElement){
   window.removeEventListener("pointercancel",reset,true);
   window.removeEventListener("blur",reset);
   line.style.removeProperty("transition");
+  colorTarget?.removeAttribute("data-morph-line-target");
   mutation.disconnect();
   resize.disconnect();
   menu.removeEventListener("focusin",update);

@@ -367,6 +367,16 @@ export const HOME_CSS=`
 .morph-home .morph-grid-spacer{position:relative}
 .morph-home .morph-grid-row>.morph-tile{height:var(--grid-card-height);min-height:0}
 
+/* In line mode only the focused tab text and the rail icon share the
+   accent. The rail label keeps its normal theme color. */
+.morph-home[data-menu-focus="line"] .morph-filters .morph-tab-target{color:var(--morph-accent)}
+.morph-home[data-menu-focus="line"] .morph-rail [data-morph-line-target]>svg,
+.morph-home[data-menu-focus="line"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)}
+@media(prefers-reduced-motion:no-preference){
+ .morph-home[data-menu-focus="line"] .morph-filters .morph-control,
+ .morph-home[data-menu-focus="line"] .morph-rail .morph-control>svg{transition:color 155ms ease}
+}
+
 /* Full focus mirrors the HLTB button: accent outline and subtle fill. */
 .morph-home[data-menu-focus="full"] .morph-tab-line,
 .morph-home[data-menu-focus="full"] .morph-rail .morph-indicator{display:none!important}
