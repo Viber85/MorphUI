@@ -12,15 +12,16 @@ import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
 import {createProfileRequests} from "./layouts/profileRequestCore";
-import {defaults,keys,normalizeAppearance,type Appearance,type Colors} from "./appearanceCore";
+import {defaults,keys,normalizeAppearance,splitAppearance,type Appearance,type Colors,type GlobalAppearance} from "./appearanceCore";
 export {appearanceStyle,normalizeAppearance,defaults} from "./appearanceCore";
 export type {Appearance,Colors} from "./appearanceCore";
 import type {AppearancePreviewProps} from "./layouts/appearancePreviewTypes";
 import type {ComponentType} from "react";
+import type {HomeLayoutId} from "./layouts/homeLayoutRegistry";
 
 const load=callable<[string],{ok:boolean;appearance?:Appearance;reason?:string}>("get_appearance");
 const save=callable<[Appearance,string],{ok:boolean;appearance?:Appearance;reason?:string}>("save_appearance");
-export function useAppearance(layoutId:string|null="classic"){
+export function useAppearance(layoutId:string|null="classic",revision=0){
  const [stored,setStored]=useState<{id:string;value:Appearance}|null>(null);
  const [pendingPreview,setPendingPreview]=useState<{id:string;value:Appearance}|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -34,7 +35,7 @@ export function useAppearance(layoutId:string|null="classic"){
   setStored(null);setPendingPreview(null);setError("");setBusy(false);lock.current=false;
   if(layoutId)void load(layoutId).then(r=>{if(!requests.current.current(token))return;if(!r.ok)throw Error(r.reason||"Appearance unavailable");setStored({id:layoutId,value:normalizeAppearance(r.appearance)});}).catch(e=>{if(requests.current.current(token))setError(String(e));});
   return()=>requests.current.cancel(token);
- },[layoutId]);
+ },[layoutId,revision]);
  const apply=async(next:Appearance)=>{
   if(!layoutId||!ready||lock.current)return false;
   const token=generation.current;
@@ -42,7 +43,7 @@ export function useAppearance(layoutId:string|null="classic"){
   lock.current=true;setBusy(true);setError("");
   try{const r=await save(normalizeAppearance(next),layoutId);if(!requests.current.current(token))return false;if(!r.ok)throw Error(r.reason||"Unable to save appearance");setStored({id:layoutId,value:normalizeAppearance(r.appearance)});return true;}catch(e){if(requests.current.current(token))setError(String(e));return false;}finally{if(requests.current.current(token)){lock.current=false;setBusy(false);}}
  };
- return {value,preview,setPreview,ready,busy,error,apply};
+ return {layoutId,value,preview,setPreview,ready,busy,error,apply};
 }
 const palettes:Record<keyof Colors,string[]>={
  accent:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff","#eeeeee"],
@@ -62,9 +63,12 @@ type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
 export type AppearanceInput={nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
-export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice}:{layoutChoice?:{label:string;busy:boolean;error:string;next:()=>Promise<void>};Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
+export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice,libraryAppearance,onApply,mediaImage}:{mediaImage?:string;layoutChoice?:{active:HomeLayoutId;selected:HomeLayoutId;options:{id:HomeLayoutId;label:string}[];busy:boolean;error:string;select:(id:HomeLayoutId)=>void};libraryAppearance:Appearance;onApply:(next:Appearance)=>Promise<boolean>;Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
+ const draftRef=useRef(draft);draftRef.current=draft;
+ const drafts=useRef(new Map<string,Appearance>());
+ const globalDraft=useRef<GlobalAppearance|null>(null);
  const [message,setMessage]=useState("");
  const [pending,setPending]=useState(false);
  const [pickerState,setPickerState]=useState<{key:keyof Colors;index:number;previous:string}|null>(null);
@@ -79,13 +83,14 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const pickerRevision=useRef(0);
  const nativeHexOpen=useRef(false);
  const [editing,setEditing]=useState(false);const editingRef=useRef(false);
- const [view,setView]=useState<"home"|"library">("library");
+ const [view,setView]=useState<"home"|"library">("home");
  const saving=useRef(false);
- useEffect(()=>{if(store.ready)setDraft(store.value);},[store.ready]);
- useEffect(()=>{if(store.ready)store.setPreview(draft);},[draft,store.ready]);
+ useEffect(()=>{if(store.ready&&store.layoutId){const restored=drafts.current.get(store.layoutId)??store.value;setDraft({...restored,...(globalDraft.current??splitAppearance(store.value).global)});}},[store.ready,store.layoutId]);
+ useEffect(()=>{if(store.ready&&store.layoutId){store.setPreview(draft);}},[draft,store.ready,store.layoutId]);
  useEffect(()=>()=>store.setPreview(null),[]);
- const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){setDraft(change);setMessage("");}};
- const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to save appearance. Please try again.");};
+ const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){const next=change(draftRef.current);draftRef.current=next;setDraft(next);if(store.layoutId)drafts.current.set(store.layoutId,next);globalDraft.current=splitAppearance(next).global;setMessage("");}};
+ const submit=async()=>{if(!store.ready||saving.current||layoutChoice?.busy)return;saving.current=true;setPending(true);setMessage("");const ok=await onApply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to apply all changes. Please try again.");};
+ const chooseLayout=(id:HomeLayoutId)=>{if(!layoutChoice||layoutChoice.busy||!store.ready||saving.current||id===layoutChoice.selected)return;if(store.layoutId)drafts.current.set(store.layoutId,draft);globalDraft.current=splitAppearance(draft).global;setView("home");setMessage("");layoutChoice.select(id);};
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
  const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth")setView("home");};
  const updateHSV=(next:HSV)=>{pickerRevision.current++;if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
@@ -142,7 +147,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const closePicker=(cancel=false)=>{
   if(!pickerState||nativeHexOpen.current)return;
   if(confirmColor){keepColor();return;}
-  if(cancel)setDraft(old=>({...old,[pickerState.key]:pickerState.previous}));
+  if(cancel){const next={...draftRef.current,[pickerState.key]:pickerState.previous};draftRef.current=next;setDraft(next);if(store.layoutId)drafts.current.set(store.layoutId,next);globalDraft.current=splitAppearance(next).global;}
   pickerRevision.current++;setPickerState(null);editingRef.current=false;setEditing(false);onPicker(false);onFocus(pickerState.index);
  };
  const picker=(key:keyof Colors,index:number)=>{
@@ -181,7 +186,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
   <div className="morph-appearance-workspace">
    <div className="morph-appearance-left">
-    {layoutChoice&&<section className="morph-appearance-cards"><h2>Home layout</h2>{button(58,layoutChoice.label+" ›",()=>{if(!layoutChoice.busy&&store.ready&&!store.busy)void layoutChoice.next();},"Change Home layout: "+layoutChoice.label,"morph-appearance-action")}{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</section>}
+    {layoutChoice&&<section className="morph-appearance-cards"><h2>Home layout</h2><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(58+i,<><span aria-hidden="true" className={"morph-layout-thumbnail "+option.id}><i/><i/><i/><i/><i/></span><span>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":"")+(layoutChoice.selected===option.id?" (selected)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":"")))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</section>}
     <section className="morph-appearance-colors"><h2>Colors</h2>{keys.map((key,row)=><div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
       {["",...palettes[key]].map((c,i)=>button((row<5?row*8:64+(row-5)*8)+i,<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline")setView("home");},labels[key]+": "+(c||"Classic default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
       {button((row<5?row*8:64+(row-5)*8)+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,(row<5?row*8:64+(row-5)*8)+palettes[key].length+1),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
@@ -190,7 +195,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     {geometrySliders.map(([key,label,min,max,delta,index])=><div className="morph-appearance-slider-row" key={key}><div><span>{label}</span><strong>{draft[key]<0?"Default":(key==="cardOutlineWidth"||key==="playOutlineWidth")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div>)}</section>
    </div>
    <div className="morph-appearance-right">
-    <Preview draft={draft} games={games} art={art} view={view} setView={setView} button={button}/>
+    <Preview draft={view==="library"&&layoutChoice?.selected!=="classic"?{...splitAppearance(draft).global,...splitAppearance(libraryAppearance).geometry}:draft} games={games} mediaImage={mediaImage} art={art} view={view} setView={setView} button={button}/>
     <section className="morph-appearance-menus"><h2>Menus</h2><p>Menu focus style for top tabs and left navigation.</p><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div></section>
    </div>
   </div>

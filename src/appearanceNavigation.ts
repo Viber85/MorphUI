@@ -6,9 +6,18 @@ const footer=[54,55,56];
 export function appearanceMove(p:Point,d:Direction,hasLayoutChoice=false):Point|null{
  const at=(index:number):Point=>({zone:"appearance",index});
  const rail=(index:number):Point=>({zone:"rail",index});
- if(p.zone==="rail")return d==="right"?at(0):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
+ if(p.zone==="rail")return d==="right"?at(hasLayoutChoice?58:0):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
  if(p.zone!=="appearance")return at(0);
- if(hasLayoutChoice){if(p.index===58)return d==="down"?at(0):d==="left"?rail(5):null;if(p.index===0&&d==="up")return at(58);}
+ if(hasLayoutChoice){
+  if(p.index===58||p.index===59){
+   if(d==="right")return p.index===58?at(59):at(50);
+   if(d==="left")return p.index===59?at(58):rail(5);
+   if(d==="down")return at(p.index===58?0:7);
+   return null;
+  }
+  if(colorRows[0].includes(p.index)&&d==="up")return at(p.index<4?58:59);
+  if(p.index===50&&d==="left")return at(59);
+ }
  const i=p.index,l=leftRows.findIndex(r=>r.includes(i)),r=rightRows.findIndex(row=>row.includes(i)),f=footer.indexOf(i);
  const align=(row:number[],from:number[],index:number)=>at(row[Math.round(from.indexOf(index)/Math.max(1,from.length-1)*(row.length-1))]);
  if(l>=0){

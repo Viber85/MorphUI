@@ -41,7 +41,7 @@ test("appearance is full screen rather than embedded in a Steam confirm dialog",
  assert.ok(!panel.includes('if(ok)onClose()'));
  assert.ok(readFileSync('src/appearanceCore.ts','utf8').includes('cardGapX'));
  assert.ok(readFileSync('src/appearanceCore.ts','utf8').includes('cardGapY'));
- assert.ok(panel.includes('if(cancel)setDraft'));
+ assert.ok(panel.includes('if(cancel){const next='));
 });
 
 test("outline rows are connected to the geometry controls",()=>{

@@ -12,6 +12,17 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-appearance-page h2{color:var(--editor-text);font-size:clamp(17px,1.65vw,24px);text-transform:none;letter-spacing:-.02em;font-weight:650;margin:0 0 1vh;line-height:1.2}
 .morph-home .morph-appearance-page h2 small{font-size:.78em;color:var(--editor-muted);font-weight:400}
 .morph-home .morph-appearance-color-row,.morph-home .morph-appearance-step-row,.morph-home .morph-appearance-shape-row{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:8px;border-block-start:1px solid var(--editor-border);min-height:6.5vh;padding:4px 0}
+.morph-home .morph-layout-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.morph-home .morph-appearance-page .morph-layout-choice{border:1px solid var(--editor-border);padding:6px;gap:6px;flex-direction:column;align-items:stretch}
+.morph-home .morph-appearance-page .morph-layout-choice.chosen{border:2px solid var(--morph-accent);background:var(--editor-surface)}
+.morph-home .morph-layout-choice>span:last-child{display:flex;align-items:center;justify-content:space-between;font-size:.9em}
+.morph-home .morph-layout-choice>span:last-child svg{color:var(--morph-accent)}
+.morph-home .morph-layout-thumbnail{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr .75fr;gap:3px;padding:4px;background:#1f242a;height:clamp(34px,7vh,65px);border-radius:3px;pointer-events:none}
+.morph-home .morph-layout-thumbnail i{background:#626975;border-radius:2px}
+.morph-home .morph-layout-thumbnail.classic i:last-child{grid-column:1/5;background:#3c434b}
+.morph-home .morph-layout-thumbnail.showcase{grid-template-columns:repeat(3,1fr) 1.5fr}
+.morph-home .morph-layout-thumbnail.showcase i:first-child{grid-column:1/4;background:#535e6b}
+.morph-home .morph-layout-thumbnail.showcase i:nth-child(2){grid-column:4;grid-row:1/3;background:#3c434b}
 .morph-home .morph-appearance-colors{border-bottom:1px solid var(--editor-border)}
 .morph-home .morph-appearance-color-row>span,.morph-home .morph-appearance-shape-row>span,.morph-home .morph-appearance-step-row>span{font-weight:500;min-width:0}
 .morph-home .morph-appearance-swatches{display:flex;gap:4px;align-items:center;flex:none;justify-content:flex-end}

@@ -20,7 +20,7 @@ test("late profile load and save cannot update a new layout generation",async()=
  second.resolve("B");await bLoad;first.resolve("A");oldSave.resolve("old A");await Promise.all([aLoad,aSave]);
  assert.equal(profile,"B");assert.deepEqual(applied,[]);assert.ok(requests.current(b));
  requests.cancel(b);const aAgain=requests.begin();assert.ok(requests.current(aAgain));assert.ok(!requests.current(a));
- const hook=readFileSync("src/appearance.tsx","utf8");assert.match(hook,/\},\[layoutId\]\)/);assert.match(hook,/stored\?\.id===layoutId/);assert.match(hook,/save\(normalizeAppearance\(next\),layoutId\)/);
+ const hook=readFileSync("src/appearance.tsx","utf8");assert.match(hook,/\},\[layoutId,revision\]\)/);assert.match(hook,/stored\?\.id===layoutId/);assert.match(hook,/save\(normalizeAppearance\(next\),layoutId\)/);
 });
 test("layout chooser is reachable only if there are additional choices; Classic geometry is scoped",()=>{
  const p={zone:"appearance",index:0};assert.equal(appearanceMove(p,"up"),null);
