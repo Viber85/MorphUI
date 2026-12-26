@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {registeredLayoutId,nextLayoutId} from "../src/layouts/layoutSelectionCore.ts";
 import {createProfileRequests} from "../src/layouts/profileRequestCore.ts";
-import {appearanceMove} from "../src/appearanceNavigation.ts";
+import {editorRows} from "../src/appearanceEditorNavigation.ts";
 import {HOME_CSS} from "../src/homeStyle.ts";
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 test("registry only accepts registered IDs and defaults unknown persisted values to Classic",()=>{
@@ -23,8 +23,8 @@ test("late profile load and save cannot update a new layout generation",async()=
  const hook=readFileSync("src/appearance.tsx","utf8");assert.match(hook,/\},\[layoutId,revision\]\)/);assert.match(hook,/stored\?\.id===layoutId/);assert.match(hook,/save\(normalizeAppearance\(next\),layoutId\)/);
 });
 test("layout chooser is reachable only if there are additional choices; Classic geometry is scoped",()=>{
- const p={zone:"appearance",index:0};assert.equal(appearanceMove(p,"up"),null);
- assert.deepEqual(appearanceMove(p,"up",true),{zone:"appearance",index:58});assert.deepEqual(appearanceMove({zone:"appearance",index:58},"down",true),p);
+ assert.ok(!editorRows("layout",1).flat().includes(150));
+ assert.ok(editorRows("layout",2).flat().includes(150));
  assert.ok(HOME_CSS.includes('.morph-home:where([data-home-layout="classic"]) .morph-carousel-wrap'));
  assert.ok(HOME_CSS.includes('.morph-home :where([data-preview-layout="classic"]) .morph-appearance-preview-content'));
 });

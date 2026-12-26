@@ -17,17 +17,6 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-appearance-page .morph-layout-choice.chosen{border:2px solid var(--morph-accent);background:var(--editor-surface)}
 .morph-home .morph-layout-choice>span:last-child{display:flex;align-items:center;justify-content:space-between;font-size:.9em}
 .morph-home .morph-layout-choice>span:last-child svg{color:var(--morph-accent)}
-.morph-home .morph-layout-thumbnail{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr .75fr;gap:3px;padding:4px;background:#1f242a;height:clamp(34px,7vh,65px);border-radius:3px;pointer-events:none}
-.morph-home .morph-layout-thumbnail i{background:#626975;border-radius:2px}
-.morph-home .morph-layout-thumbnail.classic i:last-child{grid-column:1/5;background:#3c434b}
-.morph-home .morph-layout-thumbnail.showcase{grid-template-columns:repeat(4,1fr);grid-template-rows:1.4fr .5fr 1fr}
-.morph-home .morph-layout-thumbnail.showcase i:first-child{grid-column:1/3;background:#535e6b}
-.morph-home .morph-layout-thumbnail.showcase i:nth-child(2){grid-column:3/5;grid-row:1;background:#3c434b}
-.morph-home .morph-layout-thumbnail.showcase i:nth-child(3){grid-column:1/5;grid-row:2;background:#3c434b}
-.morph-home .morph-layout-thumbnail.data{grid-template-columns:1.4fr repeat(3,1fr);grid-template-rows:1.5fr .7fr;align-items:center}
-.morph-home .morph-layout-thumbnail.data i{height:75%}
-.morph-home .morph-layout-thumbnail.data i:first-child{height:100%;background:#a4a9b0}
-.morph-home .morph-layout-thumbnail.data i:nth-child(5){grid-column:1/5;height:100%;background:#3c434b}
 .morph-home .morph-appearance-colors{border-bottom:1px solid var(--editor-border)}
 .morph-home .morph-appearance-color-row>span,.morph-home .morph-appearance-shape-row>span,.morph-home .morph-appearance-step-row>span{font-weight:500;min-width:0}
 .morph-home .morph-appearance-swatches{display:flex;gap:4px;align-items:center;flex:none;justify-content:flex-end}
@@ -155,4 +144,50 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-classic-mini-media{min-height:0;display:flex;flex-direction:column;gap:3px}
 .morph-home .morph-classic-mini-media figure{margin:0;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#15191c);border:var(--morph-screenshot-outline-width,1px) solid var(--morph-screenshot-outline,#ffffff55)}
 .morph-home .morph-classic-mini-media img{width:100%;height:100%;min-height:0;object-fit:cover}
+
+/* Accordion editor: one open category, independently scrolling settings, persistent preview. */
+.morph-home .morph-appearance-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);overflow:hidden;align-items:stretch}
+.morph-home .morph-appearance-left{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;gap:8px;min-height:0;padding:2px 3px 4px 1px}
+.morph-home .morph-appearance-right{position:relative;top:auto;min-height:0;gap:8px;overflow:hidden}
+.morph-home .morph-editor-group{border:1px solid var(--editor-border);border-radius:7px;flex:none;min-width:0;background:var(--editor-surface)}
+.morph-home .morph-appearance-page .morph-editor-group-header{width:100%;display:flex;justify-content:flex-start;align-items:center;padding:9px 12px;gap:10px;min-height:42px}
+.morph-home .morph-editor-group-header strong{flex:1;text-align:left;font-size:1.04em}
+.morph-home .morph-editor-group-header small{color:var(--editor-muted);font-size:.84em}
+.morph-home .morph-editor-group-header>svg{flex:none;font-size:1.15em}
+.morph-home .morph-editor-group.open>.morph-editor-group-header{color:var(--morph-accent)}
+.morph-home .morph-editor-group-content{padding:0 10px 10px;min-width:0}
+.morph-home .morph-layout-choices{display:flex;flex-direction:column;gap:6px}
+.morph-home .morph-appearance-page .morph-layout-choice{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:center;gap:10px;padding:6px;min-height:0;outline-offset:-2px;border:1px solid var(--editor-border);background:#101113}
+.morph-home .morph-appearance-page .morph-layout-choice.chosen{border:1px solid var(--morph-accent);background:#202124}
+.morph-home .morph-appearance-page .morph-layout-choice:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-2px;box-shadow:none!important}
+.morph-home .morph-layout-choice .morph-layout-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;min-width:0}
+.morph-home .morph-layout-copy strong{font-size:1.12em;display:flex;align-items:center;gap:6px}
+.morph-home .morph-layout-copy small{color:var(--editor-muted);line-height:1.24;font-size:.89em}
+.morph-home .morph-layout-copy .morph-layout-active{color:var(--morph-accent);font-weight:600}
+.morph-home .morph-layout-real-thumbnail{position:relative;display:block;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;background:#08090a;pointer-events:none}
+.morph-home .morph-layout-thumbnail-render{position:absolute;inset:0 auto auto 0;width:560px;height:315px;transform-origin:top left;pointer-events:none}
+.morph-home .morph-layout-thumbnail-render .morph-appearance-preview-section{width:100%;height:100%;margin:0}
+.morph-home .morph-layout-thumbnail-render .morph-appearance-preview-section>h2{display:none}
+.morph-home .morph-layout-thumbnail-render .morph-appearance-preview{height:315px;min-height:0;width:560px;border-radius:0}
+.morph-home .morph-layout-thumbnail-render .morph-appearance-preview-nav .morph-control{min-height:24px}
+.morph-home .morph-appearance-left .morph-appearance-color-row{flex-direction:column;align-items:stretch;gap:5px;padding:8px 0}
+.morph-home .morph-appearance-left .morph-appearance-swatches{justify-content:flex-start;flex-wrap:wrap}
+.morph-home .morph-appearance-left .morph-appearance-shape-row{flex-direction:column;align-items:stretch}
+.morph-home .morph-appearance-left .morph-appearance-shape-row>div{flex:auto}
+.morph-home .morph-appearance-left .morph-appearance-shape{min-height:9vh}
+.morph-home .morph-appearance-left .morph-appearance-colors{border-bottom:0}
+.morph-home .morph-appearance-right>.morph-appearance-preview-section{min-height:0;display:flex;flex-direction:column;flex:none}
+.morph-home .morph-appearance-right>.morph-appearance-preview-section .morph-appearance-preview{height:clamp(180px,49vh,540px);min-height:0}
+.morph-home .morph-preview-expand{align-self:flex-end;gap:8px;flex:none}
+.morph-home .morph-appearance-help{padding:12px 0;border-top:1px solid var(--editor-border);min-height:0;overflow:auto}
+.morph-home .morph-appearance-help h2{margin-bottom:5px;font-size:1.13em}
+.morph-home .morph-appearance-help p{margin:0;color:var(--editor-muted);line-height:1.45}
+.morph-home:has(.morph-appearance-expanded) .morph-rail{display:none}
+.morph-home .morph-appearance-page.morph-appearance-expanded{inset:0}
+.morph-home .morph-appearance-expanded .morph-appearance-workspace{display:flex;justify-content:center}
+.morph-home .morph-appearance-expanded .morph-appearance-right{width:min(100%,150vh);border:0;padding:0;gap:8px}
+.morph-home .morph-appearance-expanded .morph-appearance-right>.morph-appearance-preview-section{flex:1;min-height:0}
+.morph-home .morph-appearance-expanded .morph-appearance-right>.morph-appearance-preview-section .morph-appearance-preview{height:auto;flex:1;min-height:0}
+.morph-home .morph-appearance-expanded .morph-appearance-preview-content{--layout-height:56.25cqw}
+@media(max-height:650px){.morph-home .morph-editor-group-header{min-height:34px;padding:6px 9px}.morph-home .morph-appearance-help{padding:6px 0}.morph-home .morph-appearance-left{gap:5px}}
 `;

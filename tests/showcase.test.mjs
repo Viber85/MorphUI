@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {showcaseMove} from "../src/layouts/showcaseNavigation.ts";
-import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
+import {appearanceEditorMove,layoutIndex} from "../src/appearanceEditorNavigation.ts";
 import {SHOWCASE_CSS} from "../src/styles/showcase.ts";
 const dirs=["up","down","left","right"],key=p=>p.zone+":"+p.index;
 const at=(zone,index)=>({zone,index});
@@ -30,13 +30,10 @@ test("Showcase focus follows the reference: hero and media above stats and cover
  assert.deepEqual(showcaseMove(at("cover",3),"down",s),at("transfer",0));
  assert.deepEqual(showcaseMove(at("transfer",1),"up",s),at("cover",3));
 });
-test("both visual layout choices are reachable from the rail, columns and save controls",()=>{
- const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57,58,59,130,131];
- const all=[...ids.map(i=>at("appearance",i)),...points("rail",8)],allowed=new Set(all.map(key)),seen=new Set(),queue=[at("rail",5)];
- while(queue.length){const p=queue.shift();if(seen.has(key(p)))continue;seen.add(key(p));for(const d of dirs){const n=appearanceMove(p,d,true);if(n){assert.ok(allowed.has(key(n)));queue.push(n);}}}
- assert.deepEqual([...allowed].filter(k=>!seen.has(k)),[]);
- assert.deepEqual(appearanceMove(at("appearance",58),"right",true),at("appearance",59));
- assert.deepEqual(appearanceMove(at("appearance",59),"down",true),at("appearance",7));
+test("Layout choices remain reachable in the accordion (2 layouts)",()=>{
+ const move=(index,d)=>appearanceEditorMove({zone:"appearance",index},d,"layout",2);
+ assert.deepEqual(move(layoutIndex(0),"down"),{zone:"appearance",index:layoutIndex(1)});
+ assert.deepEqual(move(layoutIndex(1),"right"),{zone:"appearance",index:50});
 });
 test("Showcase styling is scoped, preview geometry shared, and active layout changes only on Apply",()=>{
  assert.ok(SHOWCASE_CSS.includes('[data-home-layout="showcase"]'));

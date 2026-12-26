@@ -20,6 +20,7 @@ import type {HomeLayoutNavigation,HomeLayoutGeometry} from "./homeLayoutNavigati
 
 export type HomeLayoutDefinition={
  label:string;
+ description:string;
  css:string;
  view:ComponentType<HomeLayoutProps>;
  navigation:HomeLayoutNavigation;
@@ -29,9 +30,9 @@ export type HomeLayoutDefinition={
 
 // Register view, navigation and measurements together. Unknown IDs fall back
 // to the complete Classic definition, not to an unrelated navigation map.
-export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",css:""} satisfies HomeLayoutDefinition;
-export const showcaseLayout={view:ShowcaseLayout,navigation:showcaseNavigation,geometry:showcaseGeometry,preview:ShowcaseAppearancePreview,label:"Showcase",css:SHOWCASE_CSS} satisfies HomeLayoutDefinition;
-export const dataLayout={view:DataLayout,navigation:dataNavigation,geometry:dataGeometry,preview:DataAppearancePreview,label:"Data",css:DATA_CSS} satisfies HomeLayoutDefinition;
+export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",description:"Cover carousel above game details.",css:""} satisfies HomeLayoutDefinition;
+export const showcaseLayout={view:ShowcaseLayout,navigation:showcaseNavigation,geometry:showcaseGeometry,preview:ShowcaseAppearancePreview,label:"Showcase",description:"Large artwork and screenshots above the cover row.",css:SHOWCASE_CSS} satisfies HomeLayoutDefinition;
+export const dataLayout={view:DataLayout,navigation:dataNavigation,geometry:dataGeometry,preview:DataAppearancePreview,label:"Data",description:"Expanded game card with quick actions and details below.",css:DATA_CSS} satisfies HomeLayoutDefinition;
 const layouts={classic:classicLayout,showcase:showcaseLayout,data:dataLayout} satisfies Record<string,HomeLayoutDefinition>;
 export type HomeLayoutId=keyof typeof layouts;
 export const DEFAULT_HOME_LAYOUT:HomeLayoutId="classic";

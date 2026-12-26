@@ -2,7 +2,7 @@ import {useEffect,useState,useRef,type CSSProperties,type ReactNode,type Mutable
 import {callable} from "@decky/api";
 import {showModal} from "@decky/ui";
 import {HexInputDialog} from "./HexInputDialog";
-import {FiHome,FiCheck} from "react-icons/fi";
+import {FiHome,FiCheck,FiChevronDown,FiChevronRight,FiMaximize2,FiMinimize2,FiLayout,FiSliders,FiImage,FiMenu,FiDroplet} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import type {Point,Direction} from "./navigation";
 import type {LibraryGame} from "./steam";
@@ -10,6 +10,8 @@ import {ColorPicker} from "./ColorPicker";
 import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColors,MAX_SAVED_COLORS,savedColorOffset,type HSV} from "./colorPickerCore";
 import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {colorRows,geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
+import {appearanceEditorMove,sectionIndex,layoutIndex,expandPreviewIndex,type EditorSection} from "./appearanceEditorNavigation";
+import {LayoutThumbnail} from "./layouts/LayoutThumbnail";
 
 import {createProfileRequests} from "./layouts/profileRequestCore";
 import {defaults,keys,normalizeAppearance,splitAppearance,type Appearance,type Colors,type GlobalAppearance} from "./appearanceCore";
@@ -57,18 +59,23 @@ const palettes:Record<keyof Colors,string[]>={
  screenshotOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"]
 };
 const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text",cardOutline:"Card outline",playOutline:"Play outline",statsColor:"HLTB panel color",screenshotOutline:"Screenshot outline"};
-type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:string)=>ReactNode;
+type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:string,onFocus?:()=>void)=>ReactNode;
 const shapeOptions=["default","poster","square","wide"] as const;
 const ink=(hex:string)=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#000":"#fff";};
 const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff",statsColor:"#20252c",screenshotOutline:"#ffffff"};
+const sectionHelp:Record<EditorSection,string>={layout:"Browse real previews of the available Home layouts.",colors:"Customize accent, background, surfaces, text and outlines across layouts.",cards:"Adjust the shape, size, corners, outlines and spacing of this layout.",panels:"Customize the HLTB/Achievements panel and screenshot frames across layouts.",menus:"Choose how focused top tabs and sidebar items are highlighted."};
+const editorSectionsByIndex:Record<number,EditorSection>={140:"layout",141:"colors",142:"cards",143:"panels",144:"menus"};
+const colorHelp:Record<keyof Colors,string>={accent:"Highlights selected menus, actions and progress indicators.",background:"Changes the main screen background.",surface:"Changes the color of cards and panel surfaces.",primary:"Changes main titles, labels and Play button text.",secondary:"Changes descriptions, subtitles and secondary labels.",cardOutline:"Changes the outline color of the selected game card.",playOutline:"Changes the outline color of the Play or Install action.",statsColor:"Changes the background of the HLTB and Achievements area.",screenshotOutline:"Changes the border color around screenshot previews."};
+const sliderHelp:Record<typeof geometrySliders[number][0],string>={cardSize:"Scales the game cards in this Home layout.",cardRadius:"Changes the roundness of the card corners.",cardOutlineWidth:"Changes the thickness of the selected card outline. Zero disables it.",playOutlineWidth:"Changes the thickness of the Play / Install outline.",cardGapX:"Changes the horizontal gap between game cards.",cardGapY:"Changes the vertical spacing between content rows.",statsOpacity:"Changes the HLTB panel background transparency, not the text.",screenshotOutlineWidth:"Changes the thickness of the screenshot border. Zero disables it."};
 type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
-export type AppearanceInput={nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
-export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice,libraryAppearance,onApply,mediaImage,previewDetails}:{mediaImage?:string;previewDetails?:PreviewGameDetails;layoutChoice?:{active:HomeLayoutId;selected:HomeLayoutId;options:{id:HomeLayoutId;label:string}[];busy:boolean;error:string;select:(id:HomeLayoutId)=>void};libraryAppearance:Appearance;onApply:(next:Appearance)=>Promise<boolean>;Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
+export type AppearanceInput={destination:(p:Point,d:Direction)=>Point|null;togglePreview:()=>void;isExpanded:()=>boolean;nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
+export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice,libraryAppearance,onApply,mediaImage,previewDetails}:{mediaImage?:string;previewDetails?:PreviewGameDetails;layoutChoice?:{active:HomeLayoutId;selected:HomeLayoutId;options:{id:HomeLayoutId;label:string;description:string;preview:ComponentType<AppearancePreviewProps>}[];busy:boolean;error:string;select:(id:HomeLayoutId)=>void};libraryAppearance:Appearance;onApply:(next:Appearance)=>Promise<boolean>;Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
  const draftRef=useRef(draft);draftRef.current=draft;
+ const draftOwner=useRef(store.layoutId);
  const drafts=useRef(new Map<string,Appearance>());
  const globalDraft=useRef<GlobalAppearance|null>(null);
  const [message,setMessage]=useState("");
@@ -86,14 +93,32 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const nativeHexOpen=useRef(false);
  const [editing,setEditing]=useState(false);const editingRef=useRef(false);
  const [view,setView]=useState<"home"|"library">("home");
+ const [section,setSection]=useState<EditorSection|null>(layoutChoice?"layout":"colors");
+ const [expanded,setExpanded]=useState(false);
+ const [help,setHelp]=useState({title:"Home layout",description:"Browse the layouts to preview them. Apply changes makes your choice permanent."});
  const saving=useRef(false);
- useEffect(()=>{if(store.ready&&store.layoutId){const restored=drafts.current.get(store.layoutId)??store.value;setDraft({...restored,...(globalDraft.current??splitAppearance(store.value).global)});}},[store.ready,store.layoutId]);
- useEffect(()=>{if(store.ready&&store.layoutId){store.setPreview(draft);}},[draft,store.ready,store.layoutId]);
+ useEffect(()=>{if(store.ready&&store.layoutId){const restored=drafts.current.get(store.layoutId)??store.value;const next={...restored,...(globalDraft.current??splitAppearance(store.value).global)};draftOwner.current=store.layoutId;draftRef.current=next;setDraft(next);}},[store.ready,store.layoutId]);
+ useEffect(()=>{if(store.ready&&store.layoutId){store.setPreview(draftRef.current);}},[draft,store.ready,store.layoutId]);
  useEffect(()=>()=>store.setPreview(null),[]);
- const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){const next=change(draftRef.current);draftRef.current=next;setDraft(next);if(store.layoutId)drafts.current.set(store.layoutId,next);globalDraft.current=splitAppearance(next).global;setMessage("");}};
- const submit=async()=>{if(!store.ready||saving.current||layoutChoice?.busy)return;saving.current=true;setPending(true);setMessage("");const ok=await onApply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to apply all changes. Please try again.");};
- const chooseLayout=(id:HomeLayoutId)=>{if(!layoutChoice||layoutChoice.busy||!store.ready||saving.current||id===layoutChoice.selected)return;if(store.layoutId)drafts.current.set(store.layoutId,draft);globalDraft.current=splitAppearance(draft).global;setView("home");setMessage("");layoutChoice.select(id);};
- const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
+ const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&draftOwner.current===store.layoutId&&!saving.current){const next=change(draftRef.current);draftRef.current=next;setDraft(next);if(store.layoutId)drafts.current.set(store.layoutId,next);globalDraft.current=splitAppearance(next).global;setMessage("");}};
+ const submit=async()=>{if(!store.ready||draftOwner.current!==store.layoutId||saving.current||layoutChoice?.busy)return;saving.current=true;setPending(true);setMessage("");const ok=await onApply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to apply all changes. Please try again.");};
+ const chooseLayout=(id:HomeLayoutId)=>{
+  if(!layoutChoice||layoutChoice.busy||saving.current||id===layoutChoice.selected)return;
+  if(store.ready&&store.layoutId&&draftOwner.current===store.layoutId){drafts.current.set(store.layoutId,draftRef.current);globalDraft.current=splitAppearance(draftRef.current).global;}
+  const next={...(drafts.current.get(id)??defaults),...(globalDraft.current??splitAppearance(draftRef.current).global)};
+  draftOwner.current=id;draftRef.current=next;setDraft(next);setView("home");setMessage("");layoutChoice.select(id);
+ };
+ const optionHelp=(index:number,label:string)=>{
+  const color=keys.find((_,row)=>colorRows[row].includes(index));
+  if(color)return {title:labels[color],description:colorHelp[color]};
+  const slider=geometrySliders.find(row=>row[5]===index);
+  if(slider)return {title:slider[1],description:sliderHelp[slider[0]]};
+  const layout=layoutChoice?.options.find((_,i)=>layoutIndex(i)===index);
+  if(layout)return {title:layout.label,description:layout.description+" Apply changes to activate this layout."};
+  return {title:label,description:index>=40&&index<=43?"Changes the cover aspect ratio for this Home layout.":index===52?"Highlights the active menu item with an animated accent line.":index===53?"Highlights the active menu item with a complete accent outline.":index===50?"Preview the Home screen with the selected layout and appearance.":index===51?"Preview Library using its Classic card geometry.":index===expandPreviewIndex?"Expand or restore the live preview.":index===54?"Restore the default appearance for this layout and global colors.":index===55?"Discard changes that have not been applied.":index===56?"Save the selected layout and its appearance without closing the editor.":sectionHelp[editorSectionsByIndex[index]]??""};
+ };
+ const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="",focusAction?:()=>void)=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra,()=>{if(!pickerState){setHelp(optionHelp(index,label));focusAction?.();}});
+ const togglePreview=()=>{if(pickerState||nativeHexOpen.current||saving.current)return;setExpanded(v=>!v);onFocus(expandPreviewIndex);};
  const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth")setView("home");};
  const updateHSV=(next:HSV)=>{pickerRevision.current++;if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
  const toggleEditing=()=>{editingRef.current=!editingRef.current;setEditing(editingRef.current);};
@@ -153,7 +178,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   pickerRevision.current++;setPickerState(null);editingRef.current=false;setEditing(false);onPicker(false);onFocus(pickerState.index);
  };
  const picker=(key:keyof Colors,index:number)=>{
-  if(!store.ready||saving.current)return;
+  if(!store.ready||draftOwner.current!==store.layoutId||saving.current)return;
   if(paletteReady)setPaletteMessage("");
   pickerRevision.current++;
   const previous=draft[key],next=hexToHSV(previous||fallbackColors[key]);
@@ -162,6 +187,8 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");
  };
  inputRef.current={
+  destination:(p,d)=>appearanceEditorMove(p,d,section,layoutChoice?.options.length??0,expanded),
+  togglePreview,isExpanded:()=>expanded,
   nativeInput:()=>nativeHexOpen.current,
   remove:index=>{if(pickerState&&!confirmColor){const color=savedColors[savedColorOffset(index)];if(color)requestRemove(color,index);}},
   move:(index,d)=>{
@@ -178,30 +205,38 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   pointer:(index,x,y)=>{
    if(pickerState&&!confirmColor&&(index===80||index===81)){updateHSV(pickerPointer(hsvRef.current,index,x,y));return;}
    const slider=geometrySliders.find(row=>row[5]===index);
-   if(slider){const [key,,min,max,step]=slider;sliderValue(key,sliderAt(x,min,max,step));}
+   if(slider){const [key,label,min,max,step]=slider;setHelp({title:label,description:sliderHelp[key]});sliderValue(key,sliderAt(x,min,max,step));}
   },
   cancel:()=>closePicker(true)
  };
  useEffect(()=>()=>{pickerRevision.current++;inputRef.current=null;onPicker(false);},[]);
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
- return <section ref={panelRef} className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
-  <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
-  <div className="morph-appearance-workspace">
-   <div className="morph-appearance-left">
-    {layoutChoice&&<section className="morph-appearance-cards"><h2>Home layout</h2><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(58+i,<><span aria-hidden="true" className={"morph-layout-thumbnail "+option.id}><i/><i/><i/><i/><i/>{option.id==="showcase"&&<><i/><i/></>}</span><span>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":"")+(layoutChoice.selected===option.id?" (selected)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":"")))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</section>}
-    <section className="morph-appearance-colors"><h2>Colors</h2>{keys.map((key,row)=><div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
+ const colorGroup=(rows:number[])=><div className="morph-appearance-colors">{keys.map((key,row)=>rows.includes(row)?<div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
       {["",...palettes[key]].map((c,i)=>button(colorRows[row][i],<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");},labels[key]+": "+(c||"Default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
       {button(colorRows[row][palettes[key].length+1],<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,colorRows[row][palettes[key].length+1]),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
-    </div></div>)}</section>
-    <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
-    {geometrySliders.map(([key,label,min,max,delta,index],i)=><div key={key}>{i===6&&<h2>Panels &amp; media</h2>}<div className="morph-appearance-slider-row"><div><span>{label}</span><strong>{draft[key]<0?"Default":key.endsWith("Width")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div></div>)}</section>
-   </div>
+    </div></div>:null)}</div>;
+ const sliders=(indices:number[])=><>{geometrySliders.map(([key,label,min,max,delta,index],i)=>indices.includes(i)?<div key={key}><div className="morph-appearance-slider-row"><div><span>{label}</span><strong>{draft[key]<0?"Default":key.endsWith("Width")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div></div>:null)}</>;
+ const group=(id:EditorSection,label:string,Icon:typeof FiHome,content:()=>ReactNode)=><section className={"morph-editor-group"+(section===id?" open":"")} key={id}>
+  {button(sectionIndex(id),<><Icon/><strong>{label}</strong>{id==="layout"&&<small>{layoutChoice?.options.find(o=>o.id===layoutChoice.selected)?.label}</small>}{section===id?<FiChevronDown/>:<FiChevronRight/>}</>,()=>setSection(s=>s===id?null:id),label,"morph-editor-group-header")}
+  {section===id&&<div className="morph-editor-group-content">{content()}</div>}
+ </section>;
+ return <section ref={panelRef} className={"morph-integration-page morph-appearance-page"+(expanded?" morph-appearance-expanded":"")} aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
+  <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
+  <div className="morph-appearance-workspace">
+   {!expanded&&<div className="morph-appearance-left">
+    {layoutChoice&&group("layout","Home layout",FiLayout,()=> <><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(layoutIndex(i),<><LayoutThumbnail Preview={option.preview} props={{draft:{...defaults,...splitAppearance(draft).global},games,art,mediaImage,previewDetails}}/><span className="morph-layout-copy"><strong>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</strong><small>{option.description}</small>{layoutChoice.active===option.id&&<small className="morph-layout-active">Active</small>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":""),()=>chooseLayout(option.id)))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</>)}
+    {group("colors","Colors",FiDroplet,()=>colorGroup([0,1,2,3,4,5,6]))}
+    {group("cards","Game cards",FiSliders,()=> <><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>{sliders([0,1,2,3,4,5])}</>)}
+    {group("panels","Panels & media",FiImage,()=> <>{colorGroup([7])}{sliders([6])}{colorGroup([8])}{sliders([7])}</>)}
+    {group("menus","Menus",FiMenu,()=><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div>)}
+   </div>}
    <div className="morph-appearance-right">
     <Preview draft={view==="library"&&layoutChoice?.selected!=="classic"?{...splitAppearance(draft).global,...splitAppearance(libraryAppearance).geometry}:draft} games={games} mediaImage={mediaImage} previewDetails={previewDetails} art={art} view={view} setView={setView} button={button}/>
-    <section className="morph-appearance-menus"><h2>Menus</h2><p>Menu focus style for top tabs and left navigation.</p><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div></section>
+    {button(expandPreviewIndex,<>{expanded?<FiMinimize2/>:<FiMaximize2/>}{expanded?"Restore preview":"Expand preview"}</>,togglePreview,expanded?"Restore preview":"Expand preview","morph-appearance-action morph-preview-expand")}
+    {!expanded&&<section className="morph-appearance-help"><h2>{help.title}</h2><p>{help.description}</p></section>}
    </div>
   </div>
-  <footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>({...defaults})),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>B</b> Back</span></footer>
+  {!expanded&&<footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>({...defaults})),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>Y</b> Preview <b>B</b> Back</span></footer>}
   {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onPaste={pasteCurrentColor} onEdit={editHex} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
  </section>;
 }

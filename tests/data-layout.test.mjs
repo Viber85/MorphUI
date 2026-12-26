@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {dataMove,dataNavigation} from "../src/layouts/dataNavigation.ts";
 import {dataScrollTarget,dataSwipeIndex} from "../src/layouts/dataCarouselCore.ts";
-import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
+import {appearanceEditorMove,layoutIndex} from "../src/appearanceEditorNavigation.ts";
 import {DATA_CSS} from "../src/styles/data.ts";
 const dirs=["up","down","left","right"],key=p=>p.zone+":"+p.index;
 const at=(zone,index)=>({zone,index});
@@ -72,15 +72,10 @@ test("final cover moves right to See all, then stops; controller and download ac
  assert.deepEqual(dataNavigation.restore(at("cover",-1),state(4,3)),at("cover",3));
  assert.deepEqual(dataNavigation.restore(at("cover",0),state(0)),at("cover",0));
 });
-test("three Appearance choices have controller destinations in all four directions",()=>{
- const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57,58,59,60,130,131];
- const all=[...ids.map(i=>at("appearance",i)),...points("rail",8)],allowed=new Set(all.map(key)),seen=new Set(),queue=[at("rail",5)];
- while(queue.length){const p=queue.shift();if(seen.has(key(p)))continue;seen.add(key(p));for(const d of dirs){const n=appearanceMove(p,d,3);if(n){assert.ok(allowed.has(key(n)));queue.push(n);}}}
- assert.deepEqual([...allowed].filter(k=>!seen.has(k)),[]);
- assert.deepEqual(appearanceMove(at("appearance",59),"right",3),at("appearance",60));
- assert.deepEqual(appearanceMove(at("appearance",60),"right",3),at("appearance",50));
- assert.deepEqual(appearanceMove(at("appearance",50),"left",3),at("appearance",60));
- assert.deepEqual(appearanceMove(at("appearance",60),"down",3),at("appearance",7));
+test("Layout choices remain reachable in the accordion (3 layouts)",()=>{
+ const move=(index,d)=>appearanceEditorMove({zone:"appearance",index},d,"layout",3);
+ assert.deepEqual(move(layoutIndex(0),"down"),{zone:"appearance",index:layoutIndex(1)});
+ assert.deepEqual(move(layoutIndex(2),"right"),{zone:"appearance",index:50});
 });
 test("Data is registered with scoped geometry and shares real details, preview cards and theme tokens",()=>{
  const view=readFileSync("src/layouts/DataLayout.tsx","utf8");
