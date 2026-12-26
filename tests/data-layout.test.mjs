@@ -59,9 +59,14 @@ test("final cover moves right to See all, then stops; controller and download ac
  assert.equal(dataMove(at("cover",10),"right",s),null);
  assert.deepEqual(dataMove(at("cover",10),"left",s),at("cover",9));
  assert.deepEqual(dataMove(at("cover",9),"down",s),at("action",0));
- assert.deepEqual(dataMove(at("action",0),"right",s),at("action",2));
+ assert.deepEqual(dataMove(at("action",0),"right",s),at("action",1));
+ assert.deepEqual(dataMove(at("action",1),"right",s),at("action",2));
+ assert.deepEqual(dataMove(at("action",2),"left",s),at("action",1));
  assert.deepEqual(dataMove(at("action",0),"down",s),at("transfer",0));
- assert.deepEqual(dataMove(at("transfer",1),"down",s),at("action",1));
+ assert.deepEqual(dataMove(at("transfer",1),"down",s),at("timing",0));
+ assert.deepEqual(dataMove(at("transfer",0),"down",s),at("action",3));
+ assert.deepEqual(dataMove(at("action",1),"down",state(10)),at("action",3));
+ assert.deepEqual(dataMove(at("action",2),"down",state(10)),at("timing",0));
  assert.deepEqual(dataMove(at("timing",0),"right",s),at("media",0));
  assert.deepEqual(dataNavigation.restore(at("cover",10),state(4,3)),at("cover",4));
  assert.deepEqual(dataNavigation.restore(at("cover",-1),state(4,3)),at("cover",3));
@@ -99,4 +104,19 @@ test("Data is registered with scoped geometry and shares real details, preview c
  assert.match(DATA_CSS,/\[data-preview-layout="data"\]/);
  assert.ok(!DATA_CSS.includes('[data-home-layout="classic"]'));
  for(const token of ["card-scale","card-gap-x","card-gap-y","card-aspect","card-radius","card-outline","play-outline","text-primary","surface"])assert.ok(DATA_CSS.includes("--morph-"+token),token);
+});
+
+test("Data uses original covers and groups all three controls in the active card and preview",()=>{
+ const view=readFileSync("src/layouts/DataLayout.tsx","utf8");
+ const preview=readFileSync("src/layouts/DataAppearancePreview.tsx","utf8");
+ const classic=readFileSync("src/layouts/ClassicLayout.tsx","utf8");
+ assert.match(view,/posterCandidates\(game\)/);
+ assert.match(view,/kind="cover"/);
+ assert.doesNotMatch(view,/heroCandidates|heroFallbackCandidates|kind="hero"/);
+ assert.match(view,/index:1\},<MdSportsEsports\/>/);
+ assert.match(view,/index:2\},<MdSettings\/>/);
+ assert.match(classic,/!cardActions&&control\(\{zone:"action",index:1\}/);
+ assert.match(preview,/morph-data-options"><MdSportsEsports\/>.*morph-data-options"><MdSettings\/>/);
+ assert.match(DATA_CSS,/morph-data-art img\{[^}]*object-fit:contain/);
+ assert.match(DATA_CSS,/morph-detail>div\+div::before\{[^}]*top:10%;bottom:10%/);
 });

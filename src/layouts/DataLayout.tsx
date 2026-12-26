@@ -1,14 +1,14 @@
 import {memo,useMemo} from "react";
-import {MdChevronRight,MdEmojiEvents,MdAccessTime,MdImage,MdGridView,MdMoreHoriz} from "react-icons/md";
+import {MdChevronRight,MdEmojiEvents,MdAccessTime,MdImage,MdGridView,MdSportsEsports,MdSettings} from "react-icons/md";
 import {Asset} from "../components/GameArtwork";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
-import {heroCandidates,heroFallbackCandidates,posterCandidates,type LibraryGame} from "../steam";
+import {posterCandidates,type LibraryGame} from "../steam";
 import {ClassicGameDetails,GamePrimaryAction} from "./ClassicLayout";
 import type {HomeLayoutProps,HomeDetailProps} from "./homeLayoutTypes";
 
 export const DataArtwork=memo(function DataArtwork({game}:{game:LibraryGame}){
- const urls=useMemo(()=>[...new Set([...heroCandidates(game),...heroFallbackCandidates(game),...posterCandidates(game)])],[game]);
- return <span className="morph-data-art"><Asset key={game.id+":"+urls.join("|")} game={game} kind="hero" urls={urls} alt="" fallback={<MdImage/>}/></span>;
+ const urls=useMemo(()=>posterCandidates(game),[game]);
+ return <span className="morph-data-art"><Asset key={game.id+":"+urls.join("|")} game={game} kind="cover" urls={urls} alt="" fallback={<MdImage/>}/></span>;
 });
 
 export function DataCardStats({source,installed,playtime,achievements}:{source:string;installed:boolean;playtime:string;achievements?:{achieved:number;total:number}}){
@@ -30,7 +30,8 @@ function DataActiveCard({details,carousel}:Pick<HomeLayoutProps,"carousel">&{det
   <DataCardStats source={dataSource(details.detailGame??selected)} installed={snapshot?.installed??selected.installed} playtime={playtime} achievements={ach?.status==="ok"?{achieved:ach.achieved,total:ach.total}:undefined}/>
   <div className="morph-actions morph-data-actions">
    <GamePrimaryAction {...details}/>
-   {control({zone:"action",index:2},<MdMoreHoriz/>,details.gameOptions,"Game options","morph-data-options")}
+   {control({zone:"action",index:1},<MdSportsEsports/>,details.controllerAction,"Controller settings","morph-data-options")}
+   {control({zone:"action",index:2},<MdSettings/>,details.gameOptions,"Game options","morph-data-options")}
   </div>
   {snapshot?.transfer&&<DownloadCard snapshot={snapshot} selected controls={<DownloadButtons resume={transfer.resumable} toggle={transfer.toggle} cancel={transfer.cancel}
     button={(index,icon,action,label)=>control({zone:"transfer",index},icon,action,label,"morph-transfer-button")}/>}/>}

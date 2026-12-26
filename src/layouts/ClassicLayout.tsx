@@ -45,12 +45,12 @@ export function ClassicGameDetails(props:HomeDetailProps & {cardActions?:boolean
    <div className="morph-gameinfo">
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic Games":"Steam"}</span>{!detailGame?.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
-    <div className="morph-actions">
+    {(!cardActions||(!selected.provider&&install.mode==="install"||selected.provider&&externalLabel==="Install"&&!hasTransfer))&&<div className="morph-actions">
      {!cardActions&&<GamePrimaryAction {...props}/>}
      {(!selected.provider&&install.mode==="install"||selected.provider&&externalLabel==="Install"&&!hasTransfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
-     {control({zone:"action",index:1},<MdSportsEsports/>,controllerAction,"Controller settings","morph-soft-focus")}
+     {!cardActions&&control({zone:"action",index:1},<MdSportsEsports/>,controllerAction,"Controller settings","morph-soft-focus")}
      {!cardActions&&control({zone:"action",index:2},<MdSettings/>,gameOptions,"Game options","morph-soft-focus")}
-    </div>
+    </div>}
     <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
     {control({zone:"action",index:3},<>{detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
    </div>

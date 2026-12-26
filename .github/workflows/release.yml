@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Data Home layout with one expanded game card, compact artwork cards, a clamped end-of-list See all, controller and touch navigation, existing game actions and a matching Live Preview. Classic and Showcase remain available. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Data layout: original vertical covers, compact Play/Install with gamepad and settings controls, inset dividers and improved detail panel readability. Matching Appearance preview and updated controller navigation. Classic and Showcase unchanged. Hardware testing required." --target "$GITHUB_SHA"
