@@ -3,20 +3,23 @@ export const colorRows=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14],[16,17,18,19,20,2
 const leftRows=[...colorRows,[40,41,42,43],[44],[46],[45],[47],[48],[57],[130],[131]];
 const rightRows=[[50,51],[52,53]];
 const footer=[54,55,56];
-export function appearanceMove(p:Point,d:Direction,hasLayoutChoice=false):Point|null{
+export function appearanceMove(p:Point,d:Direction,layoutCount:number|boolean=0):Point|null{
+ const choices=typeof layoutCount==="number"?Math.max(0,layoutCount):layoutCount?2:0;
+ const hasLayoutChoice=choices>1;
+ const lastChoice=58+choices-1;
  const at=(index:number):Point=>({zone:"appearance",index});
  const rail=(index:number):Point=>({zone:"rail",index});
  if(p.zone==="rail")return d==="right"?at(hasLayoutChoice?58:0):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
  if(p.zone!=="appearance")return at(0);
  if(hasLayoutChoice){
-  if(p.index===58||p.index===59){
-   if(d==="right")return p.index===58?at(59):at(50);
-   if(d==="left")return p.index===59?at(58):rail(5);
-   if(d==="down")return at(p.index===58?0:7);
+  if(p.index>=58&&p.index<=lastChoice){
+   if(d==="right")return p.index===lastChoice?at(50):at(p.index+1);
+   if(d==="left")return p.index===58?rail(5):at(p.index-1);
+   if(d==="down")return at(colorRows[0][Math.round((p.index-58)/(choices-1)*(colorRows[0].length-1))]);
    return null;
   }
-  if(colorRows[0].includes(p.index)&&d==="up")return at(p.index<4?58:59);
-  if(p.index===50&&d==="left")return at(59);
+  if(colorRows[0].includes(p.index)&&d==="up")return at(58+Math.round(p.index/(colorRows[0].length-1)*(choices-1)));
+  if(p.index===50&&d==="left")return at(lastChoice);
  }
  const i=p.index,l=leftRows.findIndex(r=>r.includes(i)),r=rightRows.findIndex(row=>row.includes(i)),f=footer.indexOf(i);
  const align=(row:number[],from:number[],index:number)=>at(row[Math.round(from.indexOf(index)/Math.max(1,from.length-1)*(row.length-1))]);

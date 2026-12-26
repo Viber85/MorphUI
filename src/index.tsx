@@ -30,7 +30,7 @@ class Fallback extends Component<{native:ReactNode,children:ReactNode},{failed:b
 function apply(){
   if(patch){routerHook.removePatch(HOME,patch);patch=undefined;}
   if(enabled&&!disposed){
-    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.2.37" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
+    patch=routerHook.addPatch(HOME,(props)=>({...props,children:<Fallback native={props.children}><Home key="morphui-0.2.38" onNativeHome={()=>void change(false).then(()=>Navigation.Navigate(HOME))}/></Fallback>,component:undefined,render:undefined}));
   }
 }
 async function loadHome(){
@@ -80,7 +80,7 @@ export default definePlugin(()=>{
   const stopTime=watchPlaytime(()=>playAccount()||"",activity.observer);
   const stopPolicy=startDownloadPolicy();
   disposed=false;
-  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.2.37" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
+  routerHook.addRoute(PREVIEW,()=> <Home key="morphui-preview-0.2.38" onNativeHome={()=>Navigation.Navigate(HOME)}/>,{exact:true});
   void loadHome();
   return {name:"MorphUI",titleView:<div>MorphUI</div>,content:<Panel/>,icon:<MdHome/>,onDismount(){stopTime();activity.dispose();stopPolicy();stopInstallWatchers();disposed=true;generation++;apply();routerHook.removeRoute(PREVIEW);listeners.clear();}};
 });

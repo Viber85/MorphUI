@@ -1,3 +1,8 @@
+import {DataLayout} from "./DataLayout";
+import {DataAppearancePreview} from "./DataAppearancePreview";
+import {dataGeometry} from "./dataGeometry";
+import {dataNavigation} from "./dataNavigation";
+import {DATA_CSS} from "../styles/data";
 import {ShowcaseLayout} from "./ShowcaseLayout";
 import {ShowcaseAppearancePreview} from "./ShowcaseAppearancePreview";
 import {showcaseGeometry} from "./showcaseGeometry";
@@ -26,7 +31,8 @@ export type HomeLayoutDefinition={
 // to the complete Classic definition, not to an unrelated navigation map.
 export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",css:""} satisfies HomeLayoutDefinition;
 export const showcaseLayout={view:ShowcaseLayout,navigation:showcaseNavigation,geometry:showcaseGeometry,preview:ShowcaseAppearancePreview,label:"Showcase",css:SHOWCASE_CSS} satisfies HomeLayoutDefinition;
-const layouts={classic:classicLayout,showcase:showcaseLayout} satisfies Record<string,HomeLayoutDefinition>;
+export const dataLayout={view:DataLayout,navigation:dataNavigation,geometry:dataGeometry,preview:DataAppearancePreview,label:"Data",css:DATA_CSS} satisfies HomeLayoutDefinition;
+const layouts={classic:classicLayout,showcase:showcaseLayout,data:dataLayout} satisfies Record<string,HomeLayoutDefinition>;
 export type HomeLayoutId=keyof typeof layouts;
 export const DEFAULT_HOME_LAYOUT:HomeLayoutId="classic";
 export const HOME_LAYOUT_IDS=Object.keys(layouts) as HomeLayoutId[];

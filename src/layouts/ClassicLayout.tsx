@@ -33,7 +33,12 @@ export function ClassicCarousel({visible,selectedIndex,downloads,control,transfe
  );
 }
 
-export function ClassicGameDetails({selected,detailGame,title,control,meta,externalLabel,install,hasTransfer,gogSpace,space,primaryAction,controllerAction,gameOptions,storePage,playtime,hltbAction,images,media,mediaStep,mediaLibrary}:HomeDetailProps){
+export function GamePrimaryAction({selected,control,externalLabel,install,hasTransfer,primaryAction}:HomeDetailProps){
+ return selected.provider?control({zone:"action",index:0},<>{externalLabel==="Play"&&!hasTransfer?<MdPlayArrow/>:<MdDownload/>}{hasTransfer?install.label:externalLabel}</>,primaryAction,hasTransfer?"Download controls":externalLabel,"morph-primary"+(hasTransfer?" morph-downloading":"")):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,primaryAction,hasTransfer?"Download controls":install.label,"morph-primary"+(hasTransfer?" morph-downloading":""));
+}
+
+export function ClassicGameDetails(props:HomeDetailProps & {cardActions?:boolean}){
+ const {selected,detailGame,title,control,meta,externalLabel,install,hasTransfer,gogSpace,space,controllerAction,gameOptions,storePage,playtime,hltbAction,images,media,mediaStep,mediaLibrary,cardActions}=props;
  const ach=meta.ach;
  return (
 <section className="morph-detail">
@@ -41,12 +46,10 @@ export function ClassicGameDetails({selected,detailGame,title,control,meta,exter
     <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
     <div className="morph-owned"><span>Owned on {detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic Games":"Steam"}</span>{!detailGame?.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
     <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<>{externalLabel==="Play"&&!hasTransfer?<MdPlayArrow/>:<MdDownload/>}{hasTransfer?install.label:externalLabel}</>,primaryAction,"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
-       primaryAction,hasTransfer?"Download controls":install.label,
-       "morph-primary"+(hasTransfer?" morph-downloading":""))}
+     {!cardActions&&<GamePrimaryAction {...props}/>}
      {(!selected.provider&&install.mode==="install"||selected.provider&&externalLabel==="Install"&&!hasTransfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
      {control({zone:"action",index:1},<MdSportsEsports/>,controllerAction,"Controller settings","morph-soft-focus")}
-     {control({zone:"action",index:2},<MdSettings/>,gameOptions,"Game options","morph-soft-focus")}
+     {!cardActions&&control({zone:"action",index:2},<MdSettings/>,gameOptions,"Game options","morph-soft-focus")}
     </div>
     <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
     {control({zone:"action",index:3},<>{detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}

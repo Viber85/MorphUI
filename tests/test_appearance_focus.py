@@ -96,7 +96,7 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(legacy["appearance"]["screenshotOutlineWidth"], 1)
             new = dict(statsColor="#123456", statsOpacity=0, screenshotOutline="#abcdef", screenshotOutlineWidth=6)
             self.assertTrue((await plugin.save_appearance({**old, **new}, "showcase"))["ok"])
-            for layout in ("classic", "showcase", "future"):
+            for layout in ("classic", "showcase", "data", "future"):
                 actual = (await Plugin().get_appearance(layout))["appearance"]
                 self.assertEqual({k: actual[k] for k in new}, new)
             for key, bad in [("statsOpacity", -2), ("statsOpacity", 101), ("statsOpacity", True),
@@ -104,3 +104,21 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                              ("statsColor", "red"), ("screenshotOutline", "#abc")]:
                 self.assertFalse((await plugin.save_appearance({**old, **new, key: bad}))["ok"])
             self.assertEqual((await plugin.get_appearance())["appearance"]["statsOpacity"], 0)
+
+
+    async def test_data_profile_keeps_other_layout_geometry_and_global_appearance(self):
+        old = dict(accent="#e52561", background="", surface="", primary="", secondary="",
+                   cardSize=110, cardRadius=5, cardGap=100, cardShape="poster")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            self.assertTrue((await plugin.save_appearance(old, "classic"))["ok"])
+            self.assertTrue((await plugin.save_appearance({**old, "cardSize": 80, "cardShape": "square"}, "showcase"))["ok"])
+            self.assertTrue((await plugin.save_appearance({**old, "cardSize": 120, "cardShape": "wide",
+                "cardGapX": 25, "cardGapY": 150, "statsColor": "#123456", "statsOpacity": 35,
+                "screenshotOutline": "#abcdef", "screenshotOutlineWidth": 4}, "data"))["ok"])
+            for layout, size, shape in (("classic", 110, "poster"), ("showcase", 80, "square"), ("data", 120, "wide")):
+                actual = (await Plugin().get_appearance(layout))["appearance"]
+                self.assertEqual((actual["cardSize"], actual["cardShape"]), (size, shape))
+                self.assertEqual((actual["statsOpacity"], actual["statsColor"], actual["screenshotOutlineWidth"]), (35, "#123456", 4))
+            self.assertTrue((await plugin.save_home_layout("data"))["ok"])
+            self.assertEqual((await Plugin().get_home_layout())["layout"], "data")
