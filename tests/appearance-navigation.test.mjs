@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
 import {readFileSync} from "node:fs";
 const dirs=["up","down","left","right"];
-const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57];
+const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57,130,131];
 const key=p=>p.zone+":"+p.index;
 test("all appearance controls are reachable from rail and have valid directional destinations",()=>{
  const points=[...ids.map(index=>({zone:"appearance",index})),...Array.from({length:8},(_,index)=>({zone:"rail",index}))];
@@ -22,9 +22,9 @@ test("color rows, preview, menu samples and save/cancel connect across columns",
  assert.deepEqual(move(53,"down"),p(56));
  assert.deepEqual(move(56,"left"),p(55));
  assert.deepEqual(move(55,"left"),p(54));
- assert.deepEqual(move(54,"up"),p(57));
+ assert.deepEqual(move(54,"up"),p(131));
  assert.deepEqual(move(48,"down"),p(57));
- assert.deepEqual(move(57,"down"),p(54));
+ assert.deepEqual(move(57,"down"),p(130));
  assert.deepEqual(move(57,"up"),p(48));
  assert.equal(move(57,"left"),null);
  assert.equal(move(57,"right"),null);
@@ -48,7 +48,7 @@ test("outline rows are connected to the geometry controls",()=>{
  const move=(index,d)=>appearanceMove({zone:"appearance",index},d);
  assert.deepEqual(move(38,"down"),{zone:"appearance",index:70});
  assert.deepEqual(move(70,"down"),{zone:"appearance",index:78});
- assert.deepEqual(move(78,"down"),{zone:"appearance",index:43});
+ assert.deepEqual(move(78,"down"),{zone:"appearance",index:116});
 });
 
 test("outline width controls are in the card settings sequence",()=>{
@@ -58,4 +58,14 @@ test("outline width controls are in the card settings sequence",()=>{
  assert.deepEqual(move(47,"down"),{zone:"appearance",index:48});
  assert.equal(move(45,"left"),null);
  assert.equal(move(47,"right"),null);
+});
+
+test("global panel controls navigate from colors through sliders and back to footer",()=>{
+ const move=(index,d)=>appearanceMove({zone:"appearance",index},d);
+ assert.deepEqual(move(116,"down"),{zone:"appearance",index:126});
+ assert.deepEqual(move(126,"down"),{zone:"appearance",index:43});
+ assert.deepEqual(move(130,"down"),{zone:"appearance",index:131});
+ assert.deepEqual(move(131,"down"),{zone:"appearance",index:54});
+ assert.equal(move(130,"left"),null);
+ assert.equal(move(131,"right"),null);
 });

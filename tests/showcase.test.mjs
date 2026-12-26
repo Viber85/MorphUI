@@ -31,7 +31,7 @@ test("Showcase focus follows the reference: hero and media above stats and cover
  assert.deepEqual(showcaseMove(at("transfer",1),"up",s),at("cover",3));
 });
 test("both visual layout choices are reachable from the rail, columns and save controls",()=>{
- const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57,58,59];
+ const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57,58,59,130,131];
  const all=[...ids.map(i=>at("appearance",i)),...points("rail",8)],allowed=new Set(all.map(key)),seen=new Set(),queue=[at("rail",5)];
  while(queue.length){const p=queue.shift();if(seen.has(key(p)))continue;seen.add(key(p));for(const d of dirs){const n=appearanceMove(p,d,true);if(n){assert.ok(allowed.has(key(n)));queue.push(n);}}}
  assert.deepEqual([...allowed].filter(k=>!seen.has(k)),[]);

@@ -9,7 +9,7 @@ import type {LibraryGame} from "./steam";
 import {ColorPicker} from "./ColorPicker";
 import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColors,MAX_SAVED_COLORS,savedColorOffset,type HSV} from "./colorPickerCore";
 import {copyPickerHex,pastePickerHex} from "./clipboard";
-import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
+import {colorRows,geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
 import {createProfileRequests} from "./layouts/profileRequestCore";
 import {defaults,keys,normalizeAppearance,splitAppearance,type Appearance,type Colors,type GlobalAppearance} from "./appearanceCore";
@@ -52,13 +52,15 @@ const palettes:Record<keyof Colors,string[]>={
  primary:["#ffffff","#dedede","#b7c8e0","#e7d8b8","#a8adb5"],
  secondary:["#a8adb5","#c3c6cb","#93a9c5","#c2b69b","#dddddd"],
  cardOutline:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff"],
- playOutline:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff"]
+ playOutline:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff"],
+ statsColor:["#000000","#20252c","#29384a","#353535","#39304c"],
+ screenshotOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"]
 };
-const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text",cardOutline:"Card outline",playOutline:"Play outline"};
+const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text",cardOutline:"Card outline",playOutline:"Play outline",statsColor:"HLTB panel color",screenshotOutline:"Screenshot outline"};
 type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:string)=>ReactNode;
 const shapeOptions=["default","poster","square","wide"] as const;
 const ink=(hex:string)=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#000":"#fff";};
-const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff"};
+const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff",statsColor:"#20252c",screenshotOutline:"#ffffff"};
 type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
@@ -92,7 +94,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const submit=async()=>{if(!store.ready||saving.current||layoutChoice?.busy)return;saving.current=true;setPending(true);setMessage("");const ok=await onApply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to apply all changes. Please try again.");};
  const chooseLayout=(id:HomeLayoutId)=>{if(!layoutChoice||layoutChoice.busy||!store.ready||saving.current||id===layoutChoice.selected)return;if(store.layoutId)drafts.current.set(store.layoutId,draft);globalDraft.current=splitAppearance(draft).global;setView("home");setMessage("");layoutChoice.select(id);};
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
- const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth")setView("home");};
+ const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth")setView("home");};
  const updateHSV=(next:HSV)=>{pickerRevision.current++;if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
  const toggleEditing=()=>{editingRef.current=!editingRef.current;setEditing(editingRef.current);};
  const updatePalette=async(action:"add"|"remove",color:string)=>{
@@ -157,7 +159,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   const previous=draft[key],next=hexToHSV(previous||fallbackColors[key]);
   hsvRef.current=next;setHSV(next);editingRef.current=true;setEditing(true);
   setPickerState({key,index,previous});onPicker(true);onFocus(80);
-  if(key==="playOutline")setView("home");
+  if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");
  };
  inputRef.current={
   nativeInput:()=>nativeHexOpen.current,
@@ -170,7 +172,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     return true;
    }
    const slider=geometrySliders.find(row=>row[5]===index);
-   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));if(key==="playOutlineWidth")setView("home");return true;}
+   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth")setView("home");return true;}
    return false;
   },
   pointer:(index,x,y)=>{
@@ -188,11 +190,11 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
    <div className="morph-appearance-left">
     {layoutChoice&&<section className="morph-appearance-cards"><h2>Home layout</h2><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(58+i,<><span aria-hidden="true" className={"morph-layout-thumbnail "+option.id}><i/><i/><i/><i/><i/>{option.id==="showcase"&&<><i/><i/></>}</span><span>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":"")+(layoutChoice.selected===option.id?" (selected)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":"")))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</section>}
     <section className="morph-appearance-colors"><h2>Colors</h2>{keys.map((key,row)=><div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
-      {["",...palettes[key]].map((c,i)=>button((row<5?row*8:64+(row-5)*8)+i,<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline")setView("home");},labels[key]+": "+(c||"Classic default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
-      {button((row<5?row*8:64+(row-5)*8)+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,(row<5?row*8:64+(row-5)*8)+palettes[key].length+1),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
+      {["",...palettes[key]].map((c,i)=>button(colorRows[row][i],<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");},labels[key]+": "+(c||"Default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
+      {button(colorRows[row][palettes[key].length+1],<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,colorRows[row][palettes[key].length+1]),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
     </div></div>)}</section>
     <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
-    {geometrySliders.map(([key,label,min,max,delta,index])=><div className="morph-appearance-slider-row" key={key}><div><span>{label}</span><strong>{draft[key]<0?"Default":(key==="cardOutlineWidth"||key==="playOutlineWidth")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div>)}</section>
+    {geometrySliders.map(([key,label,min,max,delta,index],i)=><div key={key}>{i===6&&<h2>Panels &amp; media</h2>}<div className="morph-appearance-slider-row"><div><span>{label}</span><strong>{draft[key]<0?"Default":key.endsWith("Width")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div></div>)}</section>
    </div>
    <div className="morph-appearance-right">
     <Preview draft={view==="library"&&layoutChoice?.selected!=="classic"?{...splitAppearance(draft).global,...splitAppearance(libraryAppearance).geometry}:draft} games={games} mediaImage={mediaImage} previewDetails={previewDetails} art={art} view={view} setView={setView} button={button}/>

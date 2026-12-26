@@ -24,7 +24,7 @@ test("shared preview/live style preserves all color and geometry tokens",()=>{
  assert.deepEqual(appearanceStyle(a),{
   "--morph-accent":"#ff8800","--morph-background":"#101112","--morph-rail-background":"#101112","--morph-library-scrim":"#101112d6",
   "--morph-surface":"#29384a","--morph-detail-surface":"#29384ab0","--morph-text-primary":"#ffffff","--morph-text-secondary":"#aabbcc",
-  "--morph-card-outline":"#123456","--morph-play-outline":"#654321","--morph-card-outline-width":"0px","--morph-play-outline-width":"6px",
+  "--morph-screenshot-outline-width":"1px","--morph-card-outline":"#123456","--morph-play-outline":"#654321","--morph-card-outline-width":"0px","--morph-play-outline-width":"6px",
   "--morph-card-scale":"1.2","--morph-card-gap-scale":"0","--morph-card-gap-x":"0","--morph-card-gap-y":"1.5","--morph-card-radius":"9px","--morph-card-aspect":"1"
  });
 });
@@ -38,4 +38,27 @@ test("default shape/radius inherit CSS and preview uses exactly the live token r
  assert.match(home,/style=\{appearanceStyle\(displayedAppearance\)\}/);
  assert.match(home,/Preview=\{editorDefinition.preview\}/);
  assert.doesNotMatch(preview,/--preview-/);
+});
+
+test("statistics and screenshot styles are global, with transparent backgrounds not faded content",()=>{
+ const a=normalizeAppearance({...defaults,surface:"#123456",statsOpacity:50,screenshotOutline:"#abcdef",screenshotOutlineWidth:6});
+ const {global,geometry}=splitAppearance(a);
+ assert.equal(global.statsOpacity,50);
+ assert.equal(global.screenshotOutlineWidth,6);
+ assert.equal(geometry.statsOpacity,undefined);
+ assert.equal(geometry.screenshotOutlineWidth,undefined);
+ assert.equal(appearanceStyle(a)["--morph-stats-background"],"#12345680");
+ assert.equal(appearanceStyle({...a,statsColor:"#654321",statsOpacity:0})["--morph-stats-background"],"#65432100");
+ assert.equal(appearanceStyle({...a,statsColor:"#654321",statsOpacity:-1})["--morph-stats-background"],"#654321ff");
+ assert.equal(appearanceStyle(defaults)["--morph-stats-background"],undefined);
+ assert.equal(appearanceStyle(a)["--morph-screenshot-outline"],"#abcdef");
+ assert.equal(appearanceStyle(a)["--morph-screenshot-outline-width"],"6px");
+ assert.equal(appearanceStyle({...a,screenshotOutlineWidth:0})["--morph-screenshot-outline-width"],"0px");
+ assert.equal(normalizeAppearance({statsOpacity:200,screenshotOutlineWidth:-5}).statsOpacity,100);
+ assert.equal(normalizeAppearance({statsOpacity:200,screenshotOutlineWidth:-5}).screenshotOutlineWidth,0);
+ for(const path of ["src/styles/themeAndGeometry.ts","src/styles/appearance.ts","src/styles/showcase.ts"]){
+  const css=readFileSync(path,"utf8");
+  assert.match(css,/--morph-stats-background/);
+  assert.match(css,/--morph-screenshot-outline-width/);
+ }
 });

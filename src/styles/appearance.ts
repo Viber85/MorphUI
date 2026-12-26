@@ -143,4 +143,12 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-color-picker-hex-field>span{width:24px;height:24px;border:1px solid #ffffff55;border-radius:3px;flex:none}
 .morph-home .morph-color-picker-hex-field>svg{margin-left:auto}
 .morph-home .morph-color-picker-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.morph-home .morph-classic-mini-extras{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;flex:0 0 35%;font-size:clamp(7px,2.4cqw,11px);overflow:hidden}
+.morph-home .morph-classic-mini-stats{background:var(--morph-stats-background,transparent);display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px;overflow:hidden}
+.morph-home .morph-classic-mini-stats>div{display:grid;grid-template-columns:1fr 1fr;gap:2px;color:var(--morph-text-secondary,#a8adb5)}
+.morph-home .morph-classic-mini-stats b{color:var(--morph-text-primary,#fff)}
+.morph-home .morph-classic-mini-media{min-height:0;display:flex;flex-direction:column;gap:3px}
+.morph-home .morph-classic-mini-media figure{margin:0;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#15191c);border:var(--morph-screenshot-outline-width,1px) solid var(--morph-screenshot-outline,#ffffff55)}
+.morph-home .morph-classic-mini-media img{width:100%;height:100%;min-height:0;object-fit:cover}
 `;

@@ -83,4 +83,8 @@ export const THEME_AND_GEOMETRY=`/* Center the natural-width tab group on the ph
 .morph-home[data-menu-focus="full"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)!important}
 .morph-home[data-menu-focus="line"] .morph-filters .morph-control,.morph-home[data-menu-focus="line"] .morph-rail .morph-control{background-color:transparent!important;box-shadow:none!important}
 
+
+/* Shared game detail appearance: reused by all Home layout definitions. */
+.morph-home .morph-metrics{background:var(--morph-stats-background,var(--morph-stats-default,transparent))}
+.morph-home .morph-media-frame{box-sizing:border-box;border:var(--morph-screenshot-outline-width,1px) solid var(--morph-screenshot-outline,#ffffff55)}
 `;

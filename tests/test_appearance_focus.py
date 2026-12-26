@@ -85,3 +85,22 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse((await plugin.save_appearance(old, invalid))["ok"])
                 self.assertFalse((await plugin.get_appearance(invalid))["ok"])
             self.assertEqual((await plugin.get_appearance())["appearance"]["cardSize"], 120)
+
+    async def test_stats_and_screenshot_settings_are_global_and_validated(self):
+        old = dict(accent="", background="", surface="", primary="", secondary="",
+                   cardSize=100, cardRadius=-1, cardGap=100, cardShape="default")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            legacy = await plugin.save_appearance(old)
+            self.assertEqual(legacy["appearance"]["statsOpacity"], -1)
+            self.assertEqual(legacy["appearance"]["screenshotOutlineWidth"], 1)
+            new = dict(statsColor="#123456", statsOpacity=0, screenshotOutline="#abcdef", screenshotOutlineWidth=6)
+            self.assertTrue((await plugin.save_appearance({**old, **new}, "showcase"))["ok"])
+            for layout in ("classic", "showcase", "future"):
+                actual = (await Plugin().get_appearance(layout))["appearance"]
+                self.assertEqual({k: actual[k] for k in new}, new)
+            for key, bad in [("statsOpacity", -2), ("statsOpacity", 101), ("statsOpacity", True),
+                             ("screenshotOutlineWidth", 7), ("screenshotOutlineWidth", -1),
+                             ("statsColor", "red"), ("screenshotOutline", "#abc")]:
+                self.assertFalse((await plugin.save_appearance({**old, **new, key: bad}))["ok"])
+            self.assertEqual((await plugin.get_appearance())["appearance"]["statsOpacity"], 0)

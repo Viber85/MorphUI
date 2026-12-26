@@ -1,18 +1,18 @@
 import type {CSSProperties} from "react";
 
-export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string};
-export type GlobalAppearance=Colors&{menuFocus:"line"|"full"};
+export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string;statsColor:string;screenshotOutline:string};
+export type GlobalAppearance=Colors&{menuFocus:"line"|"full";statsOpacity:number;screenshotOutlineWidth:number};
 export type LayoutAppearance={cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number};
 export type Appearance=GlobalAppearance&LayoutAppearance;
-export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
-export const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline"];
+export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",statsColor:"",screenshotOutline:"",statsOpacity:-1,screenshotOutlineWidth:1,cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
+export const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline","statsColor","screenshotOutline"];
 const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
 export function normalizeAppearance(raw:unknown):Appearance{
  const result={...defaults};
  if(raw&&typeof raw==="object"){
  const r=raw as Record<string,unknown>;
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
- for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
+ for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["statsOpacity",-1,100],["screenshotOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
  for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
  if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
  if(r.menuFocus==="full")result.menuFocus="full";
@@ -28,6 +28,12 @@ export function globalAppearanceStyle(a:GlobalAppearance):Record<string,string>{
  if(a.secondary)css["--morph-text-secondary"]=a.secondary;
  if(a.cardOutline)css["--morph-card-outline"]=a.cardOutline;
  if(a.playOutline)css["--morph-play-outline"]=a.playOutline;
+ if(a.statsColor||a.statsOpacity>=0){
+  const alpha=Math.round((a.statsOpacity<0?100:a.statsOpacity)*255/100).toString(16).padStart(2,"0");
+  css["--morph-stats-background"]=(a.statsColor||a.surface||"#20252c")+alpha;
+ }
+ if(a.screenshotOutline)css["--morph-screenshot-outline"]=a.screenshotOutline;
+ css["--morph-screenshot-outline-width"]=a.screenshotOutlineWidth+"px";
  return css;
 }
 export function layoutAppearanceStyle(a:LayoutAppearance):Record<string,string>{
@@ -47,6 +53,6 @@ export function appearanceStyle(a:Appearance):CSSProperties{
  return {...globalAppearanceStyle(global),...layoutAppearanceStyle(geometry)} as CSSProperties;
 }
 export function splitAppearance(a:Appearance):{global:GlobalAppearance;geometry:LayoutAppearance}{
- const {accent,background,surface,primary,secondary,cardOutline,playOutline,menuFocus,...geometry}=a;
- return {global:{accent,background,surface,primary,secondary,cardOutline,playOutline,menuFocus},geometry};
+ const {accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,menuFocus,...geometry}=a;
+ return {global:{accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,menuFocus},geometry};
 }
