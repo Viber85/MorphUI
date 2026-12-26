@@ -1,8 +1,9 @@
 import type {ReactNode} from "react";
 import type {Appearance} from "../appearanceCore";
 import type {LibraryGame} from "../steam";
+export type PreviewGameDetails={gameId:number;actionLabel:string;description?:string;times?:string[];achievements?:{achieved:number;total:number}};
 export type AppearancePreviewProps={
- draft:Appearance;games:LibraryGame[];mediaImage?:string;art:(game:LibraryGame)=>ReactNode;
+ draft:Appearance;games:LibraryGame[];mediaImage?:string;previewDetails?:PreviewGameDetails;art:(game:LibraryGame)=>ReactNode;
  view:"home"|"library";setView:(view:"home"|"library")=>void;
  button:(index:number,children:ReactNode,action:()=>void,label:string,extra?:string)=>ReactNode;
 };

@@ -20,9 +20,10 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-layout-thumbnail{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr .75fr;gap:3px;padding:4px;background:#1f242a;height:clamp(34px,7vh,65px);border-radius:3px;pointer-events:none}
 .morph-home .morph-layout-thumbnail i{background:#626975;border-radius:2px}
 .morph-home .morph-layout-thumbnail.classic i:last-child{grid-column:1/5;background:#3c434b}
-.morph-home .morph-layout-thumbnail.showcase{grid-template-columns:repeat(3,1fr) 1.5fr}
-.morph-home .morph-layout-thumbnail.showcase i:first-child{grid-column:1/4;background:#535e6b}
-.morph-home .morph-layout-thumbnail.showcase i:nth-child(2){grid-column:4;grid-row:1/3;background:#3c434b}
+.morph-home .morph-layout-thumbnail.showcase{grid-template-columns:repeat(4,1fr);grid-template-rows:1.4fr .5fr 1fr}
+.morph-home .morph-layout-thumbnail.showcase i:first-child{grid-column:1/3;background:#535e6b}
+.morph-home .morph-layout-thumbnail.showcase i:nth-child(2){grid-column:3/5;grid-row:1;background:#3c434b}
+.morph-home .morph-layout-thumbnail.showcase i:nth-child(3){grid-column:1/5;grid-row:2;background:#3c434b}
 .morph-home .morph-appearance-colors{border-bottom:1px solid var(--editor-border)}
 .morph-home .morph-appearance-color-row>span,.morph-home .morph-appearance-shape-row>span,.morph-home .morph-appearance-step-row>span{font-weight:500;min-width:0}
 .morph-home .morph-appearance-swatches{display:flex;gap:4px;align-items:center;flex:none;justify-content:flex-end}
