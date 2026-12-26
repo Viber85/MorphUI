@@ -1,12 +1,11 @@
 export const CLASSIC_CONTENT=`.morph-home:where([data-home-layout="classic"]) .morph-carousel-wrap{position:absolute;top:calc(11.3vh - 4px);--cover-inset:6px;left:calc(var(--cover-start) - var(--cover-inset));right:2.5cqw;height:37vh;display:flex;gap:1cqw}
 .morph-home:where([data-home-layout="classic"]) .morph-carousel{position:relative;display:flex;gap:.8cqw;min-width:0;flex:0 0 calc(82.25cqw + 2 * var(--cover-inset));height:100%;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px var(--cover-inset);scroll-padding-inline:var(--cover-inset);overflow-anchor:none}
 .morph-home:where([data-home-layout="classic"]) .morph-carousel::-webkit-scrollbar{display:none}
-.morph-home:where([data-home-layout="classic"]) .morph-cover{outline:1px solid transparent;outline-offset:2px;position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:var(--morph-surface,#292d34);align-items:center;border-radius:1.3cqw}
+.morph-home:where([data-home-layout="classic"]) .morph-cover{position:relative;width:12.3cqw;height:25.6vh;flex:0 0 auto;overflow:hidden;background:var(--morph-surface,#292d34);align-items:center;border-radius:1.3cqw}
 .morph-home:where([data-home-layout="classic"]) .morph-cover.morph-selected{width:16.75cqw;height:34.85vh}
 @media(prefers-reduced-motion:no-preference){
  .morph-home:where([data-home-layout="classic"]) .morph-carousel.morph-moving .morph-cover{transition:width 165ms cubic-bezier(.22,1,.36,1),height 165ms cubic-bezier(.22,1,.36,1)}
 }
-.morph-home:where([data-home-layout="classic"]) .morph-cover:has(.morph-focused,.gpfocus,:focus-visible){outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);outline-offset:min(2px,calc(3px - var(--morph-card-outline-width,1px)));z-index:1}
 .morph-home:where([data-home-layout="classic"]) .morph-cover .morph-poster{position:absolute;inset:0;outline:none;border-radius:inherit}
 .morph-home:where([data-home-layout="classic"]) .morph-transfer{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,.54);color:var(--morph-text-primary,white)}
 .morph-home:where([data-home-layout="classic"]) .morph-fill{position:absolute;inset:0 auto 0 0;background:var(--morph-accent);opacity:.5}

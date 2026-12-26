@@ -15,12 +15,12 @@ export function ClassicCarousel({visible,selectedIndex,downloads,control,transfe
     {visible.map((g,i)=>{
      const data=downloads.get(g.id);
      const active=i===selectedIndex;
-     return <div key={g.id} className={"morph-cover"+(active?" morph-selected":"")}>
+     return <div key={g.id} className={"morph-cover morph-carousel-card"+(active?" morph-selected":"")}>
       {control({zone:"cover",index:i},
         <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} game={g} alt={g.title}
           fallback={<span className="morph-cover-name">{g.title}</span>}/>,
         ()=>activateGame(g,i),
-        data?.transfer?"Download controls":g.title,"morph-poster",()=>selectGame(g))}
+        data?.transfer?"Download controls":g.title,"morph-poster morph-carousel-card-hit",()=>selectGame(g))}
       {data?.transfer&&<DownloadCard snapshot={data} selected={active}
         controls={active&&<DownloadButtons resume={transfer.resumable} toggle={transfer.toggle} cancel={transfer.cancel}
           button={(index,icon,action,label)=>control({zone:"transfer",index},icon,action,label,"morph-transfer-button")}/>}/>}

@@ -151,3 +151,24 @@ test("Data hero fills the whole viewport and preview with Classic's readability 
  assert.match(preview,/heroCandidates\(first\).*heroFallbackCandidates\(first\).*kind="hero".*className="morph-data-preview-hero"/);
  assert.match(preview,/morph-data-preview-scrim/);
 });
+
+test("Only a focused carousel cover has an outline, independent of selection and nested buttons",()=>{
+ const theme=readFileSync("src/styles/themeAndGeometry.ts","utf8");
+ assert.match(theme,/morph-carousel-card\{border:0;outline:none\}/);
+ assert.match(theme,/morph-carousel-card:has\(>\.morph-carousel-card-hit:is\(\.morph-focused,\.gpfocus,\.gpfocuswithin,:focus-visible\)\)/);
+ assert.match(theme,/morph-carousel-card\.morph-preview-card-focus\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
+ for(const file of ["classicContent","data","showcase"]){
+  const css=readFileSync("src/styles/"+file+".ts","utf8");
+  assert.doesNotMatch(css,/(?:morph-cover|morph-data-card)\.morph-selected\{[^}]*outline:/);
+ }
+ assert.doesNotMatch(DATA_CSS,/morph-data-card\{[^}]*border:1px/);
+ for(const name of ["Classic","Data"]){
+  const view=readFileSync("src/layouts/"+name+"Layout.tsx","utf8");
+  assert.match(view,/morph-carousel-card/);
+  assert.match(view,/morph-carousel-card-hit/);
+ }
+ for(const name of ["Classic","Data","Showcase"]){
+  const preview=readFileSync("src/layouts/"+name+"AppearancePreview.tsx","utf8");
+  assert.match(preview,/!secondaryFocus\?" morph-preview-card-focus"/);
+ }
+});

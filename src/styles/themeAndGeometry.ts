@@ -1,4 +1,9 @@
-export const THEME_AND_GEOMETRY=`/* Center the natural-width tab group on the physical display. The measured
+export const THEME_AND_GEOMETRY=`/* Shared carousel focus: selected is not necessarily focused. Action buttons
+   and download controls inside a card keep their independent focus style. */
+.morph-home .morph-carousel-card{border:0;outline:none}
+.morph-home .morph-carousel-card:has(>.morph-carousel-card-hit:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible)),
+.morph-home .morph-carousel-card.morph-preview-card-focus{outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);outline-offset:min(2px,calc(3px - var(--morph-card-outline-width,1px)));z-index:1}
+/* Center the natural-width tab group on the physical display. The measured
    limits only constrain it when the rail or system tray would overlap. */
 .morph-home .morph-header{justify-content:center;padding:0;gap:0}
 .morph-home .morph-header .morph-status{position:absolute;right:3.3cqw;top:50%;transform:translateY(-50%) scale(1.1);transform-origin:right center}

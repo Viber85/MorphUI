@@ -32,9 +32,9 @@ test("all geometry sliders accept direction and touch without overflow",()=>{
  }
 });
 test("preview and real UI share the configured outline and Play ink",()=>{
- assert.match(HOME_CSS,/morph-cover:has\([^}]+outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-carousel-card:has\(>\.morph-carousel-card-hit:is\([^}]+outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
  assert.match(HOME_CSS,/morph-tile-art\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
- assert.match(HOME_CSS,/morph-appearance-preview-cover\.chosen\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-carousel-card\.morph-preview-card-focus\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
  assert.match(HOME_CSS,/morph-primary\{[^}]+color:var\(--morph-text-primary,#fff\)/);
  assert.match(HOME_CSS,/morph-preview-play\{background:var\(--morph-accent\);color:var\(--morph-text-primary,#fff\)/);
  assert.match(HOME_CSS,/morph-primary:is\([^}]+morph-preview-play\{outline:var\(--morph-play-outline-width,1px\) solid var\(--morph-play-outline,#fff\)/);

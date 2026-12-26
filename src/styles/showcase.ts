@@ -70,7 +70,6 @@ export const SHOWCASE_CSS=base+`
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-cover{width:auto;height:92%;aspect-ratio:var(--showcase-card-aspect);border-radius:var(--morph-card-radius,1.5vh)}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-cover.morph-selected{width:auto;height:100%;aspect-ratio:var(--showcase-selected-aspect)}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-seeall{position:static;transform:none;margin:0;font-size:clamp(11px,1.02cqw,16px);font-weight:600;white-space:nowrap}
-.morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-cover.morph-selected{outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff)}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-selected .morph-stats{justify-content:flex-start;padding-top:1.3vh}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-transfer-controls{gap:.7cqw;bottom:1vh}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-transfer-button{width:min(2.6cqw,4.6vh)}

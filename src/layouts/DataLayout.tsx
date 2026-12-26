@@ -44,8 +44,8 @@ export function DataLayout({carousel,details}:HomeLayoutProps){
   <section className="morph-carousel morph-data-carousel" aria-label="Games">
    {visible.map((g,i)=>{
     const active=i===selectedIndex;
-    return <article key={g.id} className={"morph-data-card"+(active?" morph-selected":"")}>
-     {control({zone:"cover",index:i},<><DataArtwork game={g}/><strong className="morph-data-name">{g.title}</strong></>,()=>active?activateGame(g,i):selectGame(g),g.title,"morph-data-cover",()=>selectGame(g))}
+    return <article key={g.id} className={"morph-data-card morph-carousel-card"+(active?" morph-selected":"")}>
+     {control({zone:"cover",index:i},<><DataArtwork game={g}/><strong className="morph-data-name">{g.title}</strong></>,()=>active?activateGame(g,i):selectGame(g),g.title,"morph-data-cover morph-carousel-card-hit",()=>selectGame(g))}
      {active&&details&&<DataActiveCard details={details} carousel={carousel}/>}
     </article>;
    })}

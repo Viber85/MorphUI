@@ -62,12 +62,11 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-appearance-preview-caption{display:flex;align-items:baseline;gap:6px;font-size:.88em;font-weight:600;flex:none}
 .morph-home .morph-appearance-preview-caption small{font-weight:400;color:var(--morph-text-secondary,#a8adb5)}
 .morph-home .morph-appearance-preview-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,var(--grid-tile-width)));grid-auto-rows:var(--grid-card-height);gap:var(--grid-gap-y) var(--grid-gap);align-content:start;justify-content:start;overflow:hidden;padding:3px}
-.morph-home .morph-appearance-preview-cover{position:relative;width:100%;height:var(--grid-card-height);border-radius:var(--morph-card-radius,.85cqw);background:var(--morph-surface,#161719);overflow:hidden;display:grid;place-items:center;outline:1px solid #ffffff20;outline-offset:-1px}
+.morph-home .morph-appearance-preview-cover{position:relative;width:100%;height:var(--grid-card-height);border-radius:var(--morph-card-radius,.85cqw);background:var(--morph-surface,#161719);overflow:hidden;display:grid;place-items:center}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-grid{display:flex;gap:var(--home-gap);align-items:flex-start}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover{flex:0 0 auto;width:var(--home-card-width);height:var(--home-card-height);border-radius:var(--morph-card-radius,1.3cqw)}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover.chosen{width:var(--home-selected-width);height:var(--home-selected-height)}
 .morph-home .morph-appearance-preview[data-preview-view="home"]:not([data-preview-shape="default"]) .morph-appearance-preview-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
-.morph-home .morph-appearance-preview-cover.chosen{outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);outline-offset:min(2px,calc(3px - var(--morph-card-outline-width,1px)));z-index:1}
 .morph-home .morph-appearance-preview-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-appearance-preview-cover span{position:absolute;bottom:0;left:0;right:0;background:#000a;color:#fff;padding:3px;font-size:clamp(9px,.8vw,12px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .morph-home .morph-appearance-preview-detail{background:var(--morph-surface,#161719);border-radius:4px;padding:8px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;flex:none}

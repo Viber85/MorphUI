@@ -78,3 +78,10 @@ Data uses the entire Home viewport for the hero (cover fit, centered), behind
 the rail, card carousel and details panel. The Classic mask and readability
 scrim are shared; Data's Appearance thumbnail and live preview use the same
 geometry and real hero candidates in an isolated stacking context.
+
+### Focus-only carousel outlines (v0.2.44)
+All Home layouts use the shared `morph-carousel-card` wrapper and
+`morph-carousel-card-hit` cover target. Only real cover focus (not selection
+or a nested button) draws the configured card outline. An idle card has no
+border. The miniature uses `morph-preview-card-focus` to simulate focus
+independently of its expanded/selected geometry.
