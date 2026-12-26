@@ -1,4 +1,4 @@
-import {tabLineStart} from "./tabLineMotion";
+import {tabLineStart} from "./tabLineMotion.ts";
 
 // The animation belongs only to this Home instance. Cancelling restores
 // Steam's own visibility, including any changes made while Home was active.

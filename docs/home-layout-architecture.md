@@ -1,4 +1,4 @@
-# Home layout architecture (phase 2, v0.2.31)
+# Home layout architecture (phase 3, v0.2.32)
 
 The current Classic Home stays the default. The release intentionally does not introduce another layout, change the existing appearance, migrate settings, or change the Steam routes.
 
@@ -8,8 +8,12 @@ The current Classic Home stays the default. The release intentionally does not i
 - `src/pages/useLibraryPage.ts` owns Library sorting, filtering, selection, grid measurement and alphabet navigation. `LibraryPage.tsx` renders the existing grid with host focus controls.
 - `src/pages/useCompletedPage.tsx` owns archive/picker state, batch saves, dialogs, alphabet navigation and backfills; `CompletedGamesPage.tsx` renders both modes. The archive store remains shared with Activity.
 - `src/pages/useDownloadsPage.ts` supplies one shared Steam/GOG/Epic transfer model, tray state and disk polling; `DownloadsPage.tsx` renders its rows. All three hooks are mounted unconditionally in the host, so changing routes neither resets page state nor duplicates subscriptions.
-- `src/layouts/homeLayoutRegistry.ts` registers the Classic presentation and resolves unknown IDs to Classic. The host currently uses the default ID only. No persisted layout switching yet.
+- `src/layouts/homeLayoutRegistry.ts` registers a single definition (view, navigation, geometry) for Classic and resolves unknown IDs to that complete definition. The host currently uses the default ID only. No persisted layout switching yet.
 - `src/layouts/homeLayoutTypes.ts` defines the typed view contract: carousel data and actions, selected game detail data and actions, plus a shared focus control renderer. A layout consumes data instead of starting subscriptions or calling providers.
+- `src/layouts/homeLayoutNavigation.ts` defines the typed navigation and geometry ports. The host supplies logical points, visible game counts, the active tab and selection; the adapter owns its zone transitions, preferred/restore targets, transfer controls, tab-change focus and scoped measurements.
+- `src/layouts/classicNavigation.ts` delegates four-way transitions to the existing Classic map, measures actual visible cover/status bounds, and keeps the See all round-trip behavior. The host commits adapter memory only when native Steam focus succeeds; memory is per adapter, per Home instance.
+- `src/layouts/classicGeometry.ts` owns the original carousel reveal, title animation, header measurement and focus visibility. Each observer returns its existing cleanup.
+- `src/core/pageNavigation.ts` owns independent grid virtualization, Downloads and Morph integration transitions. Library grid/detail use Classic regardless of the Home layout; overlay focus restoration uses the shared Classic policy rather than the active Home adapter.
 - `src/layouts/ClassicLayout.tsx` composes the existing carousel and game detail sections. Existing DOM classes, labels, zone IDs, item indices and title ref are retained. The non-grid Library detail screen uses the same presentation as before.
 - `src/components/` holds reusable artwork, source indicator, download row, search field, navigation rail and system status bar. Shared controls receive host callbacks rather than creating duplicate launch or navigation logic.
 - `src/core/homeLaunchActions.ts` holds the launch dispatch policy with injected host ports. Steam, Epic and GOG still use their existing services. `src/core/deviceStatus.ts` contains the unchanged system status polling and avatar lookup.
@@ -19,7 +23,9 @@ The current Classic Home stays the default. The release intentionally does not i
 
 Keep provider calls and subscription lifecycles in the host/core, not in presentation modules. Keep shared actions and theme values consistent between actual UI and previews. Introduce a new layout id only when its own layout navigation and preview geometry are implemented and tested. Do not copy the Home controller or start a second set of downloads, artwork or playtime subscriptions for each layout.
 
-The existing focus zones, input handling and carousel measurements are still based on Classic geometry. The next phase should define a layout-aware navigation/measurement adapter and further separate cross-page focus dispatch. For layout-specific settings, maintain backward-compatible defaults and separate global preferences from per-layout geometry; migrate only when layout selection is introduced.
+New layouts must implement the view, navigation and geometry contracts together. Keep logical zones (cover indices map to game indices; action/transfer indices identify shared controls) consistent with host activation; visual placement and direction transitions are layout-specific. Use the existing native focus bridge, not browser focus or a new listener per layout. Shared pages take priority over Home navigation. The Home return request uses cover index -1 as a semantic selection-restoration request.
+
+Next: separate layout-specific style/preview geometry from shared appearance tokens, add a backward-compatible persisted layout choice only alongside the first additional layout, and test preview/live parity. Do not copy launch logic, providers or shared page navigation into a new layout.
 
 ## Regression checks
 
