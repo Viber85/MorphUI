@@ -36,7 +36,7 @@ export function pickerMove(index:number,d:Direction,editing:boolean,savedCount=0
  }
  if(index===80&&editing)return null;
  const colors=Array.from({length:Math.min(MAX_SAVED_COLORS,Math.max(0,savedCount))},(_,i)=>savedColorIndex(i));
- const rows=[[80],[81],[84,85,86],...(colors.length?[colors]:[]),[82,83]];
+ const rows=[[80],[81],[89,84,103],[85,86],...(colors.length?[colors]:[]),[82,83]];
  const rowIndex=rows.findIndex(row=>row.includes(index));
  if(rowIndex<0)return 80;
  const row=rows[rowIndex],col=row.indexOf(index);

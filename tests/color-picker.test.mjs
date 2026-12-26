@@ -8,7 +8,7 @@ test("picker focus: enter/exit adjustment, hue, Done and Cancel",()=>{
  assert.equal(pickerMove(80,"down",false),81);
  assert.equal(pickerMove(80,"down",true),null);
  assert.equal(pickerMove(81,"up",false),80);
- assert.equal(pickerMove(81,"down",false),84);
+ assert.equal(pickerMove(81,"down",false),89);
  assert.equal(pickerMove(82,"right",false),83);
  assert.equal(pickerMove(83,"up",false),86);
 });
@@ -32,12 +32,12 @@ test("all geometry sliders accept direction and touch without overflow",()=>{
  }
 });
 test("preview and real UI share the configured outline and Play ink",()=>{
- assert.match(HOME_CSS,/morph-cover:has\([^}]+outline-color:var\(--morph-card-outline,#fff\)/);
- assert.match(HOME_CSS,/morph-tile-art\{outline:1px solid var\(--morph-card-outline,#fff\)/);
- assert.match(HOME_CSS,/morph-appearance-preview-cover\.chosen\{outline:1px solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-cover:has\([^}]+outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-tile-art\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-appearance-preview-cover\.chosen\{outline:var\(--morph-card-outline-width,1px\) solid var\(--morph-card-outline,#fff\)/);
  assert.match(HOME_CSS,/morph-primary\{[^}]+color:var\(--morph-text-primary,#fff\)/);
  assert.match(HOME_CSS,/morph-preview-play\{background:var\(--morph-accent\);color:var\(--morph-text-primary,#fff\)/);
- assert.match(HOME_CSS,/morph-primary:is\([^}]+morph-preview-play\{outline:1px solid var\(--morph-play-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-primary:is\([^}]+morph-preview-play\{outline:var\(--morph-play-outline-width,1px\) solid var\(--morph-play-outline,#fff\)/);
  const home=readFileSync("src/Home.tsx","utf8");
  assert.ok(home.includes('appearanceInput.current?.move'));
  assert.ok(home.includes('appearanceInput.current?.pointer'));
@@ -46,7 +46,7 @@ test("preview and real UI share the configured outline and Play ink",()=>{
 
 test("every picker control is reachable for 0 to 12 saved colors",()=>{
  for(let count=0;count<=12;count++){
-  const allowed=[80,81,84,85,86,82,83,...Array.from({length:count},(_,i)=>savedColorIndex(i))];
+  const allowed=[80,81,89,84,103,85,86,82,83,...Array.from({length:count},(_,i)=>savedColorIndex(i))];
   const seen=new Set(),queue=[80];
   while(queue.length){const index=queue.shift();if(seen.has(index))continue;seen.add(index);for(const d of ["up","down","left","right"]){const next=pickerMove(index,d,false,count);if(next!==null){assert.ok(allowed.includes(next));queue.push(next);}}}
   assert.deepEqual(allowed.filter(i=>!seen.has(i)),[]);
@@ -58,4 +58,17 @@ test("every picker control is reachable for 0 to 12 saved colors",()=>{
 test("palette validates, deduplicates case-insensitively and caps at 12",()=>{
  assert.deepEqual(normalizeSavedColors(["#AABBCC","bad","#aabbcc",null,"#123456"]),["#aabbcc","#123456"]);
  assert.equal(normalizeSavedColors(Array.from({length:20},(_,i)=>"#"+i.toString(16).padStart(6,"0"))).length,12);
+});
+
+test("outline widths are 0 to 6 pixels and independent, matching preview styles",()=>{
+ const sliders=geometrySliders.filter(r=>r[0].endsWith("OutlineWidth"));
+ assert.deepEqual(sliders.map(([key,,min,max,step])=>[key,min,max,step]),[["cardOutlineWidth",0,6,1],["playOutlineWidth",0,6,1]]);
+ for(const [key,,min,max,step] of sliders){
+  assert.equal(sliderAt(0,min,max,step),0);
+  assert.equal(sliderAt(1,min,max,step),6);
+  assert.equal(sliderStep(1,min,max,step,"left"),0);
+ }
+ const panel=readFileSync("src/appearance.tsx","utf8");
+ assert.ok(panel.includes('css["--morph-card-outline-width"]=a.cardOutlineWidth+"px"'));
+ assert.ok(panel.includes('css["--morph-play-outline-width"]=a.playOutlineWidth+"px"'));
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {appearanceMove,colorRows} from "../src/appearanceNavigation.ts";
 import {readFileSync} from "node:fs";
 const dirs=["up","down","left","right"];
-const ids=[...colorRows.flat(),40,41,42,43,44,46,48,50,51,52,53,54,55,56,57];
+const ids=[...colorRows.flat(),40,41,42,43,44,46,45,47,48,50,51,52,53,54,55,56,57];
 const key=p=>p.zone+":"+p.index;
 test("all appearance controls are reachable from rail and have valid directional destinations",()=>{
  const points=[...ids.map(index=>({zone:"appearance",index})),...Array.from({length:8},(_,index)=>({zone:"rail",index}))];
@@ -49,4 +49,13 @@ test("outline rows are connected to the geometry controls",()=>{
  assert.deepEqual(move(38,"down"),{zone:"appearance",index:70});
  assert.deepEqual(move(70,"down"),{zone:"appearance",index:78});
  assert.deepEqual(move(78,"down"),{zone:"appearance",index:43});
+});
+
+test("outline width controls are in the card settings sequence",()=>{
+ const move=(index,d)=>appearanceMove({zone:"appearance",index},d);
+ assert.deepEqual(move(46,"down"),{zone:"appearance",index:45});
+ assert.deepEqual(move(45,"down"),{zone:"appearance",index:47});
+ assert.deepEqual(move(47,"down"),{zone:"appearance",index:48});
+ assert.equal(move(45,"left"),null);
+ assert.equal(move(47,"right"),null);
 });

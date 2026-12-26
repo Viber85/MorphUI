@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Appearance: persistent shared palette of 12 custom colors, controller and touch selection and removal, and HEX clipboard copying. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Appearance: editable HEX, Paste with MorphUI clipboard fallback, and independent card and Play outline width sliders. Hardware testing required." --target "$GITHUB_SHA"

@@ -19,3 +19,22 @@ test("falls back to clipboard API and does not report failed copy as success",as
  assert.equal(await copyHex("#abcdef",fake(false,false).doc),false);
  assert.equal(await copyHex("invalid",f.doc),false);
 });
+
+import {normalizeHex,copyPickerHex,pastePickerHex} from "../src/clipboard.ts";
+test("valid HEX input accepts optional hash, whitespace and mixed case",()=>{
+ assert.equal(normalizeHex(" AbCdEf "),"#abcdef");
+ assert.equal(normalizeHex("#12aB34"),"#12ab34");
+ for(const bad of ["#123","#12345678","red","#abcdeg","",null])assert.equal(normalizeHex(bad),null);
+});
+test("paste reads valid system clipboard, rejects invalid colors and falls back when blocked",async()=>{
+ const system=fake(true,false);
+ assert.equal(await copyPickerHex("#123456",system.doc),"system");
+ const doc={defaultView:{navigator:{clipboard:{readText:async()=>" #ABCDEF "}}}};
+ assert.deepEqual(await pastePickerHex(doc),{color:"#abcdef",source:"system"});
+ doc.defaultView.navigator.clipboard.readText=async()=>"not a color";
+ assert.deepEqual(await pastePickerHex(doc),{color:null,source:"invalid"});
+ doc.defaultView.navigator.clipboard.readText=async()=>{throw Error("denied")};
+ assert.deepEqual(await pastePickerHex(doc),{color:"#123456",source:"internal"});
+ assert.equal(await copyPickerHex("#f0e0d0",fake(false,false).doc),"internal");
+ assert.deepEqual(await pastePickerHex({defaultView:{navigator:{clipboard:{readText:async()=>"#000000"}}}}),{color:"#f0e0d0",source:"internal"});
+});

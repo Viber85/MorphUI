@@ -1,17 +1,19 @@
 import {useEffect,useState,useRef,type CSSProperties,type ReactNode,type MutableRefObject} from "react";
 import {callable} from "@decky/api";
+import {showModal} from "@decky/ui";
+import {HexInputDialog} from "./HexInputDialog";
 import {FiHome,FiSettings,FiDownload,FiCheck} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import type {Point,Direction} from "./navigation";
 import type {LibraryGame} from "./steam";
 import {ColorPicker} from "./ColorPicker";
 import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColors,MAX_SAVED_COLORS,savedColorOffset,type HSV} from "./colorPickerCore";
-import {copyHex} from "./clipboard";
+import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string};
-export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardGap:number;cardGapX:number;cardGapY:number;menuFocus:"line"|"full"};
-export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",cardSize:100,cardShape:"default",cardRadius:-1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
+export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number;menuFocus:"line"|"full"};
+export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
 const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline"];
 const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
 export function normalizeAppearance(raw:unknown):Appearance{
@@ -19,7 +21,7 @@ export function normalizeAppearance(raw:unknown):Appearance{
  if(raw&&typeof raw==="object"){
  const r=raw as Record<string,unknown>;
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
- for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
+ for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
  for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
  if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
  if(r.menuFocus==="full")result.menuFocus="full";
@@ -35,6 +37,8 @@ export function appearanceStyle(a:Appearance):CSSProperties{
  if(a.secondary)css["--morph-text-secondary"]=a.secondary;
  if(a.cardOutline)css["--morph-card-outline"]=a.cardOutline;
  if(a.playOutline)css["--morph-play-outline"]=a.playOutline;
+ css["--morph-card-outline-width"]=a.cardOutlineWidth+"px";
+ css["--morph-play-outline-width"]=a.playOutlineWidth+"px";
  css["--morph-card-scale"]=String(a.cardSize/100);
  css["--morph-card-gap-scale"]=String(a.cardGapX/100);
  css["--morph-card-gap-x"]=String(a.cardGapX/100);
@@ -74,7 +78,7 @@ const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#151
 type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
-export type AppearanceInput={remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
+export type AppearanceInput={nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
 export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef}:{store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
@@ -89,6 +93,8 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  useEffect(()=>{let active=true;void loadColors().then(r=>{if(!active)return;if(!r.ok)throw Error(r.reason||"Unable to load saved colors");setSavedColors(normalizeSavedColors(r.colors));setPaletteReady(true);}).catch(()=>{if(active)setPaletteMessage("Unable to load saved colors. Reopen Appearance to retry.");});return()=>{active=false;};},[]);
  const [hsv,setHSV]=useState<HSV>({h:0,s:0,v:0});
  const hsvRef=useRef(hsv);
+ const pickerRevision=useRef(0);
+ const nativeHexOpen=useRef(false);
  const [editing,setEditing]=useState(false);const editingRef=useRef(false);
  const [view,setView]=useState<"home"|"library">("library");
  const saving=useRef(false);
@@ -98,8 +104,8 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){setDraft(change);setMessage("");}};
  const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to save appearance. Please try again.");};
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
- const sliderValue=(key:"cardSize"|"cardRadius"|"cardGapX"|"cardGapY",value:number)=>edit(old=>normalizeAppearance({...old,[key]:value}));
- const updateHSV=(next:HSV)=>{if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
+ const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth")setView("home");};
+ const updateHSV=(next:HSV)=>{pickerRevision.current++;if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
  const toggleEditing=()=>{editingRef.current=!editingRef.current;setEditing(editingRef.current);};
  const updatePalette=async(action:"add"|"remove",color:string)=>{
   if(!paletteReady||paletteLock.current)return;
@@ -118,7 +124,32 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   if(savedColors.length>=MAX_SAVED_COLORS){setPaletteMessage("Palette is full. Remove a color first.");return;}
   void updatePalette("add",color);
  };
- const copyCurrentColor=()=>{const color=hsvToHex(hsvRef.current);void copyHex(color,panelRef.current?.ownerDocument).then(ok=>setPaletteMessage(ok?"Copied "+color.toUpperCase():"Clipboard unavailable. HEX: "+color.toUpperCase()));};
+ const copyCurrentColor=()=>{
+  const color=hsvToHex(hsvRef.current),revision=pickerRevision.current;
+  void copyPickerHex(color,panelRef.current?.ownerDocument).then(result=>{
+   if(revision!==pickerRevision.current)return;
+   setPaletteMessage(result==="system"?"Copied "+color.toUpperCase():result==="internal"?"Copied within MorphUI (system clipboard unavailable)":"Invalid HEX");
+  });
+ };
+ const pasteCurrentColor=()=>{
+  const revision=++pickerRevision.current;
+  void pastePickerHex(panelRef.current?.ownerDocument).then(result=>{
+   if(revision!==pickerRevision.current)return;
+   if(result.color){updateHSV(hexToHSV(result.color));setPaletteMessage("Pasted "+result.color.toUpperCase()+(result.source==="internal"?" from MorphUI clipboard":""));}
+   else setPaletteMessage(result.source==="invalid"?"Clipboard does not contain a valid HEX color.":"Clipboard unavailable. Select the HEX field to enter it manually.");
+  });
+ };
+ const editHex=()=>{
+  if(nativeHexOpen.current||!pickerState)return;
+  ++pickerRevision.current;
+  nativeHexOpen.current=true;
+  let closed=false;
+  const restore=()=>{if(closed)return;closed=true;nativeHexOpen.current=false;onFocus(89);};
+  try{
+   const modal=showModal(<HexInputDialog initial={hsvToHex(hsvRef.current)} onApply={value=>{updateHSV(hexToHSV(value));setPaletteMessage("HEX color updated");modal.Close();restore();}} onCancel={()=>{modal.Close();restore();}}/>);
+   void modal.ClosedPromise?.then(restore,restore);
+  }catch{restore();setPaletteMessage("Unable to open the Steam keyboard. Use Paste or the color picker.");}
+ };
  const requestRemove=(color:string,origin:number)=>{
   if(!paletteReady||paletteLock.current||!savedColors.includes(color))return;
   setConfirmColor({color,origin});onFocus(88);
@@ -126,20 +157,22 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const keepColor=()=>{if(!confirmColor)return;const origin=confirmColor.origin;setConfirmColor(null);onFocus(origin);};
  const removeColor=()=>{if(!confirmColor)return;const color=confirmColor.color;setConfirmColor(null);onFocus(85);void updatePalette("remove",color);};
  const closePicker=(cancel=false)=>{
-  if(!pickerState)return;
+  if(!pickerState||nativeHexOpen.current)return;
   if(confirmColor){keepColor();return;}
   if(cancel)setDraft(old=>({...old,[pickerState.key]:pickerState.previous}));
-  setPickerState(null);editingRef.current=false;setEditing(false);onPicker(false);onFocus(pickerState.index);
+  pickerRevision.current++;setPickerState(null);editingRef.current=false;setEditing(false);onPicker(false);onFocus(pickerState.index);
  };
  const picker=(key:keyof Colors,index:number)=>{
   if(!store.ready||saving.current)return;
   if(paletteReady)setPaletteMessage("");
+  pickerRevision.current++;
   const previous=draft[key],next=hexToHSV(previous||fallbackColors[key]);
   hsvRef.current=next;setHSV(next);editingRef.current=true;setEditing(true);
   setPickerState({key,index,previous});onPicker(true);onFocus(80);
   if(key==="playOutline")setView("home");
  };
  inputRef.current={
+  nativeInput:()=>nativeHexOpen.current,
   remove:index=>{if(pickerState&&!confirmColor){const color=savedColors[savedColorOffset(index)];if(color)requestRemove(color,index);}},
   move:(index,d)=>{
    if(pickerState){
@@ -149,7 +182,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     return true;
    }
    const slider=geometrySliders.find(row=>row[5]===index);
-   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));return true;}
+   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));if(key==="playOutlineWidth")setView("home");return true;}
    return false;
   },
   pointer:(index,x,y)=>{
@@ -159,7 +192,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   },
   cancel:()=>closePicker(true)
  };
- useEffect(()=>()=>{inputRef.current=null;onPicker(false);},[]);
+ useEffect(()=>()=>{pickerRevision.current++;inputRef.current=null;onPicker(false);},[]);
  const aspect=draft.cardShape==="square"?1:draft.cardShape==="wide"?16/9:2/3;
  const previewGames=games.slice(0,view==="library"?14:7);
  const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap-x":String(draft.cardGapX/100),"--preview-gap-y":String(draft.cardGapY/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
@@ -173,7 +206,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
       {button((row<5?row*8:64+(row-5)*8)+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,(row<5?row*8:64+(row-5)*8)+palettes[key].length+1),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
     </div></div>)}</section>
     <section className="morph-appearance-cards"><h2>Game cards</h2><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>
-    {geometrySliders.map(([key,label,min,max,delta,index])=><div className="morph-appearance-slider-row" key={key}><div><span>{label}</span><strong>{draft[key]<0?"Default":draft[key]+(key==="cardRadius"?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div>)}</section>
+    {geometrySliders.map(([key,label,min,max,delta,index])=><div className="morph-appearance-slider-row" key={key}><div><span>{label}</span><strong>{draft[key]<0?"Default":(key==="cardOutlineWidth"||key==="playOutlineWidth")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div>)}</section>
    </div>
    <div className="morph-appearance-right">
     <section className="morph-appearance-preview-section"><h2>Classic <small>· Live preview</small></h2>
@@ -189,6 +222,6 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
    </div>
   </div>
   <footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>({...defaults})),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>B</b> Back</span></footer>
-  {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
+  {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onPaste={pasteCurrentColor} onEdit={editHex} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
  </section>;
 }

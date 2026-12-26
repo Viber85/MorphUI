@@ -1,12 +1,12 @@
 import type {ReactNode} from "react";
-import {FiCopy,FiPlus,FiTrash2,FiCheck} from "react-icons/fi";
+import {FiCopy,FiPlus,FiTrash2,FiCheck,FiClipboard,FiEdit2} from "react-icons/fi";
 import {hsvToHex,MAX_SAVED_COLORS,savedColorIndex,type HSV} from "./colorPickerCore";
 type Button=(index:number,children:ReactNode,action:()=>void,label:string,extra?:string)=>ReactNode;
 type Props={state:HSV;editing:boolean;title:string;button:Button;onToggle:()=>void;onClose:()=>void;onCancel:()=>void;
- colors:string[];ready:boolean;busy:boolean;status:string;onSave:()=>void;onCopy:()=>void;onSelect:(color:string)=>void;
+ colors:string[];ready:boolean;busy:boolean;status:string;onSave:()=>void;onCopy:()=>void;onPaste:()=>void;onEdit:()=>void;onSelect:(color:string)=>void;
  onRemove:()=>void;confirmColor:string|null;onConfirmRemove:()=>void;onKeep:()=>void};
 // Uses the same registered focus controls and directional dispatch as Appearance.
-export function ColorPicker({state,editing,title,button,onToggle,onClose,onCancel,colors,ready,busy,status,onSave,onCopy,onSelect,onRemove,confirmColor,onConfirmRemove,onKeep}:Props){
+export function ColorPicker({state,editing,title,button,onToggle,onClose,onCancel,colors,ready,busy,status,onSave,onCopy,onPaste,onEdit,onSelect,onRemove,confirmColor,onConfirmRemove,onKeep}:Props){
  const hex=hsvToHex(state),exists=colors.includes(hex);
  return <div className="morph-color-picker-layer" role="dialog" aria-modal="true" aria-label={title}>
   <div className="morph-color-picker">
@@ -17,9 +17,12 @@ export function ColorPicker({state,editing,title,button,onToggle,onClose,onCance
    {button(80,<div className="morph-color-picker-sv" style={{background:"linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl("+state.h+",100%,50%))"}}><span style={{left:state.s*100+"%",top:(1-state.v)*100+"%"}}/></div>,onToggle,"Saturation and brightness", "morph-color-picker-field"+(editing?" editing":""))}
    <div className="morph-color-picker-label">Hue <small>← / → Adjust</small></div>
    {button(81,<div className="morph-color-picker-hue"><span style={{left:state.h/360*100+"%"}}/></div>,()=>{},"Hue","morph-color-picker-field")}
-   <div className="morph-color-picker-value"><span style={{background:hex}}/>{hex.toUpperCase()}</div>
+   <div className="morph-color-picker-hex-row">
+    {button(89,<><span style={{background:hex}}/>{hex.toUpperCase()}<FiEdit2/></>,onEdit,"Edit HEX value","morph-color-picker-hex-field")}
+    {button(84,<><FiCopy/> Copy</>,onCopy,"Copy HEX value","morph-appearance-action")}
+    {button(103,<><FiClipboard/> Paste</>,onPaste,"Paste HEX value","morph-appearance-action")}
+   </div>
    <div className="morph-color-picker-tools">
-    {button(84,<><FiCopy/> Copy HEX</>,onCopy,"Copy HEX value","morph-appearance-action")}
     {button(85,<><FiPlus/> Save color</>,onSave,"Save custom color","morph-appearance-action"+(!ready||busy||exists||colors.length>=MAX_SAVED_COLORS?" unavailable":""))}
     {button(86,<><FiTrash2/> Remove</>,onRemove,"Remove current saved color","morph-appearance-action"+(!ready||busy||!exists?" unavailable":""))}
    </div>

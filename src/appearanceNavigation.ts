@@ -1,6 +1,6 @@
 import type {Point,Direction} from "./navigation";
 export const colorRows=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14],[16,17,18,19,20,21,22],[24,25,26,27,28,29,30],[32,33,34,35,36,37,38],[64,65,66,67,68,69,70],[72,73,74,75,76,77,78]];
-const leftRows=[...colorRows,[40,41,42,43],[44],[46],[48],[57]];
+const leftRows=[...colorRows,[40,41,42,43],[44],[46],[45],[47],[48],[57]];
 const rightRows=[[50,51],[52,53]];
 const footer=[54,55,56];
 export function appearanceMove(p:Point,d:Direction):Point|null{
@@ -35,6 +35,7 @@ export function appearanceMove(p:Point,d:Direction):Point|null{
 
 export const geometrySliders=[
  ["cardSize","Card size",80,120,5,44],["cardRadius","Corner radius",-1,20,1,46],
+ ["cardOutlineWidth","Card outline width",0,6,1,45],["playOutlineWidth","Play outline width",0,6,1,47],
  ["cardGapX","Horizontal spacing",0,150,5,48],["cardGapY","Vertical spacing",0,150,5,57]
 ] as const;
 export function sliderStep(value:number,min:number,max:number,step:number,d:Direction){

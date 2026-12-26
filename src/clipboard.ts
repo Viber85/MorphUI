@@ -25,3 +25,34 @@ export async function copyHex(value:string,doc:Document=document):Promise<boolea
   return true;
  }catch{return false;}
 }
+
+// Within MorphUI copying remains useful even when Steam CEF denies clipboard access.
+let internalHex:string|null=null;
+let internalOnly=false;
+export function normalizeHex(value:unknown):string|null{
+ if(typeof value!=="string")return null;
+ const trimmed=value.trim();
+ return /^#?[0-9a-f]{6}$/i.test(trimmed)?"#"+trimmed.replace(/^#/,"").toLowerCase():null;
+}
+export async function copyPickerHex(value:string,doc:Document=document):Promise<"system"|"internal"|"invalid">{
+ const hex=normalizeHex(value);
+ if(!hex)return "invalid";
+ internalHex=hex;
+ internalOnly=false;
+ const copied=await copyHex(hex,doc);
+ if(internalHex===hex)internalOnly=!copied;
+ return copied?"system":"internal";
+}
+export async function pastePickerHex(doc:Document=document):Promise<{color:string|null;source:"system"|"internal"|"invalid"|"unavailable"}>{
+ if(internalOnly&&internalHex)return {color:internalHex,source:"internal"};
+ try{
+  const clipboard=doc.defaultView?.navigator.clipboard;
+  if(clipboard&&typeof clipboard.readText==="function"){
+   const value=await clipboard.readText();
+   const color=normalizeHex(value);
+   if(color)return {color,source:"system"};
+   if(value.trim())return {color:null,source:"invalid"};
+  }
+ }catch{}
+ return internalHex?{color:internalHex,source:"internal"}:{color:null,source:"unavailable"};
+}
