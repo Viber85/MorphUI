@@ -4,10 +4,12 @@ import {readFileSync} from "node:fs";
 import {HOME_CSS} from "../src/homeStyle.ts";
 const home=readFileSync(new URL("../src/Home.tsx",import.meta.url),"utf8");
 
+const page=readFileSync(new URL("../src/pages/CompletedGamesPage.tsx",import.meta.url),"utf8");
+
 test("Add games shares the archive row and artwork styling with aligned sticky column labels",()=>{
- assert.match(home,/morph-completed-picker-columns" aria-hidden="true"><span>Game<\/span><span>Source<\/span><span>Status<\/span><span>Select<\/span>/);
- assert.match(home,/morph-completed-picker-source">\{sourceLabel\(gameSource\(g\)\)\}/);
- assert.match(home,/morph-completed-picker-status">\{g.installed\?"Installed":"Not installed"\}/);
+ assert.match(page,/morph-completed-picker-columns" aria-hidden="true"><span>Game<\/span><span>Source<\/span><span>Status<\/span><span>Select<\/span>/);
+ assert.match(page,/morph-completed-picker-source">\{sourceLabel\(gameSource\(g\)\)\}/);
+ assert.match(page,/morph-completed-picker-status">\{g.installed\?"Installed":"Not installed"\}/);
  assert.match(HOME_CSS,/:is\(\.morph-completed-archive,\.morph-completed-picker-list\) :is\(\.morph-completed-archive-row,\.morph-completed-list-row\)\{height:clamp\(56px,10.15vh,84px\)/);
  assert.match(HOME_CSS,/\.morph-completed-columns\{[^}]*position:sticky;top:0/);
 });
