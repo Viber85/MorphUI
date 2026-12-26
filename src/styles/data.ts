@@ -38,7 +38,10 @@ export const DATA_CSS=base+`
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-card.morph-selected{width:var(--data-expanded);height:min(100%,calc(100% * var(--morph-card-scale,1)));outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);outline-offset:min(2px,calc(3px - var(--morph-card-outline-width,1px)));z-index:1}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-cover{border-radius:0;outline:none!important;display:flex;flex-direction:column;justify-content:stretch;align-items:stretch;width:100%;min-height:0;flex:1 1 0;overflow:hidden}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-art{flex:1 1 0;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#222830)}
-.morph-home :is(.morph-data,.morph-data-preview) .morph-data-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.morph-home :is(.morph-data,.morph-data-preview) .morph-data-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+/* A short readability scrim blends the poster into the title surface,
+   without moving the title or changing card geometry. */
+.morph-home :is(.morph-data,.morph-data-preview) .morph-data-art:has(img)::after{content:"";position:absolute;inset:auto 0 0;height:clamp(8px,18%,56px);background:linear-gradient(to bottom,transparent,var(--morph-surface,#181d24));pointer-events:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-art>svg{width:25%;height:25%;color:var(--morph-text-secondary,#aaa)}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-name{font-size:var(--data-title);line-height:1.15;display:block;padding:var(--data-pad);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-active{display:flex;flex-direction:column;gap:calc(.64 * var(--data-pad));padding:0 var(--data-pad) var(--data-pad);flex:none;min-height:0;min-width:0}
@@ -50,8 +53,11 @@ export const DATA_CSS=base+`
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-actions .morph-primary{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;height:var(--data-action-height);padding:0 .3em;border-radius:var(--data-radius);gap:.35em;font-size:var(--data-font);font-weight:700;white-space:nowrap;overflow:hidden;background:var(--morph-accent);color:var(--morph-text-primary,#fff);outline:var(--morph-play-outline-width,1px) solid var(--morph-play-outline,#fff);outline-offset:min(1px,calc(2px - var(--morph-play-outline-width,1px)))}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-actions .morph-primary svg{flex:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-actions .morph-primary.morph-downloading{font-size:var(--data-small)}
-.morph-home :is(.morph-data,.morph-data-preview) .morph-data-actions .morph-data-options{display:grid;place-items:center;flex:none;height:var(--data-action-height);aspect-ratio:1;border:1px solid #ffffff50;border-radius:min(var(--data-radius),8px);font-size:1.4em;padding:0;color:var(--morph-text-primary,#fff);background:var(--morph-surface,#181d24)}
-.morph-home:where([data-home-layout="data"]) .morph-data-actions .morph-control:is(.morph-focused,.gpfocus,:focus-visible){box-shadow:inset 0 0 0 2px var(--morph-text-primary,#fff)}
+.morph-home :is(.morph-data,.morph-data-preview) .morph-data-actions .morph-data-options{display:grid;place-items:center;flex:none;box-sizing:border-box;height:var(--data-action-height);aspect-ratio:1;border:1px solid #ffffff50;border-radius:min(var(--data-radius),8px);font-size:1.4em;padding:0;color:var(--morph-text-primary,#fff);background:var(--morph-surface,#181d24)}
+.morph-home:where([data-home-layout="data"]) .morph-data-actions .morph-primary:is(.morph-focused,.gpfocus,:focus-visible){box-shadow:inset 0 0 0 2px var(--morph-text-primary,#fff)}
+/* Both secondary actions use one accent border instead of a native
+   outline stacked on the regular border and inset white shadow. */
+.morph-home:where([data-home-layout="data"]) .morph-data-actions .morph-data-options:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){border:2px solid var(--morph-accent);outline:none!important;box-shadow:none!important;background:var(--morph-surface,#181d24);color:var(--morph-text-primary,#fff)}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-seeall{flex:0 0 auto;width:var(--data-compact);height:min(84%,calc(var(--data-compact) / var(--morph-card-aspect,.73)));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;border:1px solid #ffffff20;border-radius:var(--data-radius);background:var(--morph-surface,#181d24);font-size:var(--data-font);outline-offset:1px;white-space:nowrap}
 .morph-home:where([data-home-layout="data"]) .morph-data-seeall:is(.morph-focused,.gpfocus,:focus-visible){outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);background:var(--morph-surface,#181d24);color:var(--morph-accent)}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-seeall>svg:first-child{width:22%;height:auto}
@@ -89,7 +95,7 @@ export const DATA_CSS=base+`
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--data-detail-gap) calc(1.2 * var(--data-detail-gap));width:100%;margin:0;flex:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times strong{display:block;font-size:var(--data-detail-heading);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times small{font-size:.9em;color:var(--morph-text-secondary,#a8adb5);white-space:normal}
-.morph-home :is(.morph-data,.morph-data-preview) .morph-achievements{width:100%;min-height:0;margin:calc(.5 * var(--data-detail-gap)) 0 0;padding-top:var(--data-detail-gap);border-top:1px solid #ffffff26;overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:calc(.5 * var(--data-detail-gap)) 6px;flex:1 1 auto}
+.morph-home :is(.morph-data,.morph-data-preview) .morph-achievements{width:100%;min-height:0;margin:calc(.5 * var(--data-detail-gap)) 0 0;padding-top:var(--data-detail-gap);overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:calc(.5 * var(--data-detail-gap)) 6px;flex:1 1 auto}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-achievements h2{font-size:var(--data-detail-heading);margin:0;width:100%}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-achievements progress{flex:1;min-width:12px;width:auto;height:4px;accent-color:var(--morph-accent);margin:0}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-latest{width:100%;height:auto;margin:0;font-size:.85em}

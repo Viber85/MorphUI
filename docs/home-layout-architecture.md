@@ -57,3 +57,6 @@ Data uses a dedicated focus map and geometry adapter. The scroll anchor is the s
 
 ### Data polish (v0.2.39)
 Data uses the same original cover candidates and SteamGridDB cover fallback as Classic, never the hero. Cover images are contained so their title artwork is not cropped. The active card now groups the primary action, controller settings and game options in one row. The lower panel has inset dividers, larger typography and spacing, a separate achievements area and the original store, HLTB and media controls. Its Appearance miniature shares the updated components and styles. The Data focus map follows the three card actions while keeping all lower controls and active transfer actions reachable.
+
+### Data cover and focus polish (v0.2.40)
+Original portrait covers now fill their artwork frames with aspect-preserving cropping, biased upward to retain title artwork. A short functional scrim blends into the configured card surface above the name. The two secondary card actions share a single accent border when focused, suppressing the redundant outline and shadow. The achievements section keeps its spacing but has no horizontal divider. The same geometry and cover styles apply in Appearance; no changes to navigation or cover selection.

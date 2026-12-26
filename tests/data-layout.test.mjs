@@ -117,6 +117,21 @@ test("Data uses original covers and groups all three controls in the active card
  assert.match(view,/index:2\},<MdSettings\/>/);
  assert.match(classic,/!cardActions&&control\(\{zone:"action",index:1\}/);
  assert.match(preview,/morph-data-options"><MdSportsEsports\/>.*morph-data-options"><MdSettings\/>/);
- assert.match(DATA_CSS,/morph-data-art img\{[^}]*object-fit:contain/);
+ assert.match(DATA_CSS,/morph-data-art img\{[^}]*object-fit:cover/);
  assert.match(DATA_CSS,/morph-detail>div\+div::before\{[^}]*top:10%;bottom:10%/);
+});
+
+test("Data covers fill their frames, titles blend into the surface, and secondary focus has a single accent border",()=>{
+ const css=DATA_CSS;
+ assert.match(css,/morph-data-art img\{[^}]*object-fit:cover;object-position:center 25%/);
+ assert.match(css,/morph-data-art:has\(img\)::after\{[^}]*linear-gradient\(to bottom,transparent,var\(--morph-surface,#181d24\)\)/);
+ const focus=css.match(/morph-data-options:is\([^)]*\)\{([^}]*)\}/)?.[1];
+ assert.ok(focus);
+ assert.match(focus,/border:2px solid var\(--morph-accent\)/);
+ assert.match(focus,/outline:none!important/);
+ assert.match(focus,/box-shadow:none!important/);
+ assert.doesNotMatch(css,/morph-data-actions \.morph-control:is\([^)]*\)\{[^}]*box-shadow:inset/);
+ const achievements=css.match(/\.morph-data-preview\) \.morph-achievements\{([^}]*)\}/)?.[1];
+ assert.ok(achievements);
+ assert.doesNotMatch(achievements,/border-top/);
 });
