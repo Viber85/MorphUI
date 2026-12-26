@@ -1,9 +1,12 @@
+// Keep the default artwork fade and readability scrim shared by Home layouts.
+export const HERO_MASK="linear-gradient(to bottom,transparent,#000 15%,#000 82%,transparent)";
+export const HERO_SCRIM="radial-gradient(ellipse 52% 54% at 50% 46%,rgba(0,0,0,.60),rgba(0,0,0,.72) 48%,rgba(0,0,0,.92) 85%,var(--morph-background,#000) 100%)";
 export const SHELL_BASE=`
 .morph-home{position:relative;isolation:isolate;width:100%;height:100vh;min-height:0;box-sizing:border-box;overflow:hidden;background:var(--morph-background,#000);color:var(--morph-text-primary,white);display:block;--morph-accent:#e52561;--morph-line:3px}
 .morph-home *{box-sizing:border-box}
 .morph-home .morph-hero,.morph-home .morph-scrim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
-.morph-home .morph-hero{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:auto;max-height:100%;object-fit:contain;mask-image:linear-gradient(to bottom,transparent,#000 15%,#000 82%,transparent);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 15%,#000 82%,transparent)}
-.morph-home .morph-scrim{background:radial-gradient(ellipse 52% 54% at 50% 46%,rgba(0,0,0,.60),rgba(0,0,0,.72) 48%,rgba(0,0,0,.92) 85%,var(--morph-background,#000) 100%)}
+.morph-home .morph-hero{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:auto;max-height:100%;object-fit:contain;mask-image:${HERO_MASK};-webkit-mask-image:${HERO_MASK}}
+.morph-home .morph-scrim{background:${HERO_SCRIM}}
 .morph-home .morph-control{cursor:pointer;outline:2px solid transparent;outline-offset:2px;border-radius:4px;display:flex;align-items:center;justify-content:center;min-width:0;flex-shrink:0}
 .morph-home .morph-control.morph-focused,.morph-home .morph-control:focus-visible{outline-color:#fff}
 .morph-home .morph-header .morph-control>*{pointer-events:none}

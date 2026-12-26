@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Uniform Details panel background in Data and Classic; global details outline color and width; global secondary button focus outline color and width; synchronized previews. Existing appearance settings retained. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Data Home uses full-screen hero artwork with the Classic fade and readability scrim, including in Appearance previews. Card layout, global detail panel and existing settings unchanged. Hardware testing required." --target "$GITHUB_SHA"

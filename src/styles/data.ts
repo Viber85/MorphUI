@@ -1,12 +1,18 @@
 import {CLASSIC_CONTENT} from "./classicContent.ts";
+import {HERO_MASK,HERO_SCRIM} from "./shellBase.ts";
 
 // Reuse detail/transfer styles in the Data scope. Shared theme CSS still owns
 // the panel and screenshot tokens; only Data geometry and placement are here.
 const base=CLASSIC_CONTENT.split("\n").filter(line=>line.includes('.morph-home:where([data-home-layout="classic"])')&&!line.includes('@media')&&!line.includes('transition:')).join("\n").split('[data-home-layout="classic"]').join('[data-home-layout="data"]');
 
 export const DATA_CSS=base+`
-.morph-home:where([data-home-layout="data"]) .morph-hero{inset:0 auto auto 5.1vw;width:94.9vw;height:57vh;max-height:none;transform:none;object-fit:cover;object-position:center;mask-image:none;-webkit-mask-image:none}
-.morph-home:where([data-home-layout="data"]) .morph-scrim{background:linear-gradient(to bottom,#0008,rgba(0,0,0,.60) 42%,var(--morph-background,#000) 78%)}
+/* Full-viewport artwork behind navigation, cards and details. The preview
+   uses an isolated miniature of the same background and Classic's fade. */
+.morph-home [data-preview-layout="data"]{position:relative;isolation:isolate}
+.morph-home:where([data-home-layout="data"])>.morph-hero,
+.morph-home [data-preview-layout="data"]>.morph-data-preview-hero{position:absolute;inset:0;width:100%;height:100%;max-height:none;transform:none;object-fit:cover;object-position:center;mask-image:${HERO_MASK};-webkit-mask-image:${HERO_MASK};pointer-events:none;z-index:-1}
+.morph-home:where([data-home-layout="data"])>.morph-scrim,
+.morph-home [data-preview-layout="data"]>.morph-data-preview-scrim{position:absolute;inset:0;width:100%;height:100%;background:${HERO_SCRIM};pointer-events:none;z-index:-1}
 
 /* The same card sizes, surface, outline and media rules apply to the live row
    and its miniature. At default scale one expanded and four compact cards

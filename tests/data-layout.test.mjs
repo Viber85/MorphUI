@@ -5,6 +5,7 @@ import {dataMove,dataNavigation} from "../src/layouts/dataNavigation.ts";
 import {dataScrollTarget,dataSwipeIndex} from "../src/layouts/dataCarouselCore.ts";
 import {appearanceEditorMove,layoutIndex} from "../src/appearanceEditorNavigation.ts";
 import {DATA_CSS} from "../src/styles/data.ts";
+import {HERO_MASK,HERO_SCRIM,SHELL_BASE} from "../src/styles/shellBase.ts";
 const dirs=["up","down","left","right"],key=p=>p.zone+":"+p.index;
 const at=(zone,index)=>({zone,index});
 const points=(zone,n)=>Array.from({length:n},(_,i)=>at(zone,i));
@@ -131,4 +132,22 @@ test("Data covers fill their frames, titles blend into the surface, and secondar
  const achievements=css.match(/\.morph-data-preview\) \.morph-achievements\{([^}]*)\}/)?.[1];
  assert.ok(achievements);
  assert.doesNotMatch(achievements,/border-top/);
+});
+
+test("Data hero fills the whole viewport and preview with Classic's readability fade",()=>{
+ const hero=DATA_CSS.match(/morph-data-preview-hero\{([^}]*)\}/)?.[1];
+ const scrim=DATA_CSS.match(/morph-data-preview-scrim\{([^}]*)\}/)?.[1];
+ assert.ok(hero&&scrim);
+ assert.match(hero,/position:absolute;inset:0;width:100%;height:100%/);
+ assert.match(hero,/object-fit:cover;object-position:center/);
+ assert.ok(hero.includes("mask-image:"+HERO_MASK));
+ assert.ok(scrim.includes("background:"+HERO_SCRIM));
+ assert.ok(SHELL_BASE.includes("background:"+HERO_SCRIM));
+ assert.ok(SHELL_BASE.includes("mask-image:"+HERO_MASK));
+ assert.match(hero,/pointer-events:none;z-index:-1/);
+ assert.match(scrim,/pointer-events:none;z-index:-1/);
+ assert.match(DATA_CSS,/\[data-preview-layout="data"\]\{position:relative;isolation:isolate\}/);
+ const preview=readFileSync("src/layouts/DataAppearancePreview.tsx","utf8");
+ assert.match(preview,/heroCandidates\(first\).*heroFallbackCandidates\(first\).*kind="hero".*className="morph-data-preview-hero"/);
+ assert.match(preview,/morph-data-preview-scrim/);
 });

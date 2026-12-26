@@ -2,6 +2,7 @@ import {FiHome,FiDownload,FiSettings} from "react-icons/fi";
 import {MdPlayArrow,MdDownload,MdGridView,MdChevronLeft,MdChevronRight,MdSettings,MdSportsEsports,MdTimer,MdMovie,MdEmojiEvents} from "react-icons/md";
 import {LuLibrary} from "react-icons/lu";
 import {previewAppearanceStyle} from "../appearanceCore";
+import {heroCandidates,heroFallbackCandidates,posterCandidates} from "../steam";
 import {Asset} from "../components/GameArtwork";
 import {ClassicAppearancePreview} from "./ClassicAppearancePreview";
 import {DataArtwork,DataCardStats,dataSource} from "./DataLayout";
@@ -14,6 +15,8 @@ export function DataAppearancePreview(props:AppearancePreviewProps){
  const action=details?.actionLabel??(first?.installed?"Play":"Install");
  return <section className="morph-appearance-preview-section"><h2>Data <small>· Live preview</small></h2>
   <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-preview-layout="data" data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
+   {first&&<Asset key={"preview-hero-"+first.id} urls={[...new Set([...heroCandidates(first),...heroFallbackCandidates(first),...posterCandidates(first)])]} game={first} kind="hero" alt="" className="morph-data-preview-hero"/>}
+   <div className="morph-data-preview-scrim" aria-hidden="true"/>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>
    <div className="morph-appearance-preview-body"><div className="morph-appearance-mini-rail"><span className="chosen"><FiHome/></span><span><LuLibrary/></span><span><FiDownload/></span><span><FiSettings/></span></div>
     <div className="morph-appearance-preview-content morph-data-preview">

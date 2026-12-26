@@ -72,3 +72,9 @@ the enclosing panel; child columns stay transparent. New global
 `buttonOutline` / `buttonOutlineWidth` control secondary Morph control focus,
 independently of menu, card and primary game action styles. Future layouts use
 the same background and border tokens. Native Steam/Decky UI is not restyled.
+
+### Data full-screen artwork (v0.2.43)
+Data uses the entire Home viewport for the hero (cover fit, centered), behind
+the rail, card carousel and details panel. The Classic mask and readability
+scrim are shared; Data's Appearance thumbnail and live preview use the same
+geometry and real hero candidates in an isolated stacking context.
