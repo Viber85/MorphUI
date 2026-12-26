@@ -3,7 +3,6 @@ import {activityMove,activityRange,periods,sources,sessionDuration,type Period,t
 import {CompletedData,CompletedEditor,collectCompletedBatch,collectMissingFirstDates,collectHltbPatch,hasMissingHltb,completedHours,savedGame,useCompleted} from "./CompletedGames";
 import {completedKey,completionAlphabetMove,limitForLetter,completionPickerResults,toggleCompletedSelection,sortCompleted,sourceLabel,gameSource,validateCompleted,appendCompletedBatch,completionSummary,isControlTap,type CompletedSort,type CompletedEntry} from "./completedCore";
 import {linkShortcut,trackShortcut,subscribePlaytime,yourPlaytime} from "./playtime";
-import {openDownloadOptions} from "./DownloadOptions";
 import {carouselGames} from "./carousel";
 
 import {sortRows,sortRowIndex,sortDraft,changeDirection,sortLabel,sortForTab,type HomeSort} from "./homeSort";
@@ -15,10 +14,9 @@ import {availability,gridMove} from "./libraryGrid";
 import {DEFAULT_LIBRARY_TABS,visibleLibraryTabs,visibleHomeTabs,gamesForLibraryTab,libraryTabCount,type LibraryTab} from "./libraryTabs";
 import {TabManager} from "./TabManager";
 import {MdCheckCircle,MdClose,MdFilterList,MdSort,MdCheckBox,MdCheckBoxOutlineBlank,MdDone} from "react-icons/md";
-import {DownloadCard,DownloadButtons,useInstall} from "./DownloadCard";
+import {DownloadCard,useInstall} from "./DownloadCard";
 import {useSteamDownloads} from "./useSteamDownloads";
 import {useGogDownloads} from "./useGogDownloads";
-import {ProtonDBBadge} from "./ProtonDBBadge";
 import { useEffect,useMemo,useRef,useState,type ReactNode } from "react";
 import {callable,toaster} from "@decky/api";
 import {SteamGridDBPanel} from "./SteamGridDBPanel";
@@ -30,15 +28,11 @@ import {openSteamInstallWizard} from "./steamInstallWizard";
 import {play} from "./steam";
 
 import {useGogSpace} from "./useGogSpace";
-import {getMissingSteamArt,subscribeArtworkSettingsChanged} from "./steamGridArtwork";
 import {bindMenuLine,bindTabLine,trackSelection,animateTitle,bindHomeFooter} from "./homeEffects";
-import {QuickAccessTab,footerClasses,Focusable,TextField,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
-import {MdCheck,MdSettings,MdPlayArrow,MdDownload,MdSearch,MdNotificationsNone,MdWifi,MdWifiOff,MdAccountCircle,MdChevronRight,MdChevronLeft,MdTimer,MdEmojiEvents,MdMovie,MdSportsEsports} from "react-icons/md";
-import {FiHome,FiMoreHorizontal,FiDownload,FiSettings,FiPower,FiExternalLink,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
+import {QuickAccessTab,footerClasses,Focusable,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
+import {MdCheck,MdSearch,MdWifi,MdWifiOff,MdChevronRight,MdChevronLeft} from "react-icons/md";
+import {FiSettings,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
-import {SiSteam,SiGogdotcom,SiEpicgames} from "react-icons/si";
-import {formatDownloadSpeed,formatDownloadTime,formatDownloadBytes} from "./steamDownloadMetrics";
-import {transferLabel} from "./steamDownloadProgressCore";
 import type {GameDownloadSnapshot} from "./useSteamDownloads";
 import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,openDetails,type LibraryGame,getActiveUserId} from "./steam";
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
@@ -52,55 +46,27 @@ import {controllerSettingsRoute} from "./steamControllerEditorCore";
 import {showNativeGameOptions,getNativeGameMenuDiagnostic} from "./nativeGameContextMenu";
 import {readLiveSteamClockPreference} from "./steamClock";
 import {BatteryIcon} from "./BatteryIcon";
+import {Asset} from "./components/GameArtwork";
+import {StoreMark} from "./components/StoreMark";
+import {DownloadRow} from "./components/DownloadRow";
+import {SearchField} from "./components/SearchField";
+import {NavigationRail} from "./components/NavigationRail";
+import {StatusBar} from "./components/StatusBar";
+import {useStatus,avatar} from "./core/deviceStatus";
+import {activateHomeCover,activateHomePrimary} from "./core/homeLaunchActions";
+import {DEFAULT_HOME_LAYOUT,resolveHomeLayout} from "./layouts/homeLayoutRegistry";
+const ActiveHomeLayout=resolveHomeLayout(DEFAULT_HOME_LAYOUT);
 
 let rememberedId:number|undefined;
 let rememberedHomeTab="Installed";
 const DIR:Partial<Record<number,Direction>>={[GamepadButton.DIR_LEFT]:"left",[GamepadButton.DIR_RIGHT]:"right",[GamepadButton.DIR_UP]:"up",[GamepadButton.DIR_DOWN]:"down"};
 const code:Record<Direction,GamepadButton>={left:GamepadButton.DIR_LEFT,right:GamepadButton.DIR_RIGHT,up:GamepadButton.DIR_UP,down:GamepadButton.DIR_DOWN};
-type Device={battery?:{percent:number,charging:boolean|null,plugged?:boolean|null}|null,wifi?:{connected:boolean,enabled:boolean}|null};
-const readStatus=callable<[],Device>("get_system_status");
 const sgdbStatus=callable<[],{has_key:boolean;enabled:boolean}>("get_steamgriddb_settings");
 const epicStatus=callable<[string],{connected:boolean}>("get_epic_account");
 const gogStatus=callable<[string],{connected:boolean;count?:number}>("get_gog_account");
-function Asset({urls,alt,className,fallback,game,kind="cover",lazy=false}:{urls:string[],alt:string,className?:string,fallback?:ReactNode,game?:LibraryGame,kind?:"cover"|"hero",lazy?:boolean}){
- const [i,setI]=useState(0),[external,setExternal]=useState<string|null>(null),[revision,setRevision]=useState(0);
- useEffect(()=>subscribeArtworkSettingsChanged(()=>{setExternal(null);setRevision(n=>n+1);}),[]);
- useEffect(()=>{let active=true;if(game&&!lazy&&i>=urls.length)void getMissingSteamArt(game).then(a=>{if(active)setExternal(a[kind]);});return()=>{active=false;};},[game?.id,game?.title,i,urls.length,kind,revision]);
- const src=urls[i]??external;
- return src?<img className={className} src={src} alt={alt} loading={lazy?"lazy":undefined} draggable={false} onError={()=>{if(i<urls.length)setI(n=>n+1);else setExternal(null);}}/>:<>{fallback}</>;
-}
-function StoreMark({game}:{game:LibraryGame}){
- const name=game.provider==="gog"?"GOG":game.provider==="epic"?"Epic Games":game.nonSteam?"Non-Steam":"Steam";
- return <span className="morph-store-mark" title={name} aria-label={name}>{game.provider==="gog"?<SiGogdotcom/>:game.provider==="epic"?<SiEpicgames/>:game.nonSteam?<FiShoppingBag/>:<SiSteam/>}</span>;
-}
 const readDisks=callable<[number[]],Record<string,string>>("download_disks");
-function DownloadRow({game,snapshot,button,offset,disk}:{disk?:string;game:LibraryGame;snapshot:GameDownloadSnapshot;button:(index:number,icon:ReactNode,action:()=>void,label:string)=>ReactNode;offset:number}){
- const install=useInstall(game,snapshot);
- const t=snapshot.transfer;if(!t)return null;
- const m=snapshot.metrics;
- const rate=formatDownloadSpeed(m.networkBytesPerSecond),eta=formatDownloadTime(m.remainingSeconds);
- return <div className="morph-download-row"><div className="morph-download-art"><Asset game={game} urls={[...posterCandidates(game),...heroCandidates(game)]} alt={game.title} fallback={<FiDownload/>}/></div><div className="morph-download-data"><div className="morph-download-title"><strong>{game.title}</strong><StoreMark game={game}/>{(snapshot.storage||disk)&&<small>{snapshot.storage||disk}</small>}</div><div className="morph-download-meta"><span>{snapshot.gamingPause?"Paused · Gaming":transferLabel(t)}{t.percent!==null?" · "+t.percent+"%":""}</span><span>{m.totalBytes!==null?formatDownloadBytes(m.downloadedBytes)+" / "+formatDownloadBytes(m.totalBytes):""}</span></div><div className="morph-download-progress"><span style={{width:(t.percent??0)+"%"}}/></div><div className="morph-download-meta"><span>{!snapshot.gamingPause&&rate!=="—"?rate:""}</span><span>{!snapshot.gamingPause&&(t.phase==="downloading"||t.phase==="updating")?eta==="Estimating"?"Estimating…":eta+" left":""}</span></div></div><div className="morph-download-buttons"><DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel} button={(i,icon,action,label)=>button(offset+i,icon,action,label)}/>{button(offset+2,<FiMoreHorizontal/>,()=>openDownloadOptions(game.provider==="gog"?"gog":game.provider==="epic"?"epic":"steam"),"Download options")}</div></div>;
-}
-function useStatus(){
- const [device,setDevice]=useState<Device>({});const [time,setTime]=useState(new Date());
- useEffect(()=>{let live=true,pending=false;const refresh=()=>{if(pending)return;pending=true;void readStatus().then(d=>{if(live)setDevice(d);}).catch(()=>{}).finally(()=>{pending=false;});};refresh();const t=window.setInterval(refresh,5000),clock=window.setInterval(()=>setTime(new Date()),15000);return()=>{live=false;clearInterval(t);clearInterval(clock);};},[]);
- return {device,time};
-}
-function avatar(){
- const g=window as any;
- for(const o of [g.App?.m_CurrentUser,g.friendStore?.m_FriendsUIFriendStore?.m_self?.m_persona,g.FriendStore?.self?.m_persona]){
-   const hash=o?.strAvatarHash??o?.m_strAvatarHash??o?.avatarhash;
-   if(typeof hash==="string"&&/^[a-f0-9]{40}$/i.test(hash)&&!/^0+$/.test(hash))return "https://avatars.steamstatic.com/"+hash+"_medium.jpg";
- }return "";
-}
-const fmt=(n:number|null|undefined)=>typeof n==="number"&&n>0?n.toFixed(1)+" hours":"—";
 const unavailable=()=>toaster.toast({title:"MorphUI",body:"This integration is not available in this version."});
 const sameGames=(a:LibraryGame[],b:LibraryGame[])=>JSON.stringify(a)===JSON.stringify(b);
-function SearchField({initial,change}:{initial:string;change:(v:string)=>void}){
- const [value,setValue]=useState(initial);
- return <TextField autoFocus aria-label="Search games" placeholder="Search all games" value={value}
-  onChange={e=>{setValue(e.target.value);change(e.target.value);}}/>;
-}
 
 export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
@@ -919,37 +885,34 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const hltbAction=()=>{if(url&&/^https:\/\/howlongtobeat\.com\/game\/\d+$/.test(url))Navigation.NavigateToExternalWeb(url);else unavailable();};
  const storePage=()=>{if(detailGame?.provider){if(meta.externalUrl)Navigation.NavigateToExternalWeb(meta.externalUrl);else unavailable();}else if(selected)Navigation.NavigateToSteamWeb("https://store.steampowered.com/app/"+selected.id);};
  const mediaStep=(delta:number)=>{if(images.length)setMedia(n=>(n+delta+images.length)%images.length);};
- const ach=meta.ach;const avatarUrl=avatar();
+ // Layout-independent actions, dispatched through the existing navigation and launch engine.
+ const launchPorts={
+  select:setSelection,track:trackLaunch,transfer:enterTransfer,
+  launchSelectedExternal:()=>gogLaunch.activate(),launchSelectedSteam:()=>install.launch(),
+  launchExternal:(g:LibraryGame)=>{void activateExternalGame(g,getActiveUserId()||"");},
+  playSteam:play,
+  installSteam:(g:LibraryGame)=>{if(!openSteamInstallWizard(g.id,g.nonSteam).opened)toaster.toast({title:"MorphUI",body:"Steam could not open the installation dialog."});},
+  unavailable
+ };
+ const activateCover=(g:LibraryGame,i:number)=>activateHomeCover(g,downloads.get(g.id),i===selectedIndex,launchPorts);
+ const activatePrimary=()=>activateHomePrimary(selected,!!snapshot?.transfer,launchPorts);
+ const openControllerSettings=()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});};
+ const avatarUrl=avatar();
  return <div ref={root} data-menu-focus={(appearance.preview??appearance.value).menuFocus} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
   <style>{HOME_CSS}</style>
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}
-  <nav className="morph-rail" aria-label="Navigation" aria-expanded={focus.zone==="rail"}>
-   {control({zone:"rail",index:0},<FiHome/>,()=>{activateFilter(0);home();},"Home")}
-   {control({zone:"rail",index:1},<LuLibrary/>,()=>enterGrid(),"Library")}
-   {control({zone:"rail",index:2},<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m9.5 9 1.7 1.7 3.3-3.4M8 14l-2 7 6-2.7 6 2.7-2-7"/></svg>,openCompleted,"Completed games")}
-   {control({zone:"rail",index:3},<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18M5 17v-6h3v6m3 0V4h3v13m3 0V8h3v9"/></svg>,openActivity,"Game Activity")}
-   {control({zone:"rail",index:4},<FiDownload/>,openDownloads,"Downloads")}
-
-   {control({zone:"rail",index:5},<svg viewBox="0 0 120 100" aria-hidden="true"><path fill="currentColor" d="M12 80V34Q12 17 29 17H34Q43 17 50 30L60 48L70 30Q77 17 86 17H91Q108 17 108 34V80L89 69V38Q89 33 85 39L68 66Q60 78 52 66L35 39Q31 33 31 38V69Z"/></svg>,()=>{setActivityOpen(false);setCompletedOpen(false);setDownloadsOpen(false);setMorphOpen(true);setRequest({zone:"integration",index:3});},"Morph")}
-   {control({zone:"rail",index:6},<FiSettings/>,()=>nav("/settings"),"Steam Settings")}
-   {control({zone:"rail",index:7},<FiPower/>,()=>{try{Navigation.OpenPowerMenu();}catch{toaster.toast({title:"MorphUI",body:"Steam power menu unavailable."});}},"Power","morph-power")}
-   <span className="morph-indicator" aria-hidden="true" hidden/>
-  </nav>
+  <NavigationRail control={control} expanded={focus.zone==="rail"}
+   onHome={()=>{activateFilter(0);home();}} onLibrary={()=>enterGrid()} onCompleted={openCompleted} onActivity={openActivity} onDownloads={openDownloads}
+   onMorph={()=>{setActivityOpen(false);setCompletedOpen(false);setDownloadsOpen(false);setMorphOpen(true);setRequest({zone:"integration",index:3});}}
+   onSettings={()=>nav("/settings")} onPower={()=>{try{Navigation.OpenPowerMenu();}catch{toaster.toast({title:"MorphUI",body:"Steam power menu unavailable."});}}}/>
   <div className="morph-main" style={activityOpen||completedOpen||morphOpen||downloadsOpen?{display:"none"}:undefined}>
   <header className="morph-header">
    <div className="morph-tab-shell"><span className="morph-bumper">L1</span><div className="morph-tab-viewport"><div className="morph-filters">{library?tabs.map((name,i)=>control({zone:"filter",index:i},name,()=>changeTab(i),name,!query&&i===tab?"morph-active":"")):homeNames.map((name,i)=>control({zone:"filter",index:i},name,()=>activateFilter(i),name,i===filter?"morph-active":""))}</div></div><span className="morph-bumper">R1</span></div>
-   <div className="morph-status">
-    {trayDownload&&control({zone:"status",index:0},<span className="morph-tray-download"><span className="morph-tray-art">{trayGame?<Asset key={trayGame.id+":"+(trayGame.poster||"")} game={trayGame} urls={[...posterCandidates(trayGame),...heroCandidates(trayGame)]} alt={trayGame.title} fallback={<FiDownload/>}/>:<FiDownload/>}</span><span className="morph-tray-track"><span style={{width:typeof trayPercent==="number"&&Number.isFinite(trayPercent)?Math.max(0,Math.min(100,trayPercent))+"%":"0%"}}/></span></span>,openTrayDownload,(trayGame?.title||"Downloads")+(typeof trayPercent==="number"?" · "+trayPercent+"%":"")+(activeDownloads.length>1?" · "+activeDownloads.length+" active":""),"morph-tray-control")}
-    {control({zone:"status",index:0+(trayDownload?1:0)},<MdSearch/>,search,"Search games")}
-    {control({zone:"status",index:1+(trayDownload?1:0)},<MdNotificationsNone/>,()=>Navigation.OpenQuickAccessMenu(QuickAccessTab.Notifications),"Notifications")}
-    {control({zone:"status",index:2+(trayDownload?1:0)},device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>,()=>nav("/settings/internet"),device.wifi?"Network settings":"Network status unavailable")}
-    {device.battery&&<small>{device.battery.percent}%</small>}
-    {control({zone:"status",index:3+(trayDownload?1:0)},<BatteryIcon battery={device.battery}/>,()=>nav("/settings/power"),"Power settings","morph-battery-control")}
-    <time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time>
-    {control({zone:"status",index:4+(trayDownload?1:0)},avatarUrl?<Asset key={avatarUrl} urls={[avatarUrl]} alt="" fallback={<MdAccountCircle/>}/>:<MdAccountCircle/>,profile,"Steam profile")}
-
-   </div>
+   <StatusBar control={control} device={device} time={time} clock={clock}
+    trayDownload={!!trayDownload} trayGame={trayGame} trayPercent={trayPercent} activeDownloadCount={activeDownloads.length} avatarUrl={avatarUrl}
+    onOpenTray={openTrayDownload} onSearch={search} onNotifications={()=>Navigation.OpenQuickAccessMenu(QuickAccessTab.Notifications)}
+    onNetwork={()=>nav("/settings/internet")} onPower={()=>nav("/settings/power")} onProfile={profile}/>
   </header>
   {grid?<section aria-label="Library">
    <div className="morph-toolbar"><strong>{query?"Search":"Library"}</strong><small>{query?list.length+(list.length===1?" game":" games")+" · "+query.slice(0,28):libraryTabCount(list.length,currentTab)}</small>
@@ -976,65 +939,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </div>
 
   </section>:<>
-  <div className="morph-carousel-wrap">
-   <section className="morph-carousel" aria-label="Games">
-    {visible.map((g,i)=>{
-     const data=downloads.get(g.id);
-     const active=i===selectedIndex;
-     return <div key={g.id} className={"morph-cover"+(active?" morph-selected":"")}>
-      {control({zone:"cover",index:i},
-        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} game={g} alt={g.title}
-          fallback={<span className="morph-cover-name">{g.title}</span>}/>,
-        ()=>{setSelection(g);if(!g.provider&&!data?.transfer)trackLaunch(g);if(data?.transfer){if(active)enterTransfer();return;}if(active){if(g.provider)gogLaunch.activate();else install.launch();return;}if(g.provider){void activateExternalGame(g,getActiveUserId()||"");return;}if(data?.installed??g.installed){play({...g,installed:true});return;}if(!openSteamInstallWizard(g.id,g.nonSteam).opened)toaster.toast({title:"MorphUI",body:"Steam could not open the installation dialog."});},
-        data?.transfer?"Download controls":g.title,"morph-poster",()=>setSelection(g))}
-      {data?.transfer&&<DownloadCard snapshot={data} selected={active}
-        controls={active&&<DownloadButtons resume={install.resumable} toggle={install.toggle} cancel={install.cancel}
-          button={(index,icon,action,label)=>control({zone:"transfer",index},icon,action,label,"morph-transfer-button")}/>}/>}
-     </div>;
-    })}
-    {!visible.length&&<p>No games available. Sync the connected store in Morph settings.</p>}
-   </section>
-   {control({zone:"cover",index:visible.length},<>{library?"Library":"See all"} <MdChevronRight/></>,()=>enterGrid(library?tab:homeLibraryIndex,library),"Open library","morph-seeall")}
-  </div>
-
-   {selected&&<section className="morph-detail">
-   <div className="morph-gameinfo">
-    <h1 key={selected.id} ref={title}><span>{selected.title}</span></h1>
-    <div className="morph-owned"><span>Owned on {detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic Games":"Steam"}</span>{!detailGame?.provider&&<ProtonDBBadge rating={meta.proton} appId={selected.id}/>}</div>
-    <div className="morph-actions">
-     {selected.provider?control({zone:"action",index:0},<>{gogLaunch.label==="Play"&&!snapshot?.transfer?<MdPlayArrow/>:<MdDownload/>}{snapshot?.transfer?install.label:gogLaunch.label}</>,()=>{if(snapshot?.transfer){enterTransfer();return;}if(!selected.providerId){unavailable();return;}gogLaunch.activate();},"Install","morph-primary"):control({zone:"action",index:0},<>{install.mode==="play"?<MdPlayArrow/>:<MdDownload/>}{install.label}</>,
-       snapshot?.transfer?enterTransfer:()=>{trackLaunch(selected);install.launch()},snapshot?.transfer?"Download controls":install.label,
-       "morph-primary"+(snapshot?.transfer?" morph-downloading":""))}
-     {(!selected.provider&&install.mode==="install"||selected.provider&&gogLaunch.label==="Install"&&!snapshot?.transfer)&&<span className="morph-space">Space required:<br/>{selected.provider?gogSpace:space==="Unavailable"&&!meta.store?"…":space}</span>}
-     {control({zone:"action",index:1},<MdSportsEsports/>,()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});},"Controller settings","morph-soft-focus")}
-     {control({zone:"action",index:2},<MdSettings/>,gameOptions,"Game options","morph-soft-focus")}
-    </div>
-    <p>Description:</p><p className="morph-description">{!meta.store?"Loading…":meta.store.description||meta.store.error||"Description unavailable."}</p>
-    {control({zone:"action",index:3},<>{detailGame?.provider==="gog"?"GOG":detailGame?.provider==="epic"?"Epic":"Steam"} page <FiExternalLink/></>,storePage,"Store page","morph-accent-button")}
-   </div>
-   <div className="morph-metrics">
-    <h2><MdTimer/>How long to Beat</h2>
-    <div className="morph-times">{[[fmt(meta.hltb?.data?.main),"MAIN STORY"],[fmt(meta.hltb?.data?.extras),"MAIN + EXTRAS"],[fmt(meta.hltb?.data?.completionist),"COMPLETIONIST"],[yourPlaytime(account,linked?{...linked,playtimeMinutes:selected.playtimeMinutes}:selected,nativeId),"YOUR PLAYTIME"]].map(([value,label])=><div key={label}><strong>{value}</strong><small>{label}</small></div>)}</div>
-    {control({zone:"timing",index:0},<>HLTB Details <FiExternalLink/></>,hltbAction,"HowLongToBeat details","morph-accent-button")}
-    <div className="morph-achievements"><h2><MdEmojiEvents/>Achievements</h2><span>{ach?.status==="ok"?ach.achieved+"/"+ach.total:ach?.status==="none"?"No achievements":"—"}</span>{ach?.status==="ok"&&<progress value={ach.achieved} max={ach.total}/>}
-     {ach?.latest?.map((item,i)=><div className="morph-latest" key={item.time+":"+item.name+":"+i}>
-      {item.image&&<Asset key={item.image} urls={[item.image]} alt=""/>}
-      <strong title={item.name}>{item.name}</strong>
-      <time>{new Date(item.time*1000).toLocaleDateString()}</time>
-     </div>)}
-    </div>
-   </div>
-   <div className="morph-media">
-    <h2><MdMovie/>Media &amp; Screenshots</h2>
-    <div className="morph-media-row">
-     {control({zone:"media",index:0},<MdChevronLeft/>,()=>mediaStep(-1),"Previous screenshot","morph-media-arrow morph-soft-focus morph-prev")}
-     <div className="morph-media-frame">{images.length?<Asset key={selected.id+":"+media+":"+images[media%images.length]} urls={[...images.slice(media%images.length),...images.slice(0,media%images.length)]} alt="Official screenshot" fallback={<p>Screenshot unavailable.</p>}/>:<p>{meta.store?(meta.store.error||"Screenshots unavailable."):"Loading…"}</p>}</div>
-     {control({zone:"media",index:1},<MdChevronRight/>,()=>mediaStep(1),"Next screenshot","morph-media-arrow morph-soft-focus morph-next")}
-    </div>
-    {control({zone:"media",index:2},"Steam media library",()=>nav("/media"),"Open local Steam media library","morph-accent-button")}
-
-   </div>
-  </section>}
+  <ActiveHomeLayout
+   carousel={{visible,selectedIndex,downloads,control,transfer:install,library,activateGame:activateCover,selectGame:setSelection,openLibrary:()=>enterGrid(library?tab:homeLibraryIndex,library)}}
+   details={selected?{selected,detailGame,title,control,meta,externalLabel:gogLaunch.label,install,hasTransfer:!!snapshot?.transfer,gogSpace,space,primaryAction:activatePrimary,controllerAction:openControllerSettings,gameOptions,storePage,playtime:yourPlaytime(account,linked?{...linked,playtimeMinutes:selected.playtimeMinutes}:selected,nativeId),hltbAction,images,media,mediaStep,mediaLibrary:()=>nav("/media")}:undefined}/>
   </>}
   </div>
   {grid&&!activityOpen&&!completedOpen&&<div className={"morph-alphabet-overlay"+(alphabetLetter?" morph-alphabet-visible":"")} aria-hidden="true"><span>{alphabetLetter??lastAlphabetLetter}</span></div>}
@@ -1084,7 +991,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<section className="morph-integration-page morph-download-page" aria-label="Downloads"><header className="morph-integration-header"><h1>Downloads</h1></header>{!downloadRows.length?<p>No active downloads.</p>:<div className="morph-download-list">{downloadRows.map(({game,snapshot},i)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={i*3} button={(index,icon,action,label)=>control({zone:"integration",index},icon,action,label,"morph-transfer-button")}/>)}</div>}</section>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.29</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.30</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setAppearanceOpen(true);setRequest({zone:"appearance",index:0});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>

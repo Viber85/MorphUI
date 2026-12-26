@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Game Activity: shared Home menu focus with animated line or full focus. Completed games: matching Add games layout with Source, Status and Select columns. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Technical refactor: extract Classic Home layout, shared controls and artwork, typed layout contract and launch dispatcher; preserve the existing CSS cascade, focus map and settings. Hardware testing required." --target "$GITHUB_SHA"
