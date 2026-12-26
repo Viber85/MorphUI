@@ -381,12 +381,16 @@ export const HOME_CSS=`
 /* In line mode only the focused tab text and the rail icon share the
    accent. The rail label keeps its normal theme color. */
 .morph-home[data-menu-focus="line"] .morph-filters .morph-tab-target{color:var(--morph-accent)}
+.morph-home[data-menu-focus="line"] .morph-activity-periods .morph-tab-target,
+.morph-home[data-menu-focus="line"] .morph-completed-segments .morph-tab-target{color:var(--morph-accent)!important}
 .morph-home[data-menu-focus="line"] .morph-rail [data-morph-line-target]>svg,
 .morph-home[data-menu-focus="line"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)}
 .morph-home[data-menu-focus="line"] .morph-rail [data-morph-line-target]>.morph-label,
 .morph-home[data-menu-focus="line"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>.morph-label{color:var(--morph-accent)}
 @media(prefers-reduced-motion:no-preference){
  .morph-home[data-menu-focus="line"] .morph-filters .morph-control,
+ .morph-home[data-menu-focus="line"] .morph-activity-periods .morph-control,
+ .morph-home[data-menu-focus="line"] .morph-completed-segments .morph-control,
  .morph-home[data-menu-focus="line"] .morph-rail .morph-control>svg{transition:color 155ms ease}
 }
 
@@ -404,7 +408,8 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-preview[data-preview-focus="full"] .morph-appearance-mini-rail .chosen,
 .morph-home .morph-appearance-menu-sample.full>div:first-child,
 .morph-home .morph-appearance-menu-sample.full .morph-appearance-menu-tabs span:first-child,
-.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{color:var(--morph-accent)!important;background-color:var(--morph-surface,#161719)!important;box-shadow:inset 0 0 0 1px var(--morph-accent)!important;border-radius:4px;outline:none!important}
+.morph-home[data-menu-focus="full"] .morph-activity-periods .morph-tab-target,
+.morph-home[data-menu-focus="full"] .morph-completed-segments .morph-tab-target{color:var(--morph-accent)!important;background-color:var(--morph-surface,#161719)!important;box-shadow:inset 0 0 0 1px var(--morph-accent)!important;border-radius:4px;outline:none!important}
 .morph-home[data-menu-focus="full"] .morph-rail [data-morph-line-target]>svg,
 .morph-home[data-menu-focus="full"] .morph-rail:not(:has([data-morph-line-target])) .morph-rail-target>svg{color:var(--morph-accent)!important}
 .morph-home[data-menu-focus="line"] .morph-filters .morph-control,.morph-home[data-menu-focus="line"] .morph-rail .morph-control{background-color:transparent!important;box-shadow:none!important}
@@ -424,7 +429,7 @@ export const HOME_CSS=`
 .morph-home .morph-completed-data{display:flex;flex-direction:column;justify-content:space-between;min-width:0;flex:1;text-align:left;padding:1.2vh .8vw 1.2vh 0;gap:.35vh}
 .morph-home .morph-completed-title{display:flex;align-items:center;gap:.5vw;min-width:0}
 .morph-home .morph-completed-title strong{font-size:clamp(13px,1.6vw,24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.morph-home .morph-completed-title small,.morph-home .morph-completed-picker-title small{color:var(--morph-text-secondary,#aab3c1);font-size:clamp(10px,1vw,15px);white-space:nowrap}
+.morph-home .morph-completed-title small{color:var(--morph-text-secondary,#aab3c1);font-size:clamp(10px,1vw,15px);white-space:nowrap}
 .morph-home .morph-completed-times{display:flex;gap:1vw}
 .morph-home .morph-completed-times>span{display:flex;flex-direction:column;min-width:0}
 .morph-home .morph-completed-times small{font-size:clamp(9px,.85vw,14px);color:var(--morph-text-secondary,#aab3c1);white-space:nowrap}
@@ -434,8 +439,6 @@ export const HOME_CSS=`
 .morph-home .morph-completed-dates{display:flex;flex-wrap:wrap;gap:.3vh 1vw;font-size:clamp(9px,.94vw,14px);color:var(--morph-text-secondary,#aab3c1)}
 .morph-home .morph-completed-dates b{font-weight:500;color:var(--morph-text-primary,#fff);white-space:nowrap}
 .morph-home .morph-completed-picker .morph-completed-card{height:12vh;min-height:64px}
-.morph-home .morph-completed-picker-title{display:flex;flex-direction:column;justify-content:center;text-align:left;gap:4px;min-width:0;flex:1;padding-right:.8vw}
-.morph-home .morph-completed-picker-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(13px,1.45vw,22px)}
 
 /* Activity archive — flat, full-width chart, stable handheld focus regions. */
 .morph-home .morph-activity-page{inset:0 0 0 5.1%;width:auto!important;max-width:94.9%;min-width:0;margin:0;padding:2.4vh 2vw 7vh;display:flex;flex-direction:column;overflow:hidden;gap:1vh;z-index:2;pointer-events:auto;touch-action:none;overscroll-behavior:contain;background:var(--morph-background,#08090a);font-variant-numeric:tabular-nums}
@@ -445,9 +448,9 @@ export const HOME_CSS=`
 .morph-home .morph-activity-periods,.morph-home .morph-activity-tools{display:flex;align-items:center;gap:clamp(4px,1vw,16px);min-width:0}
 .morph-home .morph-activity-tools{flex:none;gap:8px}
 .morph-home .morph-activity-period,.morph-home .morph-activity-small{font-size:clamp(11px,1.25vw,17px);padding:5px clamp(4px,.9vw,12px);min-height:32px;gap:4px;white-space:nowrap;outline-offset:-1px;border-radius:4px}
-.morph-home .morph-activity-period{border-bottom:2px solid transparent;color:var(--morph-text-secondary,#adb4bf);border-radius:0}
-.morph-home .morph-activity-period.morph-activity-active{color:var(--morph-accent);font-weight:600;border-bottom-color:var(--morph-accent)}
-.morph-home[data-menu-focus="full"] .morph-activity-period.morph-activity-active{border-bottom-color:transparent}
+.morph-home .morph-activity-period{position:relative;border:0;border-bottom:var(--morph-line) solid transparent;color:var(--morph-text-secondary,#adb4bf);border-radius:0;outline:none!important;background:transparent;box-shadow:none}
+.morph-home[data-menu-focus="full"] .morph-activity-periods .morph-tab-target,
+.morph-home[data-menu-focus="full"] .morph-completed-segments .morph-tab-target{border-bottom-color:transparent}
 .morph-home .morph-activity-small{border:1px solid rgba(255,255,255,.18);background:transparent}
 .morph-home .morph-activity-small svg{flex:none}
 .morph-home .morph-activity-source-filter{min-width:clamp(90px,13vw,180px);justify-content:space-between}
@@ -476,8 +479,7 @@ export const HOME_CSS=`
 .morph-home .morph-activity-bar .morph-activity-tick{font-size:clamp(9px,.9vw,13px);line-height:19px;text-align:center;color:var(--morph-text-secondary,#aab3c1);white-space:nowrap}
 .morph-home .morph-activity-bar-value{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;font-size:clamp(9px,.85vw,13px);line-height:14px;color:var(--morph-text-primary,#fff);font-weight:500;pointer-events:none}
 .morph-home .morph-activity-bar-value-visible,.morph-home .morph-activity-bar:is(.morph-focused,.gpfocus,:focus-visible) .morph-activity-bar-value{display:block}
-.morph-home .morph-activity-selected,.morph-home .morph-activity-page .morph-control:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-1px;box-shadow:none!important}
-.morph-home[data-menu-focus="full"] .morph-activity-page .morph-activity-period.morph-activity-active:is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-2px}
+.morph-home .morph-activity-selected,.morph-home .morph-activity-page .morph-control:not(.morph-activity-period):is(.morph-focused,.gpfocus,:focus-visible){outline:2px solid var(--morph-accent)!important;outline-offset:-1px;box-shadow:none!important}
 .morph-home .morph-activity-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1.2vw;flex:1;min-height:0;overflow:hidden}
 .morph-home .morph-activity-side{display:flex;flex-direction:column;gap:8px;border-left:1px solid rgba(255,255,255,.13);padding-left:1.2vw;min-width:0;min-height:0;overflow:auto;scrollbar-width:none}
 .morph-home .morph-activity-most{flex:none}
@@ -548,13 +550,7 @@ export const HOME_CSS=`
 .morph-home .morph-completed-search{flex:1;justify-content:flex-start;max-width:none;min-width:0}
 .morph-home .morph-completed-search span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .morph-home .morph-completed-segments{display:flex;gap:.45vw;flex:none}
-.morph-home .morph-completed-segment-active{background:var(--morph-accent)!important;color:var(--morph-text-primary,#fff)!important}
 .morph-home .morph-completed-picker-toolbar>small{font-size:clamp(11px,1.15vw,18px);color:var(--morph-text-secondary,#adb4bf);white-space:nowrap}
-.morph-home .morph-completed-picker-list{grid-template-columns:minmax(0,1fr);gap:0;align-content:start;padding:4px 5px}
-.morph-home .morph-completed-picker-list .morph-completed-list-row{height:9vh;min-height:54px;gap:1.5vw;align-items:center;padding:.7vh .8vw;border:0;border-bottom:1px solid rgba(255,255,255,.13);border-radius:3px;background:transparent!important}
-.morph-home .morph-completed-picker-list .morph-completed-list-row:is(.morph-focused,:focus-visible){background:var(--morph-surface,#181e26)!important}
-.morph-home .morph-completed-list-art{width:10vw;height:7.3vh;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:3px;background:var(--morph-surface,#181e26);font-size:2vw}
-.morph-home .morph-completed-list-art img{width:100%;height:100%;object-fit:cover}
 .morph-home .morph-completed-checkbox{flex:none;font-size:clamp(22px,2.4vw,36px);margin-right:.5vw;color:var(--morph-text-secondary,#adb4bf)}
 .morph-home .morph-completed-checked .morph-completed-checkbox{color:var(--morph-accent)}
 .morph-home .morph-completed-picker-list .morph-completed-list-more{height:6vh;min-height:40px;justify-content:center;align-items:center;font-size:clamp(13px,1.3vw,19px)}
@@ -573,8 +569,7 @@ export const HOME_CSS=`
 .morph-home .morph-completed-picker-toolbar{width:100%;min-width:0;flex-wrap:wrap;gap:.8vw}
 .morph-home .morph-completed-search{flex:1 1 32%;overflow:hidden;min-width:120px}
 .morph-home .morph-completed-segments{flex:0 1 auto;min-width:0}
-.morph-home .morph-completed-button:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){background:var(--morph-surface,#181e26)!important;color:var(--morph-text-primary,#fff)!important;outline:2px solid var(--morph-accent)!important}
-.morph-home .morph-completed-segment-active{background:var(--morph-surface,#181e26)!important;border-color:var(--morph-accent);color:var(--morph-text-primary,#fff)!important}
+.morph-home .morph-completed-button:not(.morph-completed-segment):is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){background:var(--morph-surface,#181e26)!important;color:var(--morph-text-primary,#fff)!important;outline:2px solid var(--morph-accent)!important}
 .morph-home .morph-completed-page .morph-completed-button.morph-completed-add{background:var(--morph-surface,#181e26)!important;border-color:var(--morph-accent)!important;color:var(--morph-text-primary,#fff)!important}
 .morph-home .morph-completed-body{display:flex;flex:1;min-height:0;min-width:0;width:100%;gap:1vw;overflow:hidden}
 .morph-home .morph-completed-body .morph-completed-grid{flex:1;min-width:0;width:0;overflow-x:hidden}
@@ -583,34 +578,49 @@ export const HOME_CSS=`
 .morph-home .morph-completed-letters .morph-control{font:inherit;min-height:0;outline-offset:0;border-radius:2px}
 .morph-home .morph-completed-letters .morph-control:is(.morph-focused,.morph-completed-letter-active,:focus-visible){outline:none;color:var(--morph-accent);font-weight:700;background:transparent!important}
 
-/* Completed Games archive: one game per row, labels share the same grid.
-   Keep the picker unchanged, and let global Appearance supply the colors. */
-.morph-home .morph-completed-page:not(.morph-completed-select-page){padding:3vh 2vw 7vh 2vw;gap:0;background:var(--morph-background,#08090a)}
-.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-header{min-height:5.5vh;margin:0 0 .7vh;flex-wrap:nowrap}
-.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-header h1{font-size:clamp(22px,2.7vw,36px);line-height:1.15;letter-spacing:-.03em}
-.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-tools{flex-wrap:nowrap;gap:1vw}
-.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-button{min-height:36px;padding:6px 12px;font-size:clamp(12px,1.15vw,16px);background:transparent!important;border:1px solid rgba(255,255,255,.14)!important}
+/* Completed Games archive and picker share the same compact list and theme. */
+.morph-home .morph-completed-page{padding:3vh 2vw 7vh 2vw;gap:0;background:var(--morph-background,#08090a)}
+.morph-home .morph-completed-page .morph-completed-header{min-height:5.5vh;margin:0 0 .7vh;flex-wrap:nowrap}
+.morph-home .morph-completed-page .morph-completed-header h1{font-size:clamp(22px,2.7vw,36px);line-height:1.15;letter-spacing:-.03em}
+.morph-home .morph-completed-page .morph-completed-tools{flex-wrap:nowrap;gap:1vw}
+.morph-home .morph-completed-page .morph-completed-button{min-height:36px;padding:6px 12px;font-size:clamp(12px,1.15vw,16px);background:transparent!important;border:1px solid rgba(255,255,255,.14)!important}
 .morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:clamp(12px,1.35vw,18px);font-variant-numeric:tabular-nums;color:var(--morph-text-secondary,#adb4bf);padding:0 0 2vh;border-bottom:1px solid rgba(255,255,255,.14)}
 .morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-summary strong{font-size:inherit;color:var(--morph-text-primary,#fff);font-weight:600}
-.morph-home .morph-completed-archive{display:flex;flex-direction:column;gap:0;padding:0 3px 4px;scroll-padding-top:42px}
-.morph-home .morph-completed-archive :is(.morph-completed-columns,.morph-completed-archive-row){display:grid;grid-template-columns:minmax(0,13fr) minmax(0,27fr) minmax(0,11fr) minmax(0,8fr) minmax(0,12fr) minmax(0,14.5fr) minmax(0,14.5fr);column-gap:8px;align-items:center;padding:0 8px;font-variant-numeric:tabular-nums;text-align:center}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list){display:flex;flex-direction:column;gap:0;padding:0 3px 4px;scroll-padding-top:42px}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) :is(.morph-completed-columns,.morph-completed-archive-row,.morph-completed-list-row){display:grid;column-gap:8px;align-items:center;padding:0 8px;font-variant-numeric:tabular-nums;text-align:center}
+.morph-home .morph-completed-archive :is(.morph-completed-columns,.morph-completed-archive-row){grid-template-columns:minmax(0,13fr) minmax(0,27fr) minmax(0,11fr) minmax(0,8fr) minmax(0,12fr) minmax(0,14.5fr) minmax(0,14.5fr)}
+.morph-home .morph-completed-picker-list :is(.morph-completed-columns,.morph-completed-list-row){grid-template-columns:minmax(0,13fr) minmax(0,45fr) minmax(0,14fr) minmax(0,19fr) minmax(0,9fr)}
 .morph-home .morph-completed-columns{flex:none;position:sticky;top:0;z-index:2;min-height:36px;background:var(--morph-background,#08090a);border-bottom:1px solid rgba(255,255,255,.2);color:var(--morph-text-secondary,#adb4bf);font-weight:500;font-size:clamp(10px,1.13vw,15px);line-height:1.12}
 .morph-home .morph-completed-columns>span:first-child{grid-column:span 2;text-align:left}
-.morph-home .morph-completed-archive .morph-completed-archive-row{height:clamp(56px,10.15vh,84px);min-height:0;flex:none;border:0;border-bottom:1px solid rgba(255,255,255,.11);border-radius:0;background:transparent!important;outline-offset:-2px;overflow:hidden}
-.morph-home .morph-completed-archive .morph-completed-archive-row:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){outline:2px solid var(--morph-accent)!important;background:var(--morph-surface,#161719)!important;border-radius:4px;box-shadow:none!important}
-.morph-home .morph-completed-archive .morph-completed-art{width:100%;height:auto;max-width:none;max-height:calc(100% - 12px);aspect-ratio:16/7;border-radius:4px;font-size:clamp(13px,1.6vw,22px)}
-.morph-home .morph-completed-archive .morph-completed-title{align-items:flex-start;justify-content:center;flex-direction:column;gap:4px;min-width:0;text-align:left}
-.morph-home .morph-completed-archive .morph-completed-title strong{max-width:100%;font-size:clamp(12px,1.34vw,19px);font-weight:600;line-height:1.17;flex:none;overflow-wrap:anywhere;-webkit-line-clamp:2}
-.morph-home .morph-completed-archive .morph-completed-title small{display:flex;align-items:center;gap:4px;font-size:clamp(10px,1.04vw,14px);line-height:1.12}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) :is(.morph-completed-archive-row,.morph-completed-list-row){height:clamp(56px,10.15vh,84px);min-height:0;flex:none;border:0;border-bottom:1px solid rgba(255,255,255,.11);border-radius:0;background:transparent!important;outline-offset:-2px;overflow:hidden}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) :is(.morph-completed-archive-row,.morph-completed-list-row):is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){outline:2px solid var(--morph-accent)!important;background:var(--morph-surface,#161719)!important;border-radius:4px;box-shadow:none!important}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) .morph-completed-art{width:100%;height:auto;max-width:none;max-height:calc(100% - 12px);aspect-ratio:16/7;border-radius:4px;font-size:clamp(13px,1.6vw,22px)}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) .morph-completed-title{align-items:flex-start;justify-content:center;flex-direction:column;gap:4px;min-width:0;text-align:left}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) .morph-completed-title strong{max-width:100%;font-size:clamp(12px,1.34vw,19px);font-weight:600;line-height:1.17;flex:none;overflow-wrap:anywhere;-webkit-line-clamp:2}
+.morph-home :is(.morph-completed-archive,.morph-completed-picker-list) .morph-completed-title small{display:flex;align-items:center;gap:4px;font-size:clamp(10px,1.04vw,14px);line-height:1.12}
 .morph-home .morph-completed-value{min-width:0;font-size:clamp(11px,1.27vw,17px);font-weight:400;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home .morph-completed-playtime{font-weight:600}
 .morph-home .morph-completed-date{display:flex;align-items:center;flex-direction:column;gap:2px;font-size:clamp(10px,1.12vw,15px)}
 .morph-home .morph-completed-date small{font-size:clamp(9px,.86vw,12px);color:var(--morph-text-secondary,#adb4bf);white-space:normal}
-.morph-home .morph-completed-page:not(.morph-completed-select-page) .morph-completed-letters{margin-top:36px;flex-basis:clamp(20px,2.2vw,32px)}
+.morph-home .morph-completed-page .morph-completed-letters{margin-top:36px;flex-basis:clamp(20px,2.2vw,32px)}
 @media(max-width:1000px){
  .morph-home .morph-completed-archive :is(.morph-completed-columns,.morph-completed-archive-row){column-gap:4px;padding-inline:4px;grid-template-columns:minmax(0,11fr) minmax(0,26fr) minmax(0,11fr) minmax(0,8fr) minmax(0,12fr) minmax(0,16fr) minmax(0,16fr)}
  .morph-home .morph-completed-date{font-size:10px}
 }
+
+.morph-home .morph-completed-select-page{gap:1vh}
+.morph-home .morph-completed-heading{flex:1;min-width:0}
+.morph-home .morph-completed-heading small{display:block;color:var(--morph-text-secondary,#adb4bf);font-size:clamp(11px,1.1vw,15px);line-height:1.2;margin-bottom:3px}
+.morph-home .morph-completed-select-page .morph-completed-picker-toolbar{flex-wrap:nowrap}
+.morph-home .morph-completed-segments .morph-completed-segment{position:relative;outline:none!important;border:0!important;border-bottom:var(--morph-line) solid transparent!important;box-shadow:none!important;background:transparent!important;color:var(--morph-text-secondary,#adb4bf);border-radius:0}
+.morph-home .morph-completed-picker-columns{background:var(--morph-surface,#161719)}
+.morph-home .morph-completed-picker-list .morph-completed-checkbox{justify-self:center;margin:0}
+.morph-home .morph-completed-picker-list .morph-completed-picker-status{color:var(--morph-text-secondary,#adb4bf)}
+@media(max-width:1000px){
+ .morph-home .morph-completed-picker-list :is(.morph-completed-columns,.morph-completed-list-row){column-gap:4px;padding-inline:4px}
+ .morph-home .morph-completed-select-page .morph-completed-button{padding-inline:7px}
+}
+@media(max-width:700px){.morph-home .morph-completed-select-page .morph-completed-picker-toolbar{flex-wrap:wrap}}
 
 /* Appearance editor: neutral chrome remains readable even when the preview uses custom colors. */
 .morph-home.morph-appearance-open .morph-rail{background:#08090a;color:#f7f8f8;border-right:1px solid #ffffff17}
