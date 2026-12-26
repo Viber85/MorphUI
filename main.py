@@ -415,7 +415,9 @@ class Plugin:
 
     async def save_appearance(self, appearance: dict):
         try:
-            keys = ("accent", "background", "surface", "primary", "secondary")
+            keys = ("accent", "background", "surface", "primary", "secondary", "cardOutline", "playOutline")
+            if isinstance(appearance, dict):
+                appearance = {**appearance, "cardOutline": appearance.get("cardOutline", ""), "playOutline": appearance.get("playOutline", "")}
             if isinstance(appearance, dict) and "menuFocus" not in appearance:
                 appearance = {**appearance, "menuFocus": "line"}
             if isinstance(appearance, dict) and ("cardGapX" in appearance or "cardGapY" in appearance):

@@ -45,7 +45,7 @@ export const HOME_CSS=`
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-carousel.morph-moving .morph-cover{transition:width 165ms cubic-bezier(.22,1,.36,1),height 165ms cubic-bezier(.22,1,.36,1)}
 }
-.morph-home .morph-cover:has(.morph-focused,:focus-visible){outline-color:white}
+.morph-home .morph-cover:has(.morph-focused,.gpfocus,:focus-visible){outline-color:var(--morph-card-outline,#fff)}
 .morph-home .morph-cover .morph-poster{position:absolute;inset:0;outline:none;border-radius:inherit}
 .morph-home .morph-transfer{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,.54);color:var(--morph-text-primary,white)}
 .morph-home .morph-fill{position:absolute;inset:0 auto 0 0;background:var(--morph-accent);opacity:.5}
@@ -159,7 +159,7 @@ export const HOME_CSS=`
 .morph-home .morph-grid-row{align-items:center}
 .morph-home .morph-control.morph-tile{flex-direction:column;background:none;overflow:visible;outline:none}
 .morph-home .morph-tile-art{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--morph-surface,#1a222e);width:100%;height:calc(var(--grid-step) - var(--grid-gap-y));border-radius:.85cqw}
-.morph-home .morph-tile:is(.morph-focused,:focus-visible) .morph-tile-art{outline:1px solid white;outline-offset:2px}
+.morph-home .morph-tile:is(.morph-focused,.gpfocus,:focus-visible) .morph-tile-art{outline:1px solid var(--morph-card-outline,#fff);outline-offset:2px}
 .morph-home .morph-tile-info{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:auto 0 0;padding:2.1cqw .48cqw .52cqw;background:linear-gradient(transparent,rgba(0,0,0,.78) 63%,rgba(0,0,0,.9));color:var(--morph-text-primary,white);pointer-events:none;font-size:min(.92cqw,1.6vh);line-height:1.2;white-space:nowrap}
 .morph-home .morph-tile-info span{display:flex;align-items:center;gap:.22cqw}
 .morph-home .morph-tile-info svg{font-size:1.16em}
@@ -675,13 +675,13 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover{flex:0 0 auto;width:var(--home-card-width);height:var(--home-card-height);border-radius:var(--morph-card-radius,1.3cqw)}
 .morph-home .morph-appearance-preview[data-preview-view="home"] .morph-appearance-preview-cover.chosen{width:var(--home-selected-width);height:var(--home-selected-height)}
 .morph-home .morph-appearance-preview[data-preview-view="home"]:not([data-preview-shape="default"]) .morph-appearance-preview-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
-.morph-home .morph-appearance-preview-cover.chosen{outline:2px solid var(--morph-accent);outline-offset:-2px}
+.morph-home .morph-appearance-preview-cover.chosen{outline:1px solid var(--morph-card-outline,#fff);outline-offset:1px}
 .morph-home .morph-appearance-preview-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .morph-home .morph-appearance-preview-cover span{position:absolute;bottom:0;left:0;right:0;background:#000a;color:#fff;padding:3px;font-size:clamp(9px,.8vw,12px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .morph-home .morph-appearance-preview-detail{background:var(--morph-surface,#161719);border-radius:4px;padding:8px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;flex:none}
 .morph-home .morph-appearance-preview-detail strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .morph-home .morph-appearance-preview-detail small{color:var(--morph-text-secondary,#a8adb5);grid-row:2}
-.morph-home .morph-appearance-preview-detail span{grid-row:1/3;grid-column:2;background:var(--morph-accent);color:var(--editor-accent-ink,#fff);padding:6px 12px;border-radius:4px}
+.morph-home .morph-appearance-preview-detail span{grid-row:1/3;grid-column:2;background:var(--morph-accent);color:var(--morph-text-primary,#fff);padding:6px 12px;border-radius:2.64vh;font-weight:700}
 .morph-home .morph-appearance-menus{border-top:1px solid var(--editor-border);padding-top:1.4vh}
 .morph-home .morph-appearance-menus p{margin:0 0 1.2vh;font-size:.9em;color:var(--editor-muted)}
 .morph-home .morph-appearance-menu-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -703,4 +703,25 @@ export const HOME_CSS=`
 .morph-home .morph-appearance-hints b{border:1px solid var(--editor-muted);border-radius:50%;width:1.5em;height:1.5em;display:grid;place-items:center;color:var(--editor-text)}
 @media(max-width:1100px){.morph-home .morph-appearance-color-word{display:none}.morph-home .morph-appearance-swatches{gap:3px}.morph-home .morph-appearance-page .morph-appearance-custom{min-width:0}.morph-home .morph-appearance-custom-sample{display:none}.morph-home .morph-appearance-color-row>span{font-size:.9em}.morph-home .morph-appearance-shape-row>div{flex-basis:75%}}
 @media(max-height:650px){.morph-home .morph-appearance-page{gap:6px}.morph-home .morph-appearance-page h2{margin-bottom:4px}.morph-home .morph-appearance-shape-icon{transform:scale(.8)}.morph-home .morph-appearance-page .morph-appearance-shape{gap:2px}.morph-home .morph-appearance-color-row,.morph-home .morph-appearance-step-row{padding:2px 0}.morph-home .morph-appearance-preview{min-height:180px}}
+
+/* Same theme variables for actual focused cards / Play and the preview samples. */
+.morph-home .morph-actions .morph-primary:is(.morph-focused,.gpfocus,:focus-visible),
+.morph-home .morph-appearance-preview-detail .morph-preview-play{outline:1px solid var(--morph-play-outline,#fff);outline-offset:2px}
+.morph-home .morph-appearance-preview-detail .morph-preview-play{background:var(--morph-accent);color:var(--morph-text-primary,#fff)}
+.morph-home .morph-appearance-right{position:sticky;top:0}
+.morph-home .morph-color-picker-layer{position:absolute;inset:0;z-index:10;background:#000a;display:grid;place-items:center;touch-action:none}
+.morph-home .morph-color-picker{width:min(560px,90%);max-height:96%;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:18px;background:var(--editor-surface);border:1px solid var(--editor-border);border-radius:8px}
+.morph-home .morph-color-picker-label{display:flex;justify-content:space-between;align-items:center;font-weight:600;gap:8px}
+.morph-home .morph-color-picker-label small{color:var(--editor-muted);font-weight:400}
+.morph-home .morph-color-picker-field{padding:3px;width:100%;touch-action:none}
+.morph-home .morph-appearance-page .morph-color-picker-field.editing{outline:2px solid var(--morph-accent)!important}
+.morph-home .morph-color-picker-sv,.morph-home .morph-color-picker-hue{position:relative;width:100%;border-radius:3px}
+.morph-home .morph-color-picker-sv{height:clamp(100px,24vh,180px)}
+.morph-home .morph-color-picker-hue{height:24px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.morph-home .morph-color-picker-sv span,.morph-home .morph-color-picker-hue span{position:absolute;border:2px solid white;box-shadow:0 0 0 1px #000;pointer-events:none}
+.morph-home .morph-color-picker-sv span{width:15px;height:15px;border-radius:50%;transform:translate(-50%,-50%)}
+.morph-home .morph-color-picker-hue span{top:0;height:100%;width:7px;transform:translateX(-50%);border-radius:2px}
+.morph-home .morph-color-picker-value{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.morph-home .morph-color-picker-value span{width:30px;height:24px;border:1px solid #ffffff55;border-radius:3px}
+.morph-home .morph-color-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 `;

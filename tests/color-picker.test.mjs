@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {pickerMove,pickerStep,pickerPointer,hexToHSV,hsvToHex} from "../src/colorPickerCore.ts";
+import {geometrySliders,sliderAt,sliderStep} from "../src/appearanceNavigation.ts";
+import {HOME_CSS} from "../src/homeStyle.ts";
+import {readFileSync} from "node:fs";
+test("picker focus: enter/exit adjustment, hue, Done and Cancel",()=>{
+ assert.equal(pickerMove(80,"down",false),81);
+ assert.equal(pickerMove(80,"down",true),null);
+ assert.equal(pickerMove(81,"up",false),80);
+ assert.equal(pickerMove(81,"down",false),82);
+ assert.equal(pickerMove(82,"right",false),83);
+ assert.equal(pickerMove(83,"up",false),81);
+});
+test("HSV direction adjusts both axes and wraps hue",()=>{
+ const hsv={h:359,s:.5,v:.5};
+ assert.equal(pickerStep(hsv,81,"right").h,2);
+ assert.equal(pickerStep(hsv,80,"right").s,.52);
+ assert.equal(pickerStep(hsv,80,"up").v,.52);
+ assert.equal(pickerStep({h:0,s:0,v:1},80,"left").s,0);
+ assert.equal(pickerStep({h:0,s:0,v:1},80,"up").v,1);
+ assert.deepEqual(pickerPointer(hsv,80,2,-1),{h:359,s:1,v:1});
+ assert.equal(hsvToHex(hexToHSV("#e52561")),"#e52561");
+});
+test("all geometry sliders accept direction and touch without overflow",()=>{
+ for(const [, ,min,max,step] of geometrySliders){
+  assert.equal(sliderStep(min,min,max,step,"left"),min);
+  assert.equal(sliderStep(min,min,max,step,"right"),min+step);
+  assert.equal(sliderStep(max,min,max,step,"right"),max);
+  assert.equal(sliderAt(-1,min,max,step),min);
+  assert.equal(sliderAt(2,min,max,step),max);
+ }
+});
+test("preview and real UI share the configured outline and Play ink",()=>{
+ assert.match(HOME_CSS,/morph-cover:has\([^}]+outline-color:var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-tile-art\{outline:1px solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-appearance-preview-cover\.chosen\{outline:1px solid var\(--morph-card-outline,#fff\)/);
+ assert.match(HOME_CSS,/morph-primary\{[^}]+color:var\(--morph-text-primary,#fff\)/);
+ assert.match(HOME_CSS,/morph-preview-play\{background:var\(--morph-accent\);color:var\(--morph-text-primary,#fff\)/);
+ assert.match(HOME_CSS,/morph-primary:is\([^}]+morph-preview-play\{outline:1px solid var\(--morph-play-outline,#fff\)/);
+ const home=readFileSync("src/Home.tsx","utf8");
+ assert.ok(home.includes('appearanceInput.current?.move'));
+ assert.ok(home.includes('appearanceInput.current?.pointer'));
+ assert.ok(home.includes('appearanceInput.current?.cancel'));
+});

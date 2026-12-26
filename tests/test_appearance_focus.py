@@ -26,3 +26,18 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
             result = await plugin.save_appearance({**old, "menuFocus": "other"})
             self.assertFalse(result["ok"])
             self.assertEqual((await plugin.get_appearance())["appearance"]["menuFocus"], "line")
+
+    async def test_outline_colors_are_independent_and_legacy_safe(self):
+        old = dict(accent="#e52561", background="", surface="", primary="", secondary="",
+                   cardSize=100, cardRadius=-1, cardGap=100, cardShape="default")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            legacy = await plugin.save_appearance(old)
+            self.assertTrue(legacy["ok"])
+            self.assertEqual(legacy["appearance"]["cardOutline"], "")
+            self.assertEqual(legacy["appearance"]["playOutline"], "")
+            saved = await plugin.save_appearance({**old, "cardOutline": "#102030", "playOutline": "#fedcba"})
+            self.assertTrue(saved["ok"])
+            self.assertEqual((await plugin.get_appearance())["appearance"]["cardOutline"], "#102030")
+            self.assertEqual((await plugin.get_appearance())["appearance"]["playOutline"], "#fedcba")
+            self.assertFalse((await plugin.save_appearance({**old, "cardOutline": "red"}))["ok"])

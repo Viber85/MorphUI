@@ -43,3 +43,10 @@ test("appearance is full screen rather than embedded in a Steam confirm dialog",
  assert.ok(panel.includes('cardGapY'));
  assert.ok(panel.includes('if(cancel)setDraft'));
 });
+
+test("outline rows are connected to the geometry controls",()=>{
+ const move=(index,d)=>appearanceMove({zone:"appearance",index},d);
+ assert.deepEqual(move(38,"down"),{zone:"appearance",index:70});
+ assert.deepEqual(move(70,"down"),{zone:"appearance",index:78});
+ assert.deepEqual(move(78,"down"),{zone:"appearance",index:43});
+});
