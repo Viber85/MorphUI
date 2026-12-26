@@ -1,0 +1,52 @@
+import type {CSSProperties} from "react";
+
+export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string};
+export type GlobalAppearance=Colors&{menuFocus:"line"|"full"};
+export type LayoutAppearance={cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number};
+export type Appearance=GlobalAppearance&LayoutAppearance;
+export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
+export const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline"];
+const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
+export function normalizeAppearance(raw:unknown):Appearance{
+ const result={...defaults};
+ if(raw&&typeof raw==="object"){
+ const r=raw as Record<string,unknown>;
+ for(const key of keys){if(valid(r[key]))result[key]=r[key];}
+ for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
+ for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
+ if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
+ if(r.menuFocus==="full")result.menuFocus="full";
+ }
+ return result;
+}
+export function globalAppearanceStyle(a:GlobalAppearance):Record<string,string>{
+ const css:Record<string,string>={};
+ if(a.accent)css["--morph-accent"]=a.accent;
+ if(a.background){css["--morph-background"]=a.background;css["--morph-rail-background"]=a.background;css["--morph-library-scrim"]=a.background+"d6";}
+ if(a.surface){css["--morph-surface"]=a.surface;css["--morph-detail-surface"]=a.surface+"b0";}
+ if(a.primary)css["--morph-text-primary"]=a.primary;
+ if(a.secondary)css["--morph-text-secondary"]=a.secondary;
+ if(a.cardOutline)css["--morph-card-outline"]=a.cardOutline;
+ if(a.playOutline)css["--morph-play-outline"]=a.playOutline;
+ return css;
+}
+export function layoutAppearanceStyle(a:LayoutAppearance):Record<string,string>{
+ const css:Record<string,string>={};
+ css["--morph-card-outline-width"]=a.cardOutlineWidth+"px";
+ css["--morph-play-outline-width"]=a.playOutlineWidth+"px";
+ css["--morph-card-scale"]=String(a.cardSize/100);
+ css["--morph-card-gap-scale"]=String(a.cardGapX/100);
+ css["--morph-card-gap-x"]=String(a.cardGapX/100);
+ css["--morph-card-gap-y"]=String(a.cardGapY/100);
+ if(a.cardRadius>=0)css["--morph-card-radius"]=a.cardRadius+"px";
+ if(a.cardShape!=="default"){css["--morph-card-aspect"]=a.cardShape==="poster"?"0.6667":a.cardShape==="square"?"1":"1.7778";}
+ return css;
+}
+export function appearanceStyle(a:Appearance):CSSProperties{
+ const {global,geometry}=splitAppearance(a);
+ return {...globalAppearanceStyle(global),...layoutAppearanceStyle(geometry)} as CSSProperties;
+}
+export function splitAppearance(a:Appearance):{global:GlobalAppearance;geometry:LayoutAppearance}{
+ const {accent,background,surface,primary,secondary,cardOutline,playOutline,menuFocus,...geometry}=a;
+ return {global:{accent,background,surface,primary,secondary,cardOutline,playOutline,menuFocus},geometry};
+}

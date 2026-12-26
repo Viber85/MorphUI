@@ -39,8 +39,8 @@ test("appearance is full screen rather than embedded in a Steam confirm dialog",
  assert.ok(panel.includes('store.setPreview(null)'));
  assert.ok(panel.includes('if(ok)setMessage("Changes saved")'));
  assert.ok(!panel.includes('if(ok)onClose()'));
- assert.ok(panel.includes('cardGapX'));
- assert.ok(panel.includes('cardGapY'));
+ assert.ok(readFileSync('src/appearanceCore.ts','utf8').includes('cardGapX'));
+ assert.ok(readFileSync('src/appearanceCore.ts','utf8').includes('cardGapY'));
  assert.ok(panel.includes('if(cancel)setDraft'));
 });
 

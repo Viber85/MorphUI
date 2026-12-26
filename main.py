@@ -449,21 +449,47 @@ class Plugin:
         except (OSError, ValueError, RuntimeError) as e:
             return {"ok": False, "reason": str(e)[:120]}
 
-    async def get_appearance(self):
+    _appearance_geometry = {"cardSize": 100, "cardRadius": -1, "cardGap": 100,
+                            "cardGapX": 100, "cardGapY": 100, "cardShape": "default",
+                            "cardOutlineWidth": 1, "playOutlineWidth": 1}
+
+    @staticmethod
+    def _appearance_layout_id(layout_id):
+        if not isinstance(layout_id, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,39}", layout_id):
+            raise ValueError("Invalid appearance layout")
+        return layout_id
+
+    @staticmethod
+    def _read_appearance_file(path):
         try:
+            data = json.loads(path.read_text())
+        except FileNotFoundError:
+            data = {}
+        if not isinstance(data, dict):
+            raise ValueError("Invalid appearance")
+        profiles = data.pop("layoutGeometry", {})
+        if not isinstance(profiles, dict):
+            raise ValueError("Invalid layout appearance")
+        return data, profiles
+
+    async def get_appearance(self, layout_id: str = "classic"):
+        try:
+            layout_id = self._appearance_layout_id(layout_id)
             path = settings_path().parent / "appearance.json"
-            try:
-                data = json.loads(path.read_text())
-            except FileNotFoundError:
-                data = {}
-            if not isinstance(data, dict):
-                raise ValueError("Invalid appearance")
+            data, profiles = self._read_appearance_file(path)
+            if layout_id != "classic":
+                geometry = profiles.get(layout_id, {})
+                if not isinstance(geometry, dict):
+                    raise ValueError("Invalid layout appearance")
+                data = {**data, **self._appearance_geometry,
+                        **{k: v for k, v in geometry.items() if k in self._appearance_geometry}}
             return {"ok": True, "appearance": data}
         except (OSError, ValueError, RuntimeError) as e:
             return {"ok": False, "reason": str(e)[:120]}
 
-    async def save_appearance(self, appearance: dict):
+    async def save_appearance(self, appearance: dict, layout_id: str = "classic"):
         try:
+            layout_id = self._appearance_layout_id(layout_id)
             keys = ("accent", "background", "surface", "primary", "secondary", "cardOutline", "playOutline")
             if isinstance(appearance, dict):
                 appearance = {**appearance, "cardOutline": appearance.get("cardOutline", ""), "playOutline": appearance.get("playOutline", ""),
@@ -477,11 +503,24 @@ class Plugin:
             if not isinstance(appearance, dict) or set(appearance) - {"cardGapX", "cardGapY"} != set(keys) | {"cardSize", "cardRadius", "cardGap", "cardShape", "menuFocus", "cardOutlineWidth", "playOutlineWidth"} or any(not isinstance(appearance[k], str) or (appearance[k] != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", appearance[k])) for k in keys) or any(type(appearance[k]) is not int or not lo <= appearance[k] <= hi for k, lo, hi in (("cardSize", 80, 120), ("cardRadius", -1, 20), ("cardOutlineWidth", 0, 6), ("playOutlineWidth", 0, 6), ("cardGap", 50, 150))) or appearance["cardShape"] not in ("default", "poster", "square", "wide") or appearance["menuFocus"] not in ("line", "full"):
                 raise ValueError("Invalid appearance")
             path = settings_path().parent / "appearance.json"
+            previous, profiles = self._read_appearance_file(path)
+            if layout_id == "classic":
+                data = dict(appearance)
+            else:
+                geometry = {k: v for k, v in appearance.items() if k in self._appearance_geometry}
+                if "cardGapX" not in geometry:
+                    geometry["cardGapX"] = geometry["cardGap"]
+                if "cardGapY" not in geometry:
+                    geometry["cardGapY"] = geometry["cardGap"]
+                profiles[layout_id] = geometry
+                data = {**previous, **{k: v for k, v in appearance.items() if k not in self._appearance_geometry}}
+            if profiles:
+                data["layoutGeometry"] = profiles
             path.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".appearance-")
             try:
                 with os.fdopen(fd, "w") as stream:
-                    json.dump(appearance, stream)
+                    json.dump(data, stream)
                 os.replace(tmp, path)
             finally:
                 if os.path.exists(tmp):

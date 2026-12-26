@@ -1,4 +1,4 @@
-# Home layout architecture (phase 3, v0.2.32)
+# Home layout architecture (phase 4, v0.2.33)
 
 The current Classic Home stays the default. The release intentionally does not introduce another layout, change the existing appearance, migrate settings, or change the Steam routes.
 
@@ -30,3 +30,9 @@ Next: separate layout-specific style/preview geometry from shared appearance tok
 ## Regression checks
 
 Run `npm test`, `npm run typecheck`, `npm run build` and `python -m unittest discover -s tests -v`. Verify gamepad and touch focus, Steam/foreign-provider launch and transfers, Appearance preview and real UI, Library detail/carousel switching, Activity and Completed Games on actual handheld hardware before treating a refactor as fully verified.
+
+## Appearance and preview
+
+`src/appearanceCore.ts` separates global colors/menu focus from layout geometry (card size, shape, spacing, radius and outline widths). Both live and preview use the same style function. Classic preview is registered with its view and navigation in the layout registry; it retains the existing miniature and control IDs, not a second interactive Home controller. CSS cascade is unchanged.
+
+Classic retains the existing flat appearance.json settings, including legacy cardGap fallback; no destructive migration is required. The optional layoutGeometry map stores geometry for additional validated layout IDs. A layout save updates shared colors/menu focus without overwriting other geometry. Existing get/save calls without an ID still address Classic. No alternate layout is selectable yet; introducing one requires wiring the selected ID, separate Library geometry and its preview, and testing on hardware.

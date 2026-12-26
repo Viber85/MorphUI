@@ -68,7 +68,7 @@ test("outline widths are 0 to 6 pixels and independent, matching preview styles"
   assert.equal(sliderAt(1,min,max,step),6);
   assert.equal(sliderStep(1,min,max,step,"left"),0);
  }
- const panel=readFileSync("src/appearance.tsx","utf8");
+ const panel=readFileSync("src/appearanceCore.ts","utf8");
  assert.ok(panel.includes('css["--morph-card-outline-width"]=a.cardOutlineWidth+"px"'));
  assert.ok(panel.includes('css["--morph-play-outline-width"]=a.playOutlineWidth+"px"'));
 });

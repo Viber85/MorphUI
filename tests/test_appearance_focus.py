@@ -58,3 +58,30 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse((await plugin.save_appearance({**old, "cardOutlineWidth": bad}))["ok"])
                 self.assertFalse((await plugin.save_appearance({**old, "playOutlineWidth": bad}))["ok"])
             self.assertEqual((await plugin.get_appearance())["appearance"]["playOutlineWidth"], 6)
+
+    async def test_layout_geometry_isolated_and_global_colors_shared(self):
+        old = dict(accent="#e52561", background="", surface="", primary="", secondary="",
+                   cardSize=110, cardRadius=7, cardGap=85, cardShape="poster")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            path = Path(folder) / "appearance.json"
+            path.write_text(json.dumps(old))
+            self.assertEqual((await plugin.get_appearance())["appearance"], old)
+            before = (await plugin.get_appearance("compact"))["appearance"]
+            self.assertEqual((before["cardSize"], before["accent"]), (100, "#e52561"))
+            saved = await plugin.save_appearance({**old, "accent": "#ff8800", "cardSize": 80,
+                                                   "cardGapX": 0, "cardGapY": 150, "cardShape": "wide"}, "compact")
+            self.assertTrue(saved["ok"])
+            classic = (await plugin.get_appearance())["appearance"]
+            compact = (await plugin.get_appearance("compact"))["appearance"]
+            self.assertEqual((classic["accent"], compact["accent"]), ("#ff8800", "#ff8800"))
+            self.assertEqual((classic["cardSize"], classic["cardShape"], classic["cardGap"]), (110, "poster", 85))
+            self.assertEqual((compact["cardSize"], compact["cardShape"], compact["cardGapX"], compact["cardGapY"]), (80, "wide", 0, 150))
+            self.assertTrue((await plugin.save_appearance({**old, "accent": "#123456", "cardSize": 120}))["ok"])
+            compact = (await Plugin().get_appearance("compact"))["appearance"]
+            self.assertEqual((compact["cardSize"], compact["accent"]), (80, "#123456"))
+            self.assertEqual(json.loads(path.read_text())["layoutGeometry"]["compact"]["cardGapX"], 0)
+            for invalid in ("../oops", "bad/id", "", 4):
+                self.assertFalse((await plugin.save_appearance(old, invalid))["ok"])
+                self.assertFalse((await plugin.get_appearance(invalid))["ok"])
+            self.assertEqual((await plugin.get_appearance())["appearance"]["cardSize"], 120)

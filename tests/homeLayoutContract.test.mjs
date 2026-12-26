@@ -6,7 +6,7 @@ const read=path=>readFileSync(new URL("../src/"+path,import.meta.url),"utf8");
 
 test("Classic presentation is registered as the default and is used by the non-grid host",()=>{
  const registry=read("layouts/homeLayoutRegistry.ts"),home=read("Home.tsx");
- assert.match(registry,/classicLayout=\{view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry\}/);
+ assert.match(registry,/classicLayout=\{view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview\}/);
  assert.match(registry,/const layouts=\{classic:classicLayout\}/);
  assert.match(registry,/DEFAULT_HOME_LAYOUT:HomeLayoutId="classic"/);
  assert.match(registry,/hasOwnProperty.call\(layouts,id\)/);

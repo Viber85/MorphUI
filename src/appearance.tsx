@@ -2,7 +2,7 @@ import {useEffect,useState,useRef,type CSSProperties,type ReactNode,type Mutable
 import {callable} from "@decky/api";
 import {showModal} from "@decky/ui";
 import {HexInputDialog} from "./HexInputDialog";
-import {FiHome,FiSettings,FiDownload,FiCheck} from "react-icons/fi";
+import {FiHome,FiCheck} from "react-icons/fi";
 import {LuLibrary} from "react-icons/lu";
 import type {Point,Direction} from "./navigation";
 import type {LibraryGame} from "./steam";
@@ -11,53 +11,23 @@ import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColo
 import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
-export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string};
-export type Appearance=Colors&{cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number;menuFocus:"line"|"full"};
-export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
-const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline"];
-const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
-export function normalizeAppearance(raw:unknown):Appearance{
- const result={...defaults};
- if(raw&&typeof raw==="object"){
- const r=raw as Record<string,unknown>;
- for(const key of keys){if(valid(r[key]))result[key]=r[key];}
- for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
- for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
- if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
- if(r.menuFocus==="full")result.menuFocus="full";
- }
- return result;
-}
-export function appearanceStyle(a:Appearance):CSSProperties{
- const css:Record<string,string>={};
- if(a.accent)css["--morph-accent"]=a.accent;
- if(a.background){css["--morph-background"]=a.background;css["--morph-rail-background"]=a.background;css["--morph-library-scrim"]=a.background+"d6";}
- if(a.surface){css["--morph-surface"]=a.surface;css["--morph-detail-surface"]=a.surface+"b0";}
- if(a.primary)css["--morph-text-primary"]=a.primary;
- if(a.secondary)css["--morph-text-secondary"]=a.secondary;
- if(a.cardOutline)css["--morph-card-outline"]=a.cardOutline;
- if(a.playOutline)css["--morph-play-outline"]=a.playOutline;
- css["--morph-card-outline-width"]=a.cardOutlineWidth+"px";
- css["--morph-play-outline-width"]=a.playOutlineWidth+"px";
- css["--morph-card-scale"]=String(a.cardSize/100);
- css["--morph-card-gap-scale"]=String(a.cardGapX/100);
- css["--morph-card-gap-x"]=String(a.cardGapX/100);
- css["--morph-card-gap-y"]=String(a.cardGapY/100);
- if(a.cardRadius>=0)css["--morph-card-radius"]=a.cardRadius+"px";
- if(a.cardShape!=="default"){css["--morph-card-aspect"]=a.cardShape==="poster"?"0.6667":a.cardShape==="square"?"1":"1.7778";}
- return css as CSSProperties;
-}
-const load=callable<[],{ok:boolean;appearance?:Appearance;reason?:string}>("get_appearance");
-const save=callable<[Appearance],{ok:boolean;appearance?:Appearance;reason?:string}>("save_appearance");
-export function useAppearance(){
+import {defaults,keys,normalizeAppearance,type Appearance,type Colors} from "./appearanceCore";
+export {appearanceStyle,normalizeAppearance,defaults} from "./appearanceCore";
+export type {Appearance,Colors} from "./appearanceCore";
+import type {AppearancePreviewProps} from "./layouts/appearancePreviewTypes";
+import type {ComponentType} from "react";
+
+const load=callable<[string],{ok:boolean;appearance?:Appearance;reason?:string}>("get_appearance");
+const save=callable<[Appearance,string],{ok:boolean;appearance?:Appearance;reason?:string}>("save_appearance");
+export function useAppearance(layoutId="classic"){
  const [preview,setPreview]=useState<Appearance|null>(null);
  const [value,setValue]=useState(defaults),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const lock=useRef(false);
- useEffect(()=>{let live=true;void load().then(r=>{if(!live)return;if(!r.ok)throw Error(r.reason||"Appearance unavailable");setValue(normalizeAppearance(r.appearance));setReady(true);}).catch(e=>{if(live)setError(String(e));});return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void load(layoutId).then(r=>{if(!live)return;if(!r.ok)throw Error(r.reason||"Appearance unavailable");setValue(normalizeAppearance(r.appearance));setReady(true);}).catch(e=>{if(live)setError(String(e));});return()=>{live=false;};},[]);
  const apply=async(next:Appearance)=>{
   if(!ready||lock.current)return false;
   lock.current=true;setBusy(true);setError("");
-  try{const r=await save(normalizeAppearance(next));if(!r.ok)throw Error(r.reason||"Unable to save appearance");setValue(normalizeAppearance(r.appearance));return true;}catch(e){setError(String(e));return false;}finally{lock.current=false;setBusy(false);}
+  try{const r=await save(normalizeAppearance(next),layoutId);if(!r.ok)throw Error(r.reason||"Unable to save appearance");setValue(normalizeAppearance(r.appearance));return true;}catch(e){setError(String(e));return false;}finally{lock.current=false;setBusy(false);}
  };
  return {value,preview,setPreview,ready,busy,error,apply};
 }
@@ -79,7 +49,7 @@ type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
 export type AppearanceInput={nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
-export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef}:{store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
+export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview}:{Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
  const [message,setMessage]=useState("");
@@ -193,9 +163,6 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   cancel:()=>closePicker(true)
  };
  useEffect(()=>()=>{pickerRevision.current++;inputRef.current=null;onPicker(false);},[]);
- const aspect=draft.cardShape==="square"?1:draft.cardShape==="wide"?16/9:2/3;
- const previewGames=games.slice(0,view==="library"?14:7);
- const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap-x":String(draft.cardGapX/100),"--preview-gap-y":String(draft.cardGapY/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
  return <section ref={panelRef} className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
   <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
@@ -209,15 +176,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     {geometrySliders.map(([key,label,min,max,delta,index])=><div className="morph-appearance-slider-row" key={key}><div><span>{label}</span><strong>{draft[key]<0?"Default":(key==="cardOutlineWidth"||key==="playOutlineWidth")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div>)}</section>
    </div>
    <div className="morph-appearance-right">
-    <section className="morph-appearance-preview-section"><h2>Classic <small>· Live preview</small></h2>
-     <div className="morph-appearance-preview" style={previewStyle} data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
-      <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home",view==="home"?"chosen":"")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library",view==="library"?"chosen":"")}</div>
-      <div className="morph-appearance-preview-body"><div className="morph-appearance-mini-rail"><span className={view==="home"?"chosen":""}><FiHome/></span><span className={view==="library"?"chosen":""}><LuLibrary/></span><span><FiDownload/></span><span><FiSettings/></span></div>
-       <div className="morph-appearance-preview-content">{view==="library"&&<div className="morph-appearance-preview-caption">Library <small>{games.length} games</small></div>}<div className="morph-appearance-preview-grid">{previewGames.map((g,i)=><div key={g.id+":"+i} className={"morph-appearance-preview-cover"+(i===0?" chosen":"")}>{art(g)}<span>{g.title}</span></div>)}{!previewGames.length&&<p>No games available for preview.</p>}</div>
-       {view==="home"&&previewGames[0]&&<div className="morph-appearance-preview-detail"><strong>{previewGames[0].title}</strong><small>{previewGames[0].provider==="gog"?"GOG":previewGames[0].provider==="epic"?"Epic":previewGames[0].nonSteam?"Non-Steam":"Steam"}</small><span className="morph-preview-play">Play</span></div>}</div>
-      </div>
-     </div>
-    </section>
+    <Preview draft={draft} games={games} art={art} view={view} setView={setView} button={button}/>
     <section className="morph-appearance-menus"><h2>Menus</h2><p>Menu focus style for top tabs and left navigation.</p><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div></section>
    </div>
   </div>
