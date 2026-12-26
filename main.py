@@ -400,6 +400,55 @@ class Plugin:
             if sleeper: sleeper.stdin.close()
 
 
+    def _read_saved_colors(self):
+        path = settings_path().parent / "saved-colors.json"
+        try:
+            colors = json.loads(path.read_text())
+        except FileNotFoundError:
+            return []
+        if not isinstance(colors, list) or len(colors) > 12 or any(
+            not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+            for color in colors
+        ):
+            raise ValueError("Invalid saved color palette")
+        return list(dict.fromkeys(color.lower() for color in colors))
+
+    async def get_saved_colors(self):
+        try:
+            return {"ok": True, "colors": self._read_saved_colors()}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
+    async def update_saved_color(self, action: str, color: str):
+        try:
+            if action not in ("add", "remove") or not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                raise ValueError("Invalid saved color")
+            colors = self._read_saved_colors()
+            color = color.lower()
+            if action == "add":
+                if color in colors:
+                    return {"ok": True, "colors": colors}
+                if len(colors) >= 12:
+                    raise ValueError("Palette is full (12 colors)")
+                colors.append(color)
+            elif color in colors:
+                colors.remove(color)
+            else:
+                return {"ok": True, "colors": colors}
+            path = settings_path().parent / "saved-colors.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".saved-colors-")
+            try:
+                with os.fdopen(fd, "w") as stream:
+                    json.dump(colors, stream)
+                os.replace(tmp, path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            return {"ok": True, "colors": colors}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
     async def get_appearance(self):
         try:
             path = settings_path().parent / "appearance.json"

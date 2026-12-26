@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {pickerMove,pickerStep,pickerPointer,hexToHSV,hsvToHex} from "../src/colorPickerCore.ts";
+import {pickerMove,pickerStep,pickerPointer,hexToHSV,hsvToHex,normalizeSavedColors,savedColorIndex} from "../src/colorPickerCore.ts";
 import {geometrySliders,sliderAt,sliderStep} from "../src/appearanceNavigation.ts";
 import {HOME_CSS} from "../src/homeStyle.ts";
 import {readFileSync} from "node:fs";
@@ -8,9 +8,9 @@ test("picker focus: enter/exit adjustment, hue, Done and Cancel",()=>{
  assert.equal(pickerMove(80,"down",false),81);
  assert.equal(pickerMove(80,"down",true),null);
  assert.equal(pickerMove(81,"up",false),80);
- assert.equal(pickerMove(81,"down",false),82);
+ assert.equal(pickerMove(81,"down",false),84);
  assert.equal(pickerMove(82,"right",false),83);
- assert.equal(pickerMove(83,"up",false),81);
+ assert.equal(pickerMove(83,"up",false),86);
 });
 test("HSV direction adjusts both axes and wraps hue",()=>{
  const hsv={h:359,s:.5,v:.5};
@@ -42,4 +42,20 @@ test("preview and real UI share the configured outline and Play ink",()=>{
  assert.ok(home.includes('appearanceInput.current?.move'));
  assert.ok(home.includes('appearanceInput.current?.pointer'));
  assert.ok(home.includes('appearanceInput.current?.cancel'));
+});
+
+test("every picker control is reachable for 0 to 12 saved colors",()=>{
+ for(let count=0;count<=12;count++){
+  const allowed=[80,81,84,85,86,82,83,...Array.from({length:count},(_,i)=>savedColorIndex(i))];
+  const seen=new Set(),queue=[80];
+  while(queue.length){const index=queue.shift();if(seen.has(index))continue;seen.add(index);for(const d of ["up","down","left","right"]){const next=pickerMove(index,d,false,count);if(next!==null){assert.ok(allowed.includes(next));queue.push(next);}}}
+  assert.deepEqual(allowed.filter(i=>!seen.has(i)),[]);
+ }
+ assert.equal(pickerMove(87,"right",false,12,true),88);
+ assert.equal(pickerMove(88,"left",false,12,true),87);
+ assert.equal(pickerMove(88,"down",false,12,true),null);
+});
+test("palette validates, deduplicates case-insensitively and caps at 12",()=>{
+ assert.deepEqual(normalizeSavedColors(["#AABBCC","bad","#aabbcc",null,"#123456"]),["#aabbcc","#123456"]);
+ assert.equal(normalizeSavedColors(Array.from({length:20},(_,i)=>"#"+i.toString(16).padStart(6,"0"))).length,12);
 });

@@ -21,10 +21,26 @@ export function pickerStep(value:HSV,index:number,d:Direction):HSV{
 export function pickerPointer(value:HSV,index:number,x:number,y:number):HSV{
  return index===80?{...value,s:clamp(x),v:1-clamp(y)}:{...value,h:Math.min(359.99,clamp(x)*360)};
 }
-export function pickerMove(index:number,d:Direction,editing:boolean):number|null{
- if(index===80)return !editing&&d==="down"?81:null;
- if(index===81)return d==="up"?80:d==="down"?82:null;
- if(index===82)return d==="up"?81:d==="right"?83:null;
- if(index===83)return d==="up"?81:d==="left"?82:null;
- return 80;
+export const MAX_SAVED_COLORS=12;
+export const savedColorIndex=(i:number)=>90+i;
+export const savedColorOffset=(index:number)=>index-90;
+export function normalizeSavedColors(value:unknown):string[]{
+ if(!Array.isArray(value))return [];
+ return [...new Set(value.filter((v):v is string=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)).map(v=>v.toLowerCase()))].slice(0,MAX_SAVED_COLORS);
+}
+export function pickerMove(index:number,d:Direction,editing:boolean,savedCount=0,confirming=false):number|null{
+ if(confirming){
+  if(index===87)return d==="right"?88:null;
+  if(index===88)return d==="left"?87:null;
+  return 88;
+ }
+ if(index===80&&editing)return null;
+ const colors=Array.from({length:Math.min(MAX_SAVED_COLORS,Math.max(0,savedCount))},(_,i)=>savedColorIndex(i));
+ const rows=[[80],[81],[84,85,86],...(colors.length?[colors]:[]),[82,83]];
+ const rowIndex=rows.findIndex(row=>row.includes(index));
+ if(rowIndex<0)return 80;
+ const row=rows[rowIndex],col=row.indexOf(index);
+ if(d==="left"||d==="right")return row[col+(d==="left"?-1:1)]??null;
+ const next=rows[rowIndex+(d==="up"?-1:1)];
+ return next?next[Math.round(col/Math.max(1,row.length-1)*(next.length-1))]:null;
 }

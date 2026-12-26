@@ -716,7 +716,7 @@ export const HOME_CSS=`
 .morph-home .morph-color-picker-field{padding:3px;width:100%;touch-action:none}
 .morph-home .morph-appearance-page .morph-color-picker-field.editing{outline:2px solid var(--morph-accent)!important}
 .morph-home .morph-color-picker-sv,.morph-home .morph-color-picker-hue{position:relative;width:100%;border-radius:3px}
-.morph-home .morph-color-picker-sv{height:clamp(100px,24vh,180px)}
+.morph-home .morph-color-picker-sv{height:clamp(75px,18vh,136px)}
 .morph-home .morph-color-picker-hue{height:24px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 .morph-home .morph-color-picker-sv span,.morph-home .morph-color-picker-hue span{position:absolute;border:2px solid white;box-shadow:0 0 0 1px #000;pointer-events:none}
 .morph-home .morph-color-picker-sv span{width:15px;height:15px;border-radius:50%;transform:translate(-50%,-50%)}
@@ -724,4 +724,17 @@ export const HOME_CSS=`
 .morph-home .morph-color-picker-value{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .morph-home .morph-color-picker-value span{width:30px;height:24px;border:1px solid #ffffff55;border-radius:3px}
 .morph-home .morph-color-picker-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.morph-home .morph-color-picker{width:min(610px,94%);gap:clamp(4px,1vh,8px);padding:clamp(10px,2vh,18px)}
+.morph-home .morph-color-picker h2{margin:0}
+.morph-home .morph-color-picker-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.morph-home .morph-color-picker-tools .morph-control{gap:5px;font-size:.9em;padding:4px 6px}
+.morph-home .morph-color-picker-saved{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;min-height:32px;align-items:center}
+.morph-home .morph-color-picker-saved>small{grid-column:1/-1;color:var(--editor-muted)}
+.morph-home .morph-appearance-page .morph-color-picker-swatch{aspect-ratio:1;min-height:0;border:1px solid #ffffff36;overflow:visible;padding:2px}
+.morph-home .morph-color-picker-swatch>span{display:grid;width:100%;height:100%;place-items:center;aspect-ratio:1;border-radius:4px;color:#fff;text-shadow:0 0 2px #000}
+.morph-home .morph-color-picker-swatch svg{filter:drop-shadow(0 1px 1px #000)}
+.morph-home .morph-color-picker-status{color:var(--editor-muted);font-size:.82em;min-height:1.2em;line-height:1.2;overflow-wrap:anywhere}
+.morph-home .morph-color-picker p{margin:4px 0 10px;color:var(--editor-muted)}
+@media(max-height:650px){.morph-home .morph-color-picker-saved{gap:4px}.morph-home .morph-color-picker-tools .morph-control{min-height:30px}}
 `;

@@ -5,7 +5,8 @@ import {LuLibrary} from "react-icons/lu";
 import type {Point,Direction} from "./navigation";
 import type {LibraryGame} from "./steam";
 import {ColorPicker} from "./ColorPicker";
-import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,type HSV} from "./colorPickerCore";
+import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColors,MAX_SAVED_COLORS,savedColorOffset,type HSV} from "./colorPickerCore";
+import {copyHex} from "./clipboard";
 import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string};
@@ -70,12 +71,22 @@ type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:s
 const shapeOptions=["default","poster","square","wide"] as const;
 const ink=(hex:string)=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#000":"#fff";};
 const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff"};
-export type AppearanceInput={move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
+type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
+const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
+const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
+export type AppearanceInput={remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
 export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef}:{store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
+ const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
  const [message,setMessage]=useState("");
  const [pending,setPending]=useState(false);
  const [pickerState,setPickerState]=useState<{key:keyof Colors;index:number;previous:string}|null>(null);
+ const [savedColors,setSavedColors]=useState<string[]>([]);
+ const [paletteReady,setPaletteReady]=useState(false),[paletteBusy,setPaletteBusy]=useState(false);
+ const [paletteMessage,setPaletteMessage]=useState("");
+ const paletteLock=useRef(false);
+ const [confirmColor,setConfirmColor]=useState<{color:string;origin:number}|null>(null);
+ useEffect(()=>{let active=true;void loadColors().then(r=>{if(!active)return;if(!r.ok)throw Error(r.reason||"Unable to load saved colors");setSavedColors(normalizeSavedColors(r.colors));setPaletteReady(true);}).catch(()=>{if(active)setPaletteMessage("Unable to load saved colors. Reopen Appearance to retry.");});return()=>{active=false;};},[]);
  const [hsv,setHSV]=useState<HSV>({h:0,s:0,v:0});
  const hsvRef=useRef(hsv);
  const [editing,setEditing]=useState(false);const editingRef=useRef(false);
@@ -88,25 +99,53 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to save appearance. Please try again.");};
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="")=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra);
  const sliderValue=(key:"cardSize"|"cardRadius"|"cardGapX"|"cardGapY",value:number)=>edit(old=>normalizeAppearance({...old,[key]:value}));
- const updateHSV=(next:HSV)=>{hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
+ const updateHSV=(next:HSV)=>{if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
  const toggleEditing=()=>{editingRef.current=!editingRef.current;setEditing(editingRef.current);};
+ const updatePalette=async(action:"add"|"remove",color:string)=>{
+  if(!paletteReady||paletteLock.current)return;
+  paletteLock.current=true;setPaletteBusy(true);setPaletteMessage("Saving…");
+  try{
+   const result=await changeColor(action,color);
+   if(!result.ok)throw Error(result.reason||"Unable to save palette");
+   setSavedColors(normalizeSavedColors(result.colors));setPaletteMessage(action==="add"?"Color saved":"Color removed");
+  }catch(e){setPaletteMessage(String(e));}
+  finally{paletteLock.current=false;setPaletteBusy(false);}
+ };
+ const saveCurrentColor=()=>{
+  const color=hsvToHex(hsvRef.current);
+  if(!paletteReady||paletteLock.current)return;
+  if(savedColors.includes(color)){setPaletteMessage("Color already saved");return;}
+  if(savedColors.length>=MAX_SAVED_COLORS){setPaletteMessage("Palette is full. Remove a color first.");return;}
+  void updatePalette("add",color);
+ };
+ const copyCurrentColor=()=>{const color=hsvToHex(hsvRef.current);void copyHex(color,panelRef.current?.ownerDocument).then(ok=>setPaletteMessage(ok?"Copied "+color.toUpperCase():"Clipboard unavailable. HEX: "+color.toUpperCase()));};
+ const requestRemove=(color:string,origin:number)=>{
+  if(!paletteReady||paletteLock.current||!savedColors.includes(color))return;
+  setConfirmColor({color,origin});onFocus(88);
+ };
+ const keepColor=()=>{if(!confirmColor)return;const origin=confirmColor.origin;setConfirmColor(null);onFocus(origin);};
+ const removeColor=()=>{if(!confirmColor)return;const color=confirmColor.color;setConfirmColor(null);onFocus(85);void updatePalette("remove",color);};
  const closePicker=(cancel=false)=>{
   if(!pickerState)return;
+  if(confirmColor){keepColor();return;}
   if(cancel)setDraft(old=>({...old,[pickerState.key]:pickerState.previous}));
   setPickerState(null);editingRef.current=false;setEditing(false);onPicker(false);onFocus(pickerState.index);
  };
  const picker=(key:keyof Colors,index:number)=>{
   if(!store.ready||saving.current)return;
+  if(paletteReady)setPaletteMessage("");
   const previous=draft[key],next=hexToHSV(previous||fallbackColors[key]);
   hsvRef.current=next;setHSV(next);editingRef.current=true;setEditing(true);
   setPickerState({key,index,previous});onPicker(true);onFocus(80);
   if(key==="playOutline")setView("home");
  };
  inputRef.current={
+  remove:index=>{if(pickerState&&!confirmColor){const color=savedColors[savedColorOffset(index)];if(color)requestRemove(color,index);}},
   move:(index,d)=>{
    if(pickerState){
+    if(confirmColor){const target=pickerMove(index,d,false,savedColors.length,true);if(target!==null)onFocus(target);return true;}
     if((index===80&&editingRef.current)||(index===81&&(d==="left"||d==="right")))updateHSV(pickerStep(hsvRef.current,index,d));
-    else {const target=pickerMove(index,d,editingRef.current);if(target!==null)onFocus(target);}
+    else {const target=pickerMove(index,d,editingRef.current,savedColors.length);if(target!==null)onFocus(target);}
     return true;
    }
    const slider=geometrySliders.find(row=>row[5]===index);
@@ -114,7 +153,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
    return false;
   },
   pointer:(index,x,y)=>{
-   if(pickerState&&(index===80||index===81)){updateHSV(pickerPointer(hsvRef.current,index,x,y));return;}
+   if(pickerState&&!confirmColor&&(index===80||index===81)){updateHSV(pickerPointer(hsvRef.current,index,x,y));return;}
    const slider=geometrySliders.find(row=>row[5]===index);
    if(slider){const [key,,min,max,step]=slider;sliderValue(key,sliderAt(x,min,max,step));}
   },
@@ -125,7 +164,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const previewGames=games.slice(0,view==="library"?14:7);
  const previewStyle={...appearanceStyle(draft),"--preview-aspect":String(aspect),"--preview-scale":String(draft.cardSize/100),"--preview-gap-x":String(draft.cardGapX/100),"--preview-gap-y":String(draft.cardGapY/100),"--preview-radius":(draft.cardRadius<0?5:draft.cardRadius)+"px"} as CSSProperties;
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
- return <section className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
+ return <section ref={panelRef} className="morph-integration-page morph-appearance-page" aria-label="Appearance" style={{"--editor-accent-ink":ink(draft.accent||fallbackColors.accent)} as CSSProperties}>
   <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
   <div className="morph-appearance-workspace">
    <div className="morph-appearance-left">
@@ -150,6 +189,6 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
    </div>
   </div>
   <footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>({...defaults})),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>B</b> Back</span></footer>
-  {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)}/>}
+  {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
  </section>;
 }
