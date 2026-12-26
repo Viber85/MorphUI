@@ -56,17 +56,19 @@ const palettes:Record<keyof Colors,string[]>={
  cardOutline:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff"],
  playOutline:["#e52561","#649cff","#53c99a","#e9ae43","#a58aff"],
  statsColor:["#000000","#20252c","#29384a","#353535","#39304c"],
- screenshotOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"]
+ screenshotOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"],
+ detailOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"],
+ buttonOutline:["#ffffff","#e52561","#649cff","#53c99a","#e9ae43"]
 };
-const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text",cardOutline:"Card outline",playOutline:"Play outline",statsColor:"HLTB panel color",screenshotOutline:"Screenshot outline"};
+const labels:Record<keyof Colors,string>={accent:"Accent color",background:"Background",surface:"Panels and surfaces",primary:"Primary text",secondary:"Secondary text",cardOutline:"Card outline",playOutline:"Play outline",statsColor:"Details panel color",screenshotOutline:"Screenshot outline",detailOutline:"Details outline",buttonOutline:"Button focus outline"};
 type Control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra?:string,onFocus?:()=>void)=>ReactNode;
 const shapeOptions=["default","poster","square","wide"] as const;
 const ink=(hex:string)=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.179?"#000":"#fff";};
-const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff",statsColor:"#20252c",screenshotOutline:"#ffffff"};
-const sectionHelp:Record<EditorSection,string>={layout:"Browse real previews of the available Home layouts.",colors:"Customize accent, background, surfaces, text and outlines across layouts.",cards:"Adjust the shape, size, corners, outlines and spacing of this layout.",panels:"Customize the HLTB/Achievements panel and screenshot frames across layouts.",menus:"Choose how focused top tabs and sidebar items are highlighted."};
+const fallbackColors:Colors={accent:"#e52561",background:"#000000",surface:"#15191c",primary:"#ffffff",secondary:"#a8adb5",cardOutline:"#ffffff",playOutline:"#ffffff",statsColor:"#20252c",screenshotOutline:"#ffffff",detailOutline:"#6a7078",buttonOutline:"#e52561"};
+const sectionHelp:Record<EditorSection,string>={layout:"Browse real previews of the available Home layouts.",colors:"Customize accent, background, surfaces, text and outlines across layouts.",cards:"Adjust the shape, size, corners, outlines and spacing of this layout.",panels:"Customize the details panel background, outer border and screenshot frames globally.",menus:"Choose the top and sidebar menu focus style and the global secondary button focus border."};
 const editorSectionsByIndex:Record<number,EditorSection>={140:"layout",141:"colors",142:"cards",143:"panels",144:"menus"};
-const colorHelp:Record<keyof Colors,string>={accent:"Highlights selected menus, actions and progress indicators.",background:"Changes the main screen background.",surface:"Changes the color of cards and panel surfaces.",primary:"Changes main titles, labels and Play button text.",secondary:"Changes descriptions, subtitles and secondary labels.",cardOutline:"Changes the outline color of the selected game card.",playOutline:"Changes the outline color of the Play or Install action.",statsColor:"Changes the background of the HLTB and Achievements area.",screenshotOutline:"Changes the border color around screenshot previews."};
-const sliderHelp:Record<typeof geometrySliders[number][0],string>={cardSize:"Scales the game cards in this Home layout.",cardRadius:"Changes the roundness of the card corners.",cardOutlineWidth:"Changes the thickness of the selected card outline. Zero disables it.",playOutlineWidth:"Changes the thickness of the Play / Install outline.",cardGapX:"Changes the horizontal gap between game cards.",cardGapY:"Changes the vertical spacing between content rows.",statsOpacity:"Changes the HLTB panel background transparency, not the text.",screenshotOutlineWidth:"Changes the thickness of the screenshot border. Zero disables it."};
+const colorHelp:Record<keyof Colors,string>={accent:"Highlights selected menus, actions and progress indicators.",background:"Changes the main screen background.",surface:"Changes the color of cards and panel surfaces.",primary:"Changes main titles, labels and Play button text.",secondary:"Changes descriptions, subtitles and secondary labels.",cardOutline:"Changes the outline color of the selected game card.",playOutline:"Changes the outline color of the Play or Install action.",statsColor:"Changes the shared background of the details panel in every Home layout.",screenshotOutline:"Changes the border color around screenshot previews.",detailOutline:"Changes the outer details panel border in all Home layouts.",buttonOutline:"Changes the focus outline of secondary buttons globally. Menus, cards and Play keep their own styles."};
+const sliderHelp:Record<typeof geometrySliders[number][0],string>={cardSize:"Scales the game cards in this Home layout.",cardRadius:"Changes the roundness of the card corners.",cardOutlineWidth:"Changes the thickness of the selected card outline. Zero disables it.",playOutlineWidth:"Changes the thickness of the Play / Install outline.",cardGapX:"Changes the horizontal gap between game cards.",cardGapY:"Changes the vertical spacing between content rows.",statsOpacity:"Changes the entire details panel background transparency, not its text.",screenshotOutlineWidth:"Changes the thickness of the screenshot border. Zero disables it.",detailOutlineWidth:"Changes the outer details panel border across all Home layouts. Zero hides it.",buttonOutlineWidth:"Changes the secondary button focus border. Zero hides the border but keeps a focus highlight."};
 type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
@@ -119,7 +121,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  };
  const button=(index:number,children:ReactNode,action:()=>void,label:string,extra="",focusAction?:()=>void)=>control({zone:"appearance",index},children,()=>{if(!saving.current)action();},label,extra,()=>{if(!pickerState){setHelp(optionHelp(index,label));focusAction?.();}});
  const togglePreview=()=>{if(pickerState||nativeHexOpen.current||saving.current)return;setExpanded(v=>!v);onFocus(expandPreviewIndex);};
- const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth")setView("home");};
+ const sliderValue=(key:typeof geometrySliders[number][0],value:number)=>{edit(old=>normalizeAppearance({...old,[key]:value}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth"||key==="detailOutlineWidth"||key==="buttonOutlineWidth")setView("home");};
  const updateHSV=(next:HSV)=>{pickerRevision.current++;if(paletteReady)setPaletteMessage("");hsvRef.current=next;setHSV(next);if(pickerState)edit(old=>({...old,[pickerState.key]:hsvToHex(next)}));};
  const toggleEditing=()=>{editingRef.current=!editingRef.current;setEditing(editingRef.current);};
  const updatePalette=async(action:"add"|"remove",color:string)=>{
@@ -181,10 +183,10 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   if(!store.ready||draftOwner.current!==store.layoutId||saving.current)return;
   if(paletteReady)setPaletteMessage("");
   pickerRevision.current++;
-  const previous=draft[key],next=hexToHSV(previous||fallbackColors[key]);
+  const previous=draft[key],next=hexToHSV(previous|| (key==="buttonOutline"?draft.accent||fallbackColors.accent:fallbackColors[key]));
   hsvRef.current=next;setHSV(next);editingRef.current=true;setEditing(true);
   setPickerState({key,index,previous});onPicker(true);onFocus(80);
-  if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");
+  if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline"||key==="detailOutline"||key==="buttonOutline")setView("home");
  };
  inputRef.current={
   destination:(p,d)=>appearanceEditorMove(p,d,section,layoutChoice?.options.length??0,expanded),
@@ -199,7 +201,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     return true;
    }
    const slider=geometrySliders.find(row=>row[5]===index);
-   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth")setView("home");return true;}
+   if(slider&&(d==="left"||d==="right")){const [key,,min,max,step]=slider;edit(old=>({...old,[key]:sliderStep(old[key],min,max,step,d)}));if(key==="playOutlineWidth"||key==="statsOpacity"||key==="screenshotOutlineWidth"||key==="detailOutlineWidth"||key==="buttonOutlineWidth")setView("home");return true;}
    return false;
   },
   pointer:(index,x,y)=>{
@@ -211,9 +213,10 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  };
  useEffect(()=>()=>{pickerRevision.current++;inputRef.current=null;onPicker(false);},[]);
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
+ const defaultColor=(key:keyof Colors)=>key==="buttonOutline"?draft.accent||fallbackColors.accent:fallbackColors[key];
  const colorGroup=(rows:number[])=><div className="morph-appearance-colors">{keys.map((key,row)=>rows.includes(row)?<div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
-      {["",...palettes[key]].map((c,i)=>button(colorRows[row][i],<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline")setView("home");},labels[key]+": "+(c||"Default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
-      {button(colorRows[row][palettes[key].length+1],<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,colorRows[row][palettes[key].length+1]),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
+      {["",...palettes[key]].map((c,i)=>button(colorRows[row][i],<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline"||key==="detailOutline"||key==="buttonOutline")setView("home");},labels[key]+": "+(c||"Default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||defaultColor(key)),"--swatch-ink":ink(["",...palettes[key]][i]||defaultColor(key))} as CSSProperties}>{node}</div>)}
+      {button(colorRows[row][palettes[key].length+1],<><span className="morph-appearance-custom-sample" style={{background:draft[key]||defaultColor(key)}}/>Customize</>,()=>picker(key,colorRows[row][palettes[key].length+1]),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}
     </div></div>:null)}</div>;
  const sliders=(indices:number[])=><>{geometrySliders.map(([key,label,min,max,delta,index],i)=>indices.includes(i)?<div key={key}><div className="morph-appearance-slider-row"><div><span>{label}</span><strong>{draft[key]<0?"Default":key.endsWith("Width")&&draft[key]===0?"Off":draft[key]+(key==="cardRadius"||key.endsWith("Width")?" px":"%")}</strong></div>{button(index,<input className="morph-appearance-range" type="range" min={min} max={max} step={delta} value={draft[key]} tabIndex={-1} aria-label={label} disabled={!store.ready||pending} style={{"--range-fill":((draft[key]-min)/(max-min)*100)+"%"} as CSSProperties} onChange={e=>sliderValue(key,Number(e.currentTarget.value))} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}/>,()=>{},label,"morph-appearance-slider-control")}</div></div>:null)}</>;
  const group=(id:EditorSection,label:string,Icon:typeof FiHome,content:()=>ReactNode)=><section className={"morph-editor-group"+(section===id?" open":"")} key={id}>
@@ -227,11 +230,11 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
     {layoutChoice&&group("layout","Home layout",FiLayout,()=> <><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(layoutIndex(i),<><LayoutThumbnail Preview={option.preview} props={{draft:{...defaults,...splitAppearance(draft).global},games,art,mediaImage,previewDetails}}/><span className="morph-layout-copy"><strong>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</strong><small>{option.description}</small>{layoutChoice.active===option.id&&<small className="morph-layout-active">Active</small>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":""),()=>chooseLayout(option.id)))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</>)}
     {group("colors","Colors",FiDroplet,()=>colorGroup([0,1,2,3,4,5,6]))}
     {group("cards","Game cards",FiSliders,()=> <><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>{sliders([0,1,2,3,4,5])}</>)}
-    {group("panels","Panels & media",FiImage,()=> <>{colorGroup([7])}{sliders([6])}{colorGroup([8])}{sliders([7])}</>)}
-    {group("menus","Menus",FiMenu,()=><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div>)}
+    {group("panels","Panels & media",FiImage,()=> <>{colorGroup([7])}{sliders([6])}{colorGroup([9])}{sliders([8])}{colorGroup([8])}{sliders([7])}</>)}
+    {group("menus","Menus & buttons",FiMenu,()=><><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div>{colorGroup([10])}{sliders([9])}</>)}
    </div>}
    <div className="morph-appearance-right">
-    <Preview draft={view==="library"&&layoutChoice?.selected!=="classic"?{...splitAppearance(draft).global,...splitAppearance(libraryAppearance).geometry}:draft} games={games} mediaImage={mediaImage} previewDetails={previewDetails} art={art} view={view} setView={setView} button={button}/>
+    <Preview secondaryFocus={help.title===labels.buttonOutline||help.title==="Button focus outline width"} draft={view==="library"&&layoutChoice?.selected!=="classic"?{...splitAppearance(draft).global,...splitAppearance(libraryAppearance).geometry}:draft} games={games} mediaImage={mediaImage} previewDetails={previewDetails} art={art} view={view} setView={setView} button={button}/>
     {button(expandPreviewIndex,<>{expanded?<FiMinimize2/>:<FiMaximize2/>}{expanded?"Restore preview":"Expand preview"}</>,togglePreview,expanded?"Restore preview":"Expand preview","morph-appearance-action morph-preview-expand")}
     {!expanded&&<section className="morph-appearance-help"><h2>{help.title}</h2><p>{help.description}</p></section>}
    </div>

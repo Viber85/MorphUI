@@ -73,7 +73,7 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-appearance-preview-detail{background:var(--morph-surface,#161719);border-radius:4px;padding:8px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;flex:none}
 .morph-home .morph-appearance-preview-detail strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .morph-home .morph-appearance-preview-detail small{color:var(--morph-text-secondary,#a8adb5);grid-row:2}
-.morph-home .morph-appearance-preview-detail span{grid-row:1/3;grid-column:2;background:var(--morph-accent);color:var(--morph-text-primary,#fff);padding:6px 12px;border-radius:2.64vh;font-weight:700}
+.morph-home .morph-appearance-preview-detail .morph-preview-play{grid-row:1/3;grid-column:2;background:var(--morph-accent);color:var(--morph-text-primary,#fff);padding:6px 12px;border-radius:2.64vh;font-weight:700}
 .morph-home .morph-appearance-menus{border-top:1px solid var(--editor-border);padding-top:1.4vh}
 .morph-home .morph-appearance-menus p{margin:0 0 1.2vh;font-size:.9em;color:var(--editor-muted)}
 .morph-home .morph-appearance-menu-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -138,7 +138,7 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-color-picker-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 .morph-home .morph-classic-mini-extras{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;flex:0 0 35%;font-size:clamp(7px,2.4cqw,11px);overflow:hidden}
-.morph-home .morph-classic-mini-stats{background:var(--morph-stats-background,transparent);display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px;overflow:hidden}
+.morph-home .morph-classic-mini-stats{background:transparent;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px;overflow:hidden}
 .morph-home .morph-classic-mini-stats>div{display:grid;grid-template-columns:1fr 1fr;gap:2px;color:var(--morph-text-secondary,#a8adb5)}
 .morph-home .morph-classic-mini-stats b{color:var(--morph-text-primary,#fff)}
 .morph-home .morph-classic-mini-media{min-height:0;display:flex;flex-direction:column;gap:3px}

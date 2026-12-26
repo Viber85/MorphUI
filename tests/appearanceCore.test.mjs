@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {defaults,normalizeAppearance,appearanceStyle,splitAppearance,globalAppearanceStyle,layoutAppearanceStyle} from "../src/appearanceCore.ts";
+import {defaults,normalizeAppearance,appearanceStyle,splitAppearance,globalAppearanceStyle,layoutAppearanceStyle,previewAppearanceStyle} from "../src/appearanceCore.ts";
 import {readFileSync} from "node:fs";
 
 test("legacy appearance restores geometry and accents without changing defaults",()=>{
@@ -24,7 +24,7 @@ test("shared preview/live style preserves all color and geometry tokens",()=>{
  assert.deepEqual(appearanceStyle(a),{
   "--morph-accent":"#ff8800","--morph-background":"#101112","--morph-rail-background":"#101112","--morph-library-scrim":"#101112d6",
   "--morph-surface":"#29384a","--morph-detail-surface":"#29384ab0","--morph-text-primary":"#ffffff","--morph-text-secondary":"#aabbcc",
-  "--morph-screenshot-outline-width":"1px","--morph-card-outline":"#123456","--morph-play-outline":"#654321","--morph-card-outline-width":"0px","--morph-play-outline-width":"6px",
+  "--morph-screenshot-outline-width":"1px","--morph-detail-outline-width":"1px","--morph-button-outline-width":"2px","--morph-card-outline":"#123456","--morph-play-outline":"#654321","--morph-card-outline-width":"0px","--morph-play-outline-width":"6px",
   "--morph-card-scale":"1.2","--morph-card-gap-scale":"0","--morph-card-gap-x":"0","--morph-card-gap-y":"1.5","--morph-card-radius":"9px","--morph-card-aspect":"1"
  });
 });
@@ -34,7 +34,7 @@ test("default shape/radius inherit CSS and preview uses exactly the live token r
  assert.equal(css["--morph-card-radius"],undefined);
  const preview=readFileSync("src/layouts/ClassicAppearancePreview.tsx","utf8");
  const home=readFileSync("src/Home.tsx","utf8");
- assert.match(preview,/style=\{appearanceStyle\(draft\)\}/);
+ assert.match(preview,/style=\{previewAppearanceStyle\(draft\)\}/);
  assert.match(home,/style=\{appearanceStyle\(displayedAppearance\)\}/);
  assert.match(home,/Preview=\{editorDefinition.preview\}/);
  assert.doesNotMatch(preview,/--preview-/);
@@ -56,9 +56,24 @@ test("statistics and screenshot styles are global, with transparent backgrounds 
  assert.equal(appearanceStyle({...a,screenshotOutlineWidth:0})["--morph-screenshot-outline-width"],"0px");
  assert.equal(normalizeAppearance({statsOpacity:200,screenshotOutlineWidth:-5}).statsOpacity,100);
  assert.equal(normalizeAppearance({statsOpacity:200,screenshotOutlineWidth:-5}).screenshotOutlineWidth,0);
- for(const path of ["src/styles/themeAndGeometry.ts","src/styles/appearance.ts","src/styles/showcase.ts"]){
+ for(const path of ["src/styles/classicContent.ts","src/styles/data.ts","src/styles/showcase.ts","src/styles/buttonAppearance.ts"]){
   const css=readFileSync(path,"utf8");
   assert.match(css,/--morph-stats-background/);
-  assert.match(css,/--morph-screenshot-outline-width/);
+  assert.match(css,/--morph-detail-outline-width/);
  }
+});
+
+test("details and secondary button outline settings are global and have reset-safe preview tokens",()=>{
+ const a=normalizeAppearance({detailOutline:"#112233",detailOutlineWidth:0,buttonOutline:"#ffaa00",buttonOutlineWidth:6});
+ const {global,geometry}=splitAppearance(a);
+ assert.equal(geometry.buttonOutlineWidth,undefined);
+ assert.equal(geometry.detailOutline,undefined);
+ assert.equal(global.detailOutlineWidth,0);
+ const css=appearanceStyle(a);
+ assert.equal(css["--morph-detail-outline"],"#112233");
+ assert.equal(css["--morph-detail-outline-width"],"0px");
+ assert.equal(css["--morph-button-outline"],"#ffaa00");
+ assert.equal(css["--morph-button-outline-width"],"6px");
+ assert.equal(previewAppearanceStyle(defaults)["--morph-button-outline"],"initial");
+ assert.equal(previewAppearanceStyle(defaults)["--morph-stats-background"],"initial");
 });

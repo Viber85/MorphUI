@@ -63,3 +63,12 @@ Original portrait covers now fill their artwork frames with aspect-preserving cr
 
 ### Appearance accordion (v0.2.41)
 Appearance exposes one expanded category at a time: Home layout, Colors, Game cards, Panels & media, and Menus. A separate directional graph contains only rendered controls and uses stable category IDs and registry-based layout IDs, so adding a layout does not collide with existing color or picker controls. The left column scrolls independently while the live preview remains visible. Layout entries use passive scaled instances of the registered preview components with actual library artwork and a short description, an active checkmark, and accent selection. Browsing stages a layout, reloads its geometry using the existing request-generation guard, and keeps shared unsaved colors; Apply is still the only persistent layout change. Option focus updates contextual help. Y or Expand preview enlarges the selected preview; B restores the editor before closing. Existing palette tools and layout-specific/global settings are retained.
+
+### Shared panel and secondary button appearance (v0.2.42)
+The global `statsColor` / `statsOpacity` tokens now tint the whole Classic/Data
+details panel (only the stats band in Showcase). Apply this background once on
+the enclosing panel; child columns stay transparent. New global
+`detailOutline` / `detailOutlineWidth` control that enclosing panel and
+`buttonOutline` / `buttonOutlineWidth` control secondary Morph control focus,
+independently of menu, card and primary game action styles. Future layouts use
+the same background and border tokens. Native Steam/Decky UI is not restyled.

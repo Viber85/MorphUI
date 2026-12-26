@@ -57,7 +57,7 @@ export const DATA_CSS=base+`
 .morph-home:where([data-home-layout="data"]) .morph-data-actions .morph-primary:is(.morph-focused,.gpfocus,:focus-visible){box-shadow:inset 0 0 0 2px var(--morph-text-primary,#fff)}
 /* Both secondary actions use one accent border instead of a native
    outline stacked on the regular border and inset white shadow. */
-.morph-home:where([data-home-layout="data"]) .morph-data-actions .morph-data-options:is(.morph-focused,.gpfocus,.gpfocuswithin,:focus-visible){border:2px solid var(--morph-accent);outline:none!important;box-shadow:none!important;background:var(--morph-surface,#181d24);color:var(--morph-text-primary,#fff)}
+
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-seeall{flex:0 0 auto;width:var(--data-compact);height:min(84%,calc(var(--data-compact) / var(--morph-card-aspect,.73)));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;border:1px solid #ffffff20;border-radius:var(--data-radius);background:var(--morph-surface,#181d24);font-size:var(--data-font);outline-offset:1px;white-space:nowrap}
 .morph-home:where([data-home-layout="data"]) .morph-data-seeall:is(.morph-focused,.gpfocus,:focus-visible){outline:var(--morph-card-outline-width,1px) solid var(--morph-card-outline,#fff);background:var(--morph-surface,#181d24);color:var(--morph-accent)}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-data-seeall>svg:first-child{width:22%;height:auto}
@@ -79,7 +79,7 @@ export const DATA_CSS=base+`
 
 /* Real details remain in their three columns; the lower row never moves while
    cards scroll. Metrics and media use the existing global appearance tokens. */
-.morph-home :is(.morph-data,.morph-data-preview) .morph-detail{position:relative;inset:auto;height:100%;max-height:none;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.28fr);gap:0;align-items:stretch;padding:0;border-radius:var(--data-radius);background:var(--morph-detail-surface,#181d24c0);border:1px solid #ffffff20;--arrow-slot:3.1cqw;font-size:var(--data-detail-font);line-height:1.25}
+.morph-home :is(.morph-data,.morph-data-preview) .morph-detail{position:relative;inset:auto;height:100%;max-height:none;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.28fr);gap:0;align-items:stretch;padding:0;border-radius:var(--data-radius);background:var(--morph-stats-background,var(--morph-detail-surface,#181d24c0));box-shadow:inset 0 0 0 var(--morph-detail-outline-width,1px) var(--morph-detail-outline,#ffffff26);--arrow-slot:3.1cqw;font-size:var(--data-detail-font);line-height:1.25}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-detail>div{position:relative;min-width:0;min-height:0;padding:var(--data-detail-pad);overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:var(--data-detail-gap)}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-detail>div+div::before{content:"";position:absolute;left:0;top:10%;bottom:10%;width:1px;background:#ffffff30;pointer-events:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-gameinfo h1{font-size:clamp(15px,2.4cqw,32px);line-height:1.05;margin:0;flex:none}
@@ -91,7 +91,7 @@ export const DATA_CSS=base+`
 .morph-home :is(.morph-data,.morph-data-preview) .morph-gameinfo>.morph-accent-button{margin-top:auto}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-detail h2{flex:none;margin:0;font-size:var(--data-detail-heading);line-height:1.15}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-accent-button{position:static;flex:none;height:auto;min-height:calc(.74 * var(--data-action-height));padding:.18em .75em;max-width:100%;width:max-content;border:1px solid #ffffff90;border-radius:5px;font-size:var(--data-detail-font);gap:.35em;white-space:nowrap}
-.morph-home :is(.morph-data,.morph-data-preview) .morph-metrics{--morph-stats-default:var(--morph-surface,#20252c);justify-content:flex-start}
+.morph-home :is(.morph-data,.morph-data-preview) .morph-metrics{background:transparent;justify-content:flex-start}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--data-detail-gap) calc(1.2 * var(--data-detail-gap));width:100%;margin:0;flex:none}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times strong{display:block;font-size:var(--data-detail-heading);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .morph-home :is(.morph-data,.morph-data-preview) .morph-times small{font-size:.9em;color:var(--morph-text-secondary,#a8adb5);white-space:normal}

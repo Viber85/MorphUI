@@ -46,7 +46,7 @@ export const SHOWCASE_CSS=base+`
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-media-row .morph-next{right:.75cqw}
 /* One full-width statistics band. HLTB times are a single horizontal row;
    existing achievement values and recent unlocks remain available. */
-.morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-metrics{grid-area:stats;position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,34%);grid-template-rows:auto minmax(0,1fr);column-gap:1.25cqw;row-gap:.65vh;align-items:center;--morph-stats-default:var(--morph-surface,#20252c);border:1px solid #ffffff17;border-radius:2vh;padding:1.25vh 2cqw;overflow:hidden}
+.morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-metrics{grid-area:stats;position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,34%);grid-template-rows:auto minmax(0,1fr);column-gap:1.25cqw;row-gap:.65vh;align-items:center;background:var(--morph-stats-background,var(--morph-surface,#20252c));box-shadow:inset 0 0 0 var(--morph-detail-outline-width,1px) var(--morph-detail-outline,#ffffff26);border-radius:2vh;padding:1.25vh 2cqw;overflow:hidden}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-metrics>h2{grid-row:1;grid-column:1/3;margin:0;align-self:start;font-size:min(1.65cqw,2.75vh)}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-times{grid-row:2;grid-column:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;align-self:start;margin:0;line-height:1.16;min-width:0}
 .morph-home:where([data-home-layout="showcase"]) .morph-showcase .morph-times>div{padding:0 .8cqw;border-right:1px solid #ffffff38;min-width:0}
@@ -92,7 +92,7 @@ export const SHOWCASE_CSS=base+`
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-prev,.morph-home [data-preview-layout="showcase"] .morph-showcase-mini-next{position:absolute;top:50%;transform:translateY(-50%);background:#0009;border-radius:50%;width:13px;height:13px}
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-prev{left:3px}
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-next{right:3px}
-.morph-home [data-preview-layout="showcase"] .morph-showcase-mini-info{grid-area:stats;min-width:0;min-height:0;background:var(--morph-stats-background,var(--morph-surface,#20252c));border:1px solid #ffffff17;border-radius:5px;padding:3px 5px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:5px;align-items:center;overflow:hidden;font-size:clamp(7px,2.3cqw,11px)}
+.morph-home [data-preview-layout="showcase"] .morph-showcase-mini-info{grid-area:stats;min-width:0;min-height:0;background:var(--morph-stats-background,var(--morph-surface,#20252c));box-shadow:inset 0 0 0 var(--morph-detail-outline-width,1px) var(--morph-detail-outline,#ffffff26);border-radius:5px;padding:3px 5px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:5px;align-items:center;overflow:hidden;font-size:clamp(7px,2.3cqw,11px)}
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-info>div{min-width:0;display:grid;gap:2px;white-space:nowrap}
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-info>div:last-child{border-left:1px solid #ffffff38;padding-left:5px}
 .morph-home [data-preview-layout="showcase"] .morph-showcase-mini-info small{color:var(--morph-text-secondary,#a8adb5);overflow:hidden;text-overflow:ellipsis}

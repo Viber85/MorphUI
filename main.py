@@ -520,19 +520,21 @@ class Plugin:
     async def save_appearance(self, appearance: dict, layout_id: str = "classic"):
         try:
             layout_id = self._appearance_layout_id(layout_id)
-            keys = ("accent", "background", "surface", "primary", "secondary", "cardOutline", "playOutline", "statsColor", "screenshotOutline")
+            keys = ("accent", "background", "surface", "primary", "secondary", "cardOutline", "playOutline", "statsColor", "screenshotOutline", "detailOutline", "buttonOutline")
             if isinstance(appearance, dict):
                 appearance = {**appearance, "cardOutline": appearance.get("cardOutline", ""), "playOutline": appearance.get("playOutline", ""),
                               "cardOutlineWidth": appearance.get("cardOutlineWidth", 1), "playOutlineWidth": appearance.get("playOutlineWidth", 1),
                               "statsColor": appearance.get("statsColor", ""), "statsOpacity": appearance.get("statsOpacity", -1),
-                              "screenshotOutline": appearance.get("screenshotOutline", ""), "screenshotOutlineWidth": appearance.get("screenshotOutlineWidth", 1)}
+                              "screenshotOutline": appearance.get("screenshotOutline", ""), "screenshotOutlineWidth": appearance.get("screenshotOutlineWidth", 1),
+                              "detailOutline": appearance.get("detailOutline", ""), "detailOutlineWidth": appearance.get("detailOutlineWidth", 1),
+                              "buttonOutline": appearance.get("buttonOutline", ""), "buttonOutlineWidth": appearance.get("buttonOutlineWidth", 2)}
             if isinstance(appearance, dict) and "menuFocus" not in appearance:
                 appearance = {**appearance, "menuFocus": "line"}
             if isinstance(appearance, dict) and ("cardGapX" in appearance or "cardGapY" in appearance):
                 appearance = {**appearance, "cardGapX": appearance.get("cardGapX", appearance.get("cardGap")), "cardGapY": appearance.get("cardGapY", appearance.get("cardGap"))}
                 if any(type(appearance[k]) is not int or not 0 <= appearance[k] <= 150 for k in ("cardGapX", "cardGapY")):
                     raise ValueError("Invalid appearance spacing")
-            if not isinstance(appearance, dict) or set(appearance) - {"cardGapX", "cardGapY"} != set(keys) | {"cardSize", "cardRadius", "cardGap", "cardShape", "menuFocus", "cardOutlineWidth", "playOutlineWidth", "statsOpacity", "screenshotOutlineWidth"} or any(not isinstance(appearance[k], str) or (appearance[k] != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", appearance[k])) for k in keys) or any(type(appearance[k]) is not int or not lo <= appearance[k] <= hi for k, lo, hi in (("cardSize", 80, 120), ("cardRadius", -1, 20), ("cardOutlineWidth", 0, 6), ("playOutlineWidth", 0, 6), ("statsOpacity", -1, 100), ("screenshotOutlineWidth", 0, 6), ("cardGap", 50, 150))) or appearance["cardShape"] not in ("default", "poster", "square", "wide") or appearance["menuFocus"] not in ("line", "full"):
+            if not isinstance(appearance, dict) or set(appearance) - {"cardGapX", "cardGapY"} != set(keys) | {"cardSize", "cardRadius", "cardGap", "cardShape", "menuFocus", "cardOutlineWidth", "playOutlineWidth", "statsOpacity", "screenshotOutlineWidth", "detailOutlineWidth", "buttonOutlineWidth"} or any(not isinstance(appearance[k], str) or (appearance[k] != "" and not re.fullmatch(r"#[0-9a-fA-F]{6}", appearance[k])) for k in keys) or any(type(appearance[k]) is not int or not lo <= appearance[k] <= hi for k, lo, hi in (("cardSize", 80, 120), ("cardRadius", -1, 20), ("cardOutlineWidth", 0, 6), ("playOutlineWidth", 0, 6), ("statsOpacity", -1, 100), ("screenshotOutlineWidth", 0, 6), ("detailOutlineWidth", 0, 6), ("buttonOutlineWidth", 0, 6), ("cardGap", 50, 150))) or appearance["cardShape"] not in ("default", "poster", "square", "wide") or appearance["menuFocus"] not in ("line", "full"):
                 raise ValueError("Invalid appearance")
             path = settings_path().parent / "appearance.json"
             previous, profiles = self._read_appearance_file(path)

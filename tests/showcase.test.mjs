@@ -51,7 +51,7 @@ test("Showcase styling is scoped, preview geometry shared, and active layout cha
  assert.match(editor,/const ok=await onApply\(draft\)/);
  assert.match(editor,/layoutChoice.select\(id\)/);
  assert.match(preview,/if\(view==="library"\)return <ClassicAppearancePreview/);
- assert.match(preview,/style=\{appearanceStyle\(draft\)\}/);
+ assert.match(preview,/style=\{previewAppearanceStyle\(draft\)\}/);
 });
 
 test("Showcase reference bands reserve separate space across all supported spacing and size settings",()=>{

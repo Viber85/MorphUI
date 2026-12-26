@@ -30,6 +30,7 @@ import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,o
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
 import type {Point,Direction} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
+import {BUTTON_APPEARANCE} from "./styles/buttonAppearance";
 import {AppearancePanel,useAppearance,appearanceStyle,type AppearanceInput} from "./appearance";
 import {layoutIndex,sectionIndex} from "./appearanceEditorNavigation";
 import {useMetadata,useInstallSpace} from "./metadata";
@@ -522,6 +523,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>{
   const pickerTab=p.zone==="completedTools"&&completedPicker&&(p.index===3||p.index===4);
   const isMenuTab=p.zone==="filter"||p.zone==="activityPeriod"||pickerTab;
+  const secondaryAction=!isMenuTab&&((p.zone==="action"&&p.index!==0)||["status","timing","media","transfer","tools","activityTools"].includes(p.zone)||extra.includes("morph-completed-button")||extra.includes("morph-appearance-action")||p.zone==="integration"||p.zone==="sort"||extra.includes("morph-transfer-button")||extra.includes("morph-seeall")||extra.includes("morph-data-seeall")||extra.includes("morph-download-button")||extra.includes("morph-activity-more"));
   const isTabTarget=p.zone==="filter"?(focus.zone==="filter"?p.index===focus.index:extra==="morph-active"):
    p.zone==="activityPeriod"?p.index===(focus.zone==="activityPeriod"?focus.index:periods.indexOf(activity.pref.period)):
    pickerTab&&p.index===(focus.zone==="completedTools"&&(focus.index===3||focus.index===4)?focus.index:completedOnlySelected?4:3);
@@ -537,7 +539,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(selectOnly){onFocus?.();return;}
    activate();
   });
-  return <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(isTabTarget?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
+  return <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(secondaryAction?" morph-secondary-action":"")+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(isTabTarget?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!activityOpen&&!completedOpen&&!downloadsOpen&&!morphOpen)activate();
@@ -696,7 +698,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const activeAppearance=appearanceOpen&&editorAppearance.preview?{...appearance.value,...splitAppearance(editorAppearance.preview).global}:appearance.value;
  const displayedAppearance=library&&homeLayout.id!==DEFAULT_HOME_LAYOUT?{...splitAppearance(activeAppearance).global,...splitAppearance(libraryAppearance.value).geometry}:activeAppearance;
  return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")}</style>
+  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE}</style>
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}
   <NavigationRail control={control} expanded={focus.zone==="rail"}
@@ -732,7 +734,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<DownloadsPage model={downloadsPage} control={control}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.41</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.42</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setEditorLayout(homeLayout.id);setAppearanceOpen(true);setRequest({zone:"appearance",index:HOME_LAYOUT_IDS.length>1?layoutIndex(HOME_LAYOUT_IDS.indexOf(homeLayout.id)):sectionIndex("colors")});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>

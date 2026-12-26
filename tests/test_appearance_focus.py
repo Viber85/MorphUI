@@ -122,3 +122,19 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((actual["statsOpacity"], actual["statsColor"], actual["screenshotOutlineWidth"]), (35, "#123456", 4))
             self.assertTrue((await plugin.save_home_layout("data"))["ok"])
             self.assertEqual((await Plugin().get_home_layout())["layout"], "data")
+
+    async def test_details_and_button_outlines_global(self):
+        old = dict(accent="", background="", surface="", primary="", secondary="",
+                   cardSize=100, cardRadius=-1, cardGap=100, cardShape="default")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            legacy = await plugin.save_appearance(old)
+            self.assertEqual(legacy["appearance"]["detailOutlineWidth"], 1)
+            self.assertEqual(legacy["appearance"]["buttonOutlineWidth"], 2)
+            new = dict(detailOutline="#123456", detailOutlineWidth=0, buttonOutline="#abcdef", buttonOutlineWidth=6)
+            self.assertTrue((await plugin.save_appearance({**old, **new}, "data"))["ok"])
+            for layout in ("classic", "showcase", "data", "future"):
+                actual = (await Plugin().get_appearance(layout))["appearance"]
+                self.assertEqual({k: actual[k] for k in new}, new)
+            for key, bad in [("detailOutlineWidth", -1), ("buttonOutlineWidth", 7), ("buttonOutlineWidth", True), ("detailOutline", "red"), ("buttonOutline", "#abc")]:
+                self.assertFalse((await plugin.save_appearance({**old, **new, key: bad}))["ok"])

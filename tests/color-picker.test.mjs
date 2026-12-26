@@ -62,7 +62,7 @@ test("palette validates, deduplicates case-insensitively and caps at 12",()=>{
 
 test("outline widths are 0 to 6 pixels and independent, matching preview styles",()=>{
  const sliders=geometrySliders.filter(r=>r[0].endsWith("OutlineWidth"));
- assert.deepEqual(sliders.map(([key,,min,max,step])=>[key,min,max,step]),[["cardOutlineWidth",0,6,1],["playOutlineWidth",0,6,1],["screenshotOutlineWidth",0,6,1]]);
+ assert.deepEqual(sliders.map(([key,,min,max,step])=>[key,min,max,step]),[["cardOutlineWidth",0,6,1],["playOutlineWidth",0,6,1],["screenshotOutlineWidth",0,6,1],["detailOutlineWidth",0,6,1],["buttonOutlineWidth",0,6,1]]);
  for(const [key,,min,max,step] of sliders){
   assert.equal(sliderAt(0,min,max,step),0);
   assert.equal(sliderAt(1,min,max,step),6);

@@ -13,7 +13,7 @@ export function editorRows(section:EditorSection|null,count:number):number[][]{
   const rows=s==="layout"?Array.from({length:count},(_,i)=>[layoutIndex(i)]):
    s==="colors"?colorRows.slice(0,7):
    s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57]]:
-   s==="panels"?[colorRows[7],[130],colorRows[8],[131]]:[[52,53]];
+   s==="panels"?[colorRows[7],[130],colorRows[9],[2020],colorRows[8],[131]]:[[52,53],colorRows[10],[2021]];
   return [...header,...rows];
  });
 }

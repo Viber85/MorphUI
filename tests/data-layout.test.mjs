@@ -91,7 +91,7 @@ test("Data is registered with scoped geometry and shares real details, preview c
  assert.match(view,/<ClassicGameDetails .*cardActions/);
  assert.match(preview,/<DataCardStats/);
  assert.match(preview,/if\(view==="library"\)return <ClassicAppearancePreview/);
- assert.match(preview,/style=\{appearanceStyle\(draft\)\}/);
+ assert.match(preview,/style=\{previewAppearanceStyle\(draft\)\}/);
  assert.match(host,/returnToDataEnd.current&&homeLayout.id==="data"\?filtered.length:-1/);
  assert.match(host,/dataSwipeIndex\(from,delta,width,visible.length\)/);
  assert.match(geometry,/row.scrollWidth,row.clientWidth/);
@@ -111,19 +111,21 @@ test("Data uses original covers and groups all three controls in the active card
  assert.match(view,/index:1\},<MdSportsEsports\/>/);
  assert.match(view,/index:2\},<MdSettings\/>/);
  assert.match(classic,/!cardActions&&control\(\{zone:"action",index:1\}/);
- assert.match(preview,/morph-data-options"><MdSportsEsports\/>.*morph-data-options"><MdSettings\/>/);
+ assert.match(preview,/morph-data-options"[^>]*><MdSportsEsports\/>.*morph-data-options"><MdSettings\/>/);
  assert.match(DATA_CSS,/morph-data-art img\{[^}]*object-fit:cover/);
  assert.match(DATA_CSS,/morph-detail>div\+div::before\{[^}]*top:10%;bottom:10%/);
 });
 
-test("Data covers fill their frames, titles blend into the surface, and secondary focus has a single accent border",()=>{
+test("Data covers fill their frames, titles blend into the surface, and secondary focus has a single configurable border",()=>{
  const css=DATA_CSS;
  assert.match(css,/morph-data-art img\{[^}]*object-fit:cover;object-position:center 25%/);
  assert.match(css,/morph-data-art:has\(img\)::after\{[^}]*linear-gradient\(to bottom,transparent,var\(--morph-surface,#181d24\)\)/);
- const focus=css.match(/morph-data-options:is\([^)]*\)\{([^}]*)\}/)?.[1];
+ const focus=readFileSync("src/styles/buttonAppearance.ts","utf8");
  assert.ok(focus);
- assert.match(focus,/border:2px solid var\(--morph-accent\)/);
- assert.match(focus,/outline:none!important/);
+ assert.match(focus,/outline:var\(--morph-button-outline-width,2px\) solid var\(--morph-button-outline,var\(--morph-accent\)\)/);
+ assert.match(focus,/border-color:transparent!important/);
+ assert.match(css,/morph-metrics\{background:transparent/);
+ assert.match(css,/morph-detail\{[^}]*--morph-stats-background/);
  assert.match(focus,/box-shadow:none!important/);
  assert.doesNotMatch(css,/morph-data-actions \.morph-control:is\([^)]*\)\{[^}]*box-shadow:inset/);
  const achievements=css.match(/\.morph-data-preview\) \.morph-achievements\{([^}]*)\}/)?.[1];

@@ -85,6 +85,6 @@ export const THEME_AND_GEOMETRY=`/* Center the natural-width tab group on the ph
 
 
 /* Shared game detail appearance: reused by all Home layout definitions. */
-.morph-home .morph-metrics{background:var(--morph-stats-background,var(--morph-stats-default,transparent))}
+.morph-home .morph-metrics{background:transparent}
 .morph-home .morph-media-frame{box-sizing:border-box;border:var(--morph-screenshot-outline-width,1px) solid var(--morph-screenshot-outline,#ffffff55)}
 `;
