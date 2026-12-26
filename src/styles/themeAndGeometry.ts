@@ -21,18 +21,18 @@ export const THEME_AND_GEOMETRY=`/* Center the natural-width tab group on the ph
 .morph-home .morph-tab-viewport{pointer-events:auto;touch-action:none;overscroll-behavior-x:contain}
 .morph-home .morph-filters .morph-control{touch-action:none;user-select:none;-webkit-user-select:none}
 
-.morph-home .morph-main,.morph-home .morph-appearance-preview-content{
- --layout-height:100vh;
+.morph-home .morph-main,.morph-home .morph-appearance-preview-content{--layout-height:100vh}
+.morph-home:where([data-home-layout="classic"]) .morph-main,.morph-home :where([data-preview-layout="classic"]) .morph-appearance-preview-content{
  --home-gap:calc(.8cqw * var(--morph-card-gap-x,1));
  --home-card-width:calc(12.3cqw * var(--morph-card-scale,1));
  --home-selected-width:calc(16.75cqw * var(--morph-card-scale,1));
  --home-card-height:min(calc(.32 * var(--layout-height)),calc(.256 * var(--layout-height) * var(--morph-card-scale,1)));
  --home-selected-height:min(calc(.355 * var(--layout-height)),calc(.3485 * var(--layout-height) * var(--morph-card-scale,1)));
 }
-.morph-home .morph-carousel{gap:var(--home-gap)}
-.morph-home .morph-cover{width:var(--home-card-width);height:var(--home-card-height);border-radius:var(--morph-card-radius,1.3cqw)}
-.morph-home .morph-cover.morph-selected{width:var(--home-selected-width);height:var(--home-selected-height)}
-.morph-home[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
+.morph-home:where([data-home-layout="classic"]) .morph-carousel{gap:var(--home-gap)}
+.morph-home:where([data-home-layout="classic"]) .morph-cover{width:var(--home-card-width);height:var(--home-card-height);border-radius:var(--morph-card-radius,1.3cqw)}
+.morph-home:where([data-home-layout="classic"]) .morph-cover.morph-selected{width:var(--home-selected-width);height:var(--home-selected-height)}
+.morph-home:where([data-home-layout="classic"])[style*="--morph-card-aspect"] .morph-cover{width:auto;aspect-ratio:var(--morph-card-aspect)}
 .morph-home.morph-library{--grid-top:17vh;--grid-bottom:7.5vh;--grid-fade:clamp(8px,1.5vh,18px)}
 .morph-home.morph-library .morph-main,.morph-home .morph-appearance-preview-content{
  --grid-gap:calc(1.05cqw * var(--morph-card-gap-x,1));

@@ -3,11 +3,12 @@ export const colorRows=[[0,1,2,3,4,5,6,7],[8,9,10,11,12,13,14],[16,17,18,19,20,2
 const leftRows=[...colorRows,[40,41,42,43],[44],[46],[45],[47],[48],[57]];
 const rightRows=[[50,51],[52,53]];
 const footer=[54,55,56];
-export function appearanceMove(p:Point,d:Direction):Point|null{
+export function appearanceMove(p:Point,d:Direction,hasLayoutChoice=false):Point|null{
  const at=(index:number):Point=>({zone:"appearance",index});
  const rail=(index:number):Point=>({zone:"rail",index});
  if(p.zone==="rail")return d==="right"?at(0):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
  if(p.zone!=="appearance")return at(0);
+ if(hasLayoutChoice){if(p.index===58)return d==="down"?at(0):d==="left"?rail(5):null;if(p.index===0&&d==="up")return at(58);}
  const i=p.index,l=leftRows.findIndex(r=>r.includes(i)),r=rightRows.findIndex(row=>row.includes(i)),f=footer.indexOf(i);
  const align=(row:number[],from:number[],index:number)=>at(row[Math.round(from.indexOf(index)/Math.max(1,from.length-1)*(row.length-1))]);
  if(l>=0){

@@ -1,4 +1,5 @@
-// Keep the legacy cascade order. Layout styles can be isolated in a later phase.
+// Keep the legacy cascade order. Classic geometry is scoped to Classic/Library.
+// Additional layout styles must be scoped to their registered ID.
 import {SHELL_BASE} from "./styles/shellBase.ts";
 import {CLASSIC_CONTENT} from "./styles/classicContent.ts";
 import {SHELL_SUPPLEMENT} from "./styles/shellSupplement.ts";

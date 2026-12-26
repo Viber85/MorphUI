@@ -35,7 +35,7 @@ test("default shape/radius inherit CSS and preview uses exactly the live token r
  const preview=readFileSync("src/layouts/ClassicAppearancePreview.tsx","utf8");
  const home=readFileSync("src/Home.tsx","utf8");
  assert.match(preview,/style=\{appearanceStyle\(draft\)\}/);
- assert.match(home,/style=\{appearanceStyle\(appearance.preview\?\?appearance.value\)\}/);
+ assert.match(home,/style=\{appearanceStyle\(displayedAppearance\)\}/);
  assert.match(home,/Preview=\{activeHomeLayout.preview\}/);
  assert.doesNotMatch(preview,/--preview-/);
 });

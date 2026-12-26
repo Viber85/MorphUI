@@ -11,6 +11,7 @@ import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColo
 import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 
+import {createProfileRequests} from "./layouts/profileRequestCore";
 import {defaults,keys,normalizeAppearance,type Appearance,type Colors} from "./appearanceCore";
 export {appearanceStyle,normalizeAppearance,defaults} from "./appearanceCore";
 export type {Appearance,Colors} from "./appearanceCore";
@@ -19,15 +20,27 @@ import type {ComponentType} from "react";
 
 const load=callable<[string],{ok:boolean;appearance?:Appearance;reason?:string}>("get_appearance");
 const save=callable<[Appearance,string],{ok:boolean;appearance?:Appearance;reason?:string}>("save_appearance");
-export function useAppearance(layoutId="classic"){
- const [preview,setPreview]=useState<Appearance|null>(null);
- const [value,setValue]=useState(defaults),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const lock=useRef(false);
- useEffect(()=>{let live=true;void load(layoutId).then(r=>{if(!live)return;if(!r.ok)throw Error(r.reason||"Appearance unavailable");setValue(normalizeAppearance(r.appearance));setReady(true);}).catch(e=>{if(live)setError(String(e));});return()=>{live=false;};},[]);
+export function useAppearance(layoutId:string|null="classic"){
+ const [stored,setStored]=useState<{id:string;value:Appearance}|null>(null);
+ const [pendingPreview,setPendingPreview]=useState<{id:string;value:Appearance}|null>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ const requests=useRef(createProfileRequests()),generation=useRef(0),lock=useRef(false);
+ const ready=!!layoutId&&stored?.id===layoutId;
+ const value=ready?stored!.value:defaults;
+ const preview=ready&&pendingPreview?.id===layoutId?pendingPreview.value:null;
+ const setPreview=(next:Appearance|null)=>setPendingPreview(next&&layoutId?{id:layoutId,value:next}:null);
+ useEffect(()=>{
+  const token=requests.current.begin();generation.current=token;
+  setStored(null);setPendingPreview(null);setError("");setBusy(false);lock.current=false;
+  if(layoutId)void load(layoutId).then(r=>{if(!requests.current.current(token))return;if(!r.ok)throw Error(r.reason||"Appearance unavailable");setStored({id:layoutId,value:normalizeAppearance(r.appearance)});}).catch(e=>{if(requests.current.current(token))setError(String(e));});
+  return()=>requests.current.cancel(token);
+ },[layoutId]);
  const apply=async(next:Appearance)=>{
-  if(!ready||lock.current)return false;
+  if(!layoutId||!ready||lock.current)return false;
+  const token=generation.current;
+  if(!requests.current.current(token))return false;
   lock.current=true;setBusy(true);setError("");
-  try{const r=await save(normalizeAppearance(next),layoutId);if(!r.ok)throw Error(r.reason||"Unable to save appearance");setValue(normalizeAppearance(r.appearance));return true;}catch(e){setError(String(e));return false;}finally{lock.current=false;setBusy(false);}
+  try{const r=await save(normalizeAppearance(next),layoutId);if(!requests.current.current(token))return false;if(!r.ok)throw Error(r.reason||"Unable to save appearance");setStored({id:layoutId,value:normalizeAppearance(r.appearance)});return true;}catch(e){if(requests.current.current(token))setError(String(e));return false;}finally{if(requests.current.current(token)){lock.current=false;setBusy(false);}}
  };
  return {value,preview,setPreview,ready,busy,error,apply};
 }
@@ -49,7 +62,7 @@ type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
 export type AppearanceInput={nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
-export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview}:{Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
+export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice}:{layoutChoice?:{label:string;busy:boolean;error:string;next:()=>Promise<void>};Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
  const [message,setMessage]=useState("");
@@ -69,7 +82,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
  const [view,setView]=useState<"home"|"library">("library");
  const saving=useRef(false);
  useEffect(()=>{if(store.ready)setDraft(store.value);},[store.ready]);
- useEffect(()=>{store.setPreview(draft);},[draft]);
+ useEffect(()=>{if(store.ready)store.setPreview(draft);},[draft,store.ready]);
  useEffect(()=>()=>store.setPreview(null),[]);
  const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&!saving.current){setDraft(change);setMessage("");}};
  const submit=async()=>{if(!store.ready||saving.current)return;saving.current=true;setPending(true);setMessage("");const ok=await store.apply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to save appearance. Please try again.");};
@@ -168,6 +181,7 @@ export function AppearancePanel({store,games,art,control,onClose,onPicker,onFocu
   <header className="morph-appearance-header"><h1>Appearance</h1>{(!store.ready||message||pending)&&<span role="status">{pending?"Saving…":message||store.error||"Loading appearance…"}</span>}</header>
   <div className="morph-appearance-workspace">
    <div className="morph-appearance-left">
+    {layoutChoice&&<section className="morph-appearance-cards"><h2>Home layout</h2>{button(58,layoutChoice.label+" ›",()=>{if(!layoutChoice.busy&&store.ready&&!store.busy)void layoutChoice.next();},"Change Home layout: "+layoutChoice.label,"morph-appearance-action")}{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</section>}
     <section className="morph-appearance-colors"><h2>Colors</h2>{keys.map((key,row)=><div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
       {["",...palettes[key]].map((c,i)=>button((row<5?row*8:64+(row-5)*8)+i,<>{draft[key]===c?<FiCheck/>:!c?"D":null}</>,()=>{edit(old=>({...old,[key]:c}));if(key==="playOutline")setView("home");},labels[key]+": "+(c||"Classic default")+(draft[key]===c?" (selected)":""),"morph-appearance-swatch"+(draft[key]===c?" chosen":"")+" "+(c?"":"default-swatch"))).map((node,i)=><div key={i} style={{"--swatch":(["",...palettes[key]][i]||fallbackColors[key]),"--swatch-ink":ink(["",...palettes[key]][i]||fallbackColors[key])} as CSSProperties}>{node}</div>)}
       {button((row<5?row*8:64+(row-5)*8)+palettes[key].length+1,<><span className="morph-appearance-custom-sample" style={{background:draft[key]||fallbackColors[key]}}/>Customize</>,()=>picker(key,(row<5?row*8:64+(row-5)*8)+palettes[key].length+1),labels[key]+": Customize","morph-appearance-custom"+(draft[key]&&!palettes[key].includes(draft[key])?" chosen":""))}

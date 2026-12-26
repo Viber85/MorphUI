@@ -6,11 +6,11 @@ const read=path=>readFileSync(new URL("../src/"+path,import.meta.url),"utf8");
 
 test("Classic presentation is registered as the default and is used by the non-grid host",()=>{
  const registry=read("layouts/homeLayoutRegistry.ts"),home=read("Home.tsx");
- assert.match(registry,/classicLayout=\{view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview\}/);
+ assert.match(registry,/classicLayout=\{view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",css:""\}/);
  assert.match(registry,/const layouts=\{classic:classicLayout\}/);
  assert.match(registry,/DEFAULT_HOME_LAYOUT:HomeLayoutId="classic"/);
- assert.match(registry,/hasOwnProperty.call\(layouts,id\)/);
- assert.match(home,/const activeHomeLayout=resolveHomeLayout\(DEFAULT_HOME_LAYOUT\)/);
+ assert.match(registry,/registeredLayoutId\(HOME_LAYOUT_IDS,DEFAULT_HOME_LAYOUT,id\)/);
+ assert.match(home,/const activeHomeLayout=resolveHomeLayout\(homeLayout.id\)/);
  assert.match(home,/const layout=library\?classicLayout:activeHomeLayout/);
  assert.match(home,/const ActiveHomeLayout=layout.view/);
  assert.match(home,/<ActiveHomeLayout\s+carousel=\{\{visible,selectedIndex,downloads,control,transfer:install,library,activateGame:activateCover/);

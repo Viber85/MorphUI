@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Technical refactor phase 4: shared appearance tokens, registered Classic preview and layout-scoped geometry storage with legacy Classic compatibility. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Technical refactor phase 5: persisted Home layout engine, scoped Classic geometry and race-safe appearance profiles. Classic remains the only selectable layout. Hardware testing required." --target "$GITHUB_SHA"

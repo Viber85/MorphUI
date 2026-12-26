@@ -472,6 +472,36 @@ class Plugin:
             raise ValueError("Invalid layout appearance")
         return data, profiles
 
+    async def get_home_layout(self):
+        try:
+            path = settings_path().parent / "home-layout.json"
+            try:
+                value = json.loads(path.read_text())
+            except FileNotFoundError:
+                return {"ok": True, "layout": "classic"}
+            if not isinstance(value, dict):
+                raise ValueError("Invalid Home layout setting")
+            return {"ok": True, "layout": self._appearance_layout_id(value.get("layout"))}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
+    async def save_home_layout(self, layout_id: str):
+        try:
+            layout_id = self._appearance_layout_id(layout_id)
+            path = settings_path().parent / "home-layout.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".home-layout-")
+            try:
+                with os.fdopen(fd, "w") as stream:
+                    json.dump({"layout": layout_id}, stream)
+                os.replace(tmp, path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            return {"ok": True, "layout": layout_id}
+        except (OSError, ValueError, RuntimeError) as e:
+            return {"ok": False, "reason": str(e)[:120]}
+
     async def get_appearance(self, layout_id: str = "classic"):
         try:
             layout_id = self._appearance_layout_id(layout_id)

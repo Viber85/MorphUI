@@ -1,3 +1,4 @@
+import {registeredLayoutId} from "./layoutSelectionCore";
 import {ClassicAppearancePreview} from "./ClassicAppearancePreview";
 import type {AppearancePreviewProps} from "./appearancePreviewTypes";
 import {ClassicLayout} from "./ClassicLayout";
@@ -8,6 +9,8 @@ import type {HomeLayoutProps} from "./homeLayoutTypes";
 import type {HomeLayoutNavigation,HomeLayoutGeometry} from "./homeLayoutNavigation";
 
 export type HomeLayoutDefinition={
+ label:string;
+ css:string;
  view:ComponentType<HomeLayoutProps>;
  navigation:HomeLayoutNavigation;
  geometry:HomeLayoutGeometry;
@@ -16,10 +19,14 @@ export type HomeLayoutDefinition={
 
 // Register view, navigation and measurements together. Unknown IDs fall back
 // to the complete Classic definition, not to an unrelated navigation map.
-export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview} satisfies HomeLayoutDefinition;
+export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",css:""} satisfies HomeLayoutDefinition;
 const layouts={classic:classicLayout} satisfies Record<string,HomeLayoutDefinition>;
 export type HomeLayoutId=keyof typeof layouts;
 export const DEFAULT_HOME_LAYOUT:HomeLayoutId="classic";
-export function resolveHomeLayout(id:string):HomeLayoutDefinition{
- return Object.prototype.hasOwnProperty.call(layouts,id)?layouts[id as HomeLayoutId]:layouts[DEFAULT_HOME_LAYOUT];
+export const HOME_LAYOUT_IDS=Object.keys(layouts) as HomeLayoutId[];
+export function normalizeHomeLayoutId(id:unknown):HomeLayoutId{
+ return registeredLayoutId(HOME_LAYOUT_IDS,DEFAULT_HOME_LAYOUT,id);
+}
+export function resolveHomeLayout(id:unknown):HomeLayoutDefinition{
+ return layouts[normalizeHomeLayoutId(id)];
 }

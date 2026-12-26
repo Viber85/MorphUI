@@ -43,7 +43,7 @@ import {NavigationRail} from "./components/NavigationRail";
 import {StatusBar} from "./components/StatusBar";
 import {useStatus,avatar} from "./core/deviceStatus";
 import {activateHomeCover,activateHomePrimary} from "./core/homeLaunchActions";
-import {classicLayout,DEFAULT_HOME_LAYOUT,resolveHomeLayout} from "./layouts/homeLayoutRegistry";
+import {classicLayout,DEFAULT_HOME_LAYOUT,resolveHomeLayout,HOME_LAYOUT_IDS} from "./layouts/homeLayoutRegistry";
 import type {HomeLayoutNavigation,HomeNavigationMemory,HomeNavigationState} from "./layouts/homeLayoutNavigation";
 import {downloadsMove,morphMove,libraryMove} from "./core/pageNavigation";
 import {useLibraryPage} from "./pages/useLibraryPage";
@@ -52,7 +52,8 @@ import {useCompletedPage} from "./pages/useCompletedPage";
 import {CompletedGamesPage} from "./pages/CompletedGamesPage";
 import {useDownloadsPage} from "./pages/useDownloadsPage";
 import {DownloadsPage} from "./pages/DownloadsPage";
-const activeHomeLayout=resolveHomeLayout(DEFAULT_HOME_LAYOUT);
+import {useHomeLayout} from "./layouts/useHomeLayout";
+import {splitAppearance} from "./appearanceCore";
 
 let rememberedId:number|undefined;
 let rememberedHomeTab="Installed";
@@ -68,11 +69,14 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const [screen,setScreen]=useState<"home"|"grid"|"detail">("home");
  const grid=screen==="grid",library=screen!=="home";
  // A new Home layout must not change the independent Library grid/detail view.
+ const homeLayout=useHomeLayout();
+ const activeHomeLayout=resolveHomeLayout(homeLayout.id);
  const layout=library?classicLayout:activeHomeLayout;
  const ActiveHomeLayout=layout.view;
  const navigation=layout.navigation,geometry=layout.geometry;
  const [morphOpen,setMorphOpen]=useState(false);
- const appearance=useAppearance(DEFAULT_HOME_LAYOUT);
+ const appearance=useAppearance(homeLayout.id);
+ const libraryAppearance=useAppearance(homeLayout.id===DEFAULT_HOME_LAYOUT?null:DEFAULT_HOME_LAYOUT);
  const [appearanceOpen,setAppearanceOpen]=useState(false);const appearancePicker=useRef(false);const appearanceInput=useRef<AppearanceInput|null>(null);
  const [downloadsOpen,setDownloadsOpen]=useState(false);
  const [completedOpen,setCompletedOpen]=useState(false);
@@ -392,7 +396,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(appearanceInput.current?.nativeInput())return false;
    if(appearancePicker.current){appearanceInput.current?.move(p.zone==="appearance"?p.index:-1,d);return true;}
    if(p.zone==="appearance"&&appearanceInput.current?.move(p.index,d))return true;
-   const target=appearanceMove(p,d);if(target)focusPoint(target,code[d]);return true;
+   const target=HOME_LAYOUT_IDS.length>1?appearanceMove(p,d,true):appearanceMove(p,d);if(target)focusPoint(target,code[d]);return true;
   }
   if(activityOpen){const target=activityMove(p,d,{...activity.counts,activePeriod:periods.indexOf(activity.pref.period)});if(target)focusPoint(target,code[d]);return true;}
   if(completedOpen){if(p.zone==="letter"&&d==="left"){jumpCompletedLetter(p.index);return true;}const row=completedPicker?pickerRows[p.index]:completedEntries[p.index];const letter=row?completedLetterOrder.indexOf(initial(row.title)):null;const target=completionAlphabetMove(p,d,completedCount,2,completedLetters,completedPicker,letter);if(target)focusPoint(target,code[d]);return true;}
@@ -466,7 +470,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const isTabTarget=p.zone==="filter"?(focus.zone==="filter"?p.index===focus.index:extra==="morph-active"):
    p.zone==="activityPeriod"?p.index===(focus.zone==="activityPeriod"?focus.index:periods.indexOf(activity.pref.period)):
    pickerTab&&p.index===(focus.zone==="completedTools"&&(focus.index===3||focus.index===4)?focus.index:completedOnlySelected?4:3);
-  if(appearanceOpen&&(p.zone==="appearance"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(appearance.busy||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80))return;setFocus(p);focusPoint(p,GamepadButton.DIR_DOWN);if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);}activate();});
+  if(appearanceOpen&&(p.zone==="appearance"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if((appearance.busy||homeLayout.busy)||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80))return;setFocus(p);focusPoint(p,GamepadButton.DIR_DOWN);if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);}activate();});
   if(activityOpen&&(p.zone.startsWith("activity")||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(activityDialog.current)return;if(p.zone==="rail"&&p.index!==3)setActivityOpen(false);setFocus(p);onFocus?.();activate();});
   if(completedOpen&&(p.zone==="completedCard"||p.zone==="completedTools"||p.zone==="letter"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(addingCompleted.current)return;if(p.zone==="rail"&&p.index!==2)setCompletedOpen(false);setFocus(p);onFocus?.();activate();});
   return <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(isTabTarget?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
@@ -478,7 +482,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!activityOpen&&!completedOpen&&!downloadsOpen&&!morphOpen&&!e.detail?.is_repeat)activate();
   }:undefined}
-  preferredFocus={appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:0):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===4):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:()=>{if(appearanceOpen){if(appearance.busy||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80))return;if(p.zone==="appearance")activate();else if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);activate();}return;}if(activityOpen){if(p.zone.startsWith("activity"))activate();else if(p.zone==="rail"){if(p.index!==3)setActivityOpen(false);activate();}return;}if(completedOpen){if(addingCompleted.current)return;if(p.zone==="completedTools"||p.zone==="completedCard"||p.zone==="letter")activate();else if(p.zone==="rail"){if(p.index!==2)setCompletedOpen(false);activate();}return;}if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==4)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
+  preferredFocus={appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:0):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===4):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:()=>{if(appearanceOpen){if((appearance.busy||homeLayout.busy)||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80))return;if(p.zone==="appearance")activate();else if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);activate();}return;}if(activityOpen){if(p.zone.startsWith("activity"))activate();else if(p.zone==="rail"){if(p.index!==3)setActivityOpen(false);activate();}return;}if(completedOpen){if(addingCompleted.current)return;if(p.zone==="completedTools"||p.zone==="completedCard"||p.zone==="letter")activate();else if(p.zone==="rail"){if(p.index!==2)setCompletedOpen(false);activate();}return;}if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==4)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
   onSecondaryButton={completedOpen&&!completedPicker?e=>{e.preventDefault();e.stopPropagation();openCompletedPicker();}:undefined}
   onSecondaryActionDescription={completedOpen&&!completedPicker?"Add game":undefined}
   onOptionsButton={appearanceOpen&&appearancePicker.current&&p.zone==="appearance"&&p.index>=90&&p.index<102?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)appearanceInput.current?.remove(p.index);}:grid&&!activityOpen&&!completedOpen&&!downloadsOpen&&!morphOpen?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
@@ -486,7 +490,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onMenuButton={canOpenCoverMenu(p)?e=>openCoverMenu(p,e,e.detail?.is_repeat):undefined}
   onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
   onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
-  onCancelButton={appearanceOpen?e=>{if(appearanceInput.current?.nativeInput())return;e.preventDefault();e.stopPropagation();if(!appearance.busy){if(appearancePicker.current)appearanceInput.current?.cancel();else closeAppearance();}}:activityOpen?e=>{e.preventDefault();e.stopPropagation();closeActivity();}:completedOpen?e=>{e.preventDefault();e.stopPropagation();closeCompleted();}:downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onCancelButton={appearanceOpen?e=>{if(appearanceInput.current?.nativeInput())return;e.preventDefault();e.stopPropagation();if(!appearance.busy&&!homeLayout.busy){if(appearancePicker.current)appearanceInput.current?.cancel();else closeAppearance();}}:activityOpen?e=>{e.preventDefault();e.stopPropagation();closeActivity();}:completedOpen?e=>{e.preventDefault();e.stopPropagation();closeCompleted();}:downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});else if(grid)home();else enterGrid(tab,true);}:undefined}
   onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{isMenuTab&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Completed","Activity","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>;
  };
  useEffect(()=>{
@@ -625,8 +629,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const activatePrimary=()=>activateHomePrimary(selected,!!snapshot?.transfer,launchPorts);
  const openControllerSettings=()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});};
  const avatarUrl=avatar();
- return <div ref={root} data-menu-focus={(appearance.preview??appearance.value).menuFocus} style={appearanceStyle(appearance.preview??appearance.value)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS}</style>
+ const activeAppearance=appearance.preview??appearance.value;
+ const displayedAppearance=library&&homeLayout.id!==DEFAULT_HOME_LAYOUT?{...splitAppearance(activeAppearance).global,...splitAppearance(libraryAppearance.value).geometry}:activeAppearance;
+ return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
+  <style>{HOME_CSS+activeHomeLayout.css}</style>
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&<div className="morph-scrim"/>}
   <NavigationRail control={control} expanded={focus.zone==="rail"}
@@ -662,7 +668,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<DownloadsPage model={downloadsPage} control={control}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.33</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.34</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setAppearanceOpen(true);setRequest({zone:"appearance",index:0});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
@@ -671,7 +677,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </div>
 
   </section>}
-  {morphOpen&&appearanceOpen&&<AppearancePanel Preview={activeHomeLayout.preview} store={appearance} games={games} art={g=><Asset key={g.id+":"+(g.poster||"")} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/>} control={control} onClose={closeAppearance} inputRef={appearanceInput} onPicker={open=>{appearancePicker.current=open;}} onFocus={index=>setRequest({zone:"appearance",index})}/>}
+  {morphOpen&&appearanceOpen&&<AppearancePanel key={homeLayout.id} Preview={activeHomeLayout.preview} layoutChoice={HOME_LAYOUT_IDS.length>1?{label:activeHomeLayout.label,busy:!homeLayout.ready||homeLayout.busy,error:homeLayout.error,next:async()=>{if(await homeLayout.next())setRequest({zone:"appearance",index:58});}}:undefined} store={appearance} games={games} art={g=><Asset key={g.id+":"+(g.poster||"")} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/>} control={control} onClose={closeAppearance} inputRef={appearanceInput} onPicker={open=>{appearancePicker.current=open;}} onFocus={index=>setRequest({zone:"appearance",index})}/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
     <h2><MdSort/> Sort games</h2>

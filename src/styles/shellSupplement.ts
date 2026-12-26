@@ -18,13 +18,13 @@ export const SHELL_SUPPLEMENT=`.morph-home .morph-status time{font-weight:700;fo
 @media(prefers-reduced-motion:reduce){.morph-home .morph-main,.morph-home .morph-rail,.morph-home .morph-rail .morph-label{transition:none!important}}
 @media(min-width:1600px){.morph-home{--morph-line:4px}}
 @media(max-height:740px){
- .morph-home .morph-detail{padding-top:2.8vh}
- .morph-home .morph-achievements{margin-top:2vh}
- .morph-home .morph-description{-webkit-line-clamp:4}
+ .morph-home:where([data-home-layout="classic"]) .morph-detail{padding-top:2.8vh}
+ .morph-home:where([data-home-layout="classic"]) .morph-achievements{margin-top:2vh}
+ .morph-home:where([data-home-layout="classic"]) .morph-description{-webkit-line-clamp:4}
 }
 @media(max-width:1100px){
  .morph-home .morph-status{gap:4px;right:1cqw}
- .morph-home .morph-seeall{font-size:.9cqw;gap:0}
+ .morph-home:where([data-home-layout="classic"]) .morph-seeall{font-size:.9cqw;gap:0}
 }
 .morph-home.morph-collection .morph-filters{font-size:1.04cqw;gap:.88cqw;margin-right:6cqw}
 `;
