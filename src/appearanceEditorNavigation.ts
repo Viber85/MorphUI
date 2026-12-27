@@ -5,22 +5,22 @@ export type EditorSection=typeof editorSections[number];
 export const sectionIndex=(section:EditorSection)=>140+editorSections.indexOf(section);
 export const layoutIndex=(index:number)=>150+index;
 export const expandPreviewIndex=132;
-export function editorRows(section:EditorSection|null,count:number):number[][]{
+export function editorRows(section:EditorSection|null,count:number,playOnly=false):number[][]{
  return editorSections.flatMap(s=>{
   if(s==="layout"&&count<2)return [];
   const header=[[sectionIndex(s)]];
   if(s!==section)return header;
   const rows=s==="layout"?Array.from({length:count},(_,i)=>[layoutIndex(i)]):
    s==="colors"?colorRows.slice(0,7):
-   s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57]]:
+   s==="cards"&&playOnly?[[47]]:s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57]]:
    s==="panels"?[colorRows[7],[130],colorRows[9],[2020],colorRows[8],[131]]:[[52,53],colorRows[10],[2021]];
   return [...header,...rows];
  });
 }
-export function appearanceEditorMove(p:Point,d:Direction,section:EditorSection|null,count:number,expanded=false):Point|null{
+export function appearanceEditorMove(p:Point,d:Direction,section:EditorSection|null,count:number,expanded=false,playOnly=false):Point|null{
  const at=(index:number):Point=>({zone:"appearance",index});
  const rail=(index:number):Point=>({zone:"rail",index});
- const left=expanded?[]:editorRows(section,count),right=[[50,51],[expandPreviewIndex]],footer=expanded?[]:[54,55,56];
+ const left=expanded?[]:editorRows(section,count,playOnly),right=[[50,51],[expandPreviewIndex]],footer=expanded?[]:[54,55,56];
  if(p.zone==="rail")return expanded?at(50):d==="right"?at(left[0][0]):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
  if(p.zone!=="appearance")return at(expanded?50:left[0][0]);
  const i=p.index,l=left.findIndex(r=>r.includes(i)),r=right.findIndex(row=>row.includes(i)),f=footer.indexOf(i);

@@ -85,3 +85,9 @@ All Home layouts use the shared `morph-carousel-card` wrapper and
 or a nested button) draws the configured card outline. An idle card has no
 border. The miniature uses `morph-preview-card-focus` to simulate focus
 independently of its expanded/selected geometry.
+
+### Coverflow and Immersive (v0.2.45)
+
+Both views use the current Home tab and the host's ordered list of up to ten games. Coverflow keeps the focused poster centered with two progressively smaller neighbors on either side. Use left and right to wrap, down for Play and up for filters. Immersive starts on Play. Move up to the pagination dots to change games, or swipe the hero. The three dots track a moving window within the tab. The rail still opens the full Library.
+
+The timings area opens HowLongToBeat. Immersive opens either available official screenshot in a dialog and returns focus to the same thumbnail. Local Steam media and existing layout actions are unchanged. The two views share their rendering and constraints with Appearance. Both use the orange reference accent when no custom accent is configured. Custom colors take priority. Coverflow defaults to a 4 px focused outline and Immersive to a 3 px Play outline. Neither default overwrites saved widths.

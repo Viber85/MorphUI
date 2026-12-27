@@ -41,6 +41,7 @@ export type HomeDetailProps={
  storePage:()=>void;
  hltbAction:()=>void;
  mediaStep:(delta:number)=>void;
+ openScreenshot?:(index:number)=>void;
  mediaLibrary:()=>void;
 };
 

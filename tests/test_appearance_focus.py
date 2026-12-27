@@ -138,3 +138,16 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual({k: actual[k] for k in new}, new)
             for key, bad in [("detailOutlineWidth", -1), ("buttonOutlineWidth", 7), ("buttonOutlineWidth", True), ("detailOutline", "red"), ("buttonOutline", "#abc")]:
                 self.assertFalse((await plugin.save_appearance({**old, **new, key: bad}))["ok"])
+
+    async def test_feature_layout_defaults_and_overrides(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            for layout, key, initial in (("coverflow", "cardOutlineWidth", 4), ("immersive", "playOutlineWidth", 3)):
+                self.assertTrue((await plugin.save_home_layout(layout))["ok"])
+                self.assertEqual((await Plugin().get_home_layout())["layout"], layout)
+                profile = (await plugin.get_appearance(layout))["appearance"]
+                self.assertEqual(profile[key], initial)
+                settings = dict(accent="#abcdef", background="", surface="", primary="", secondary="")
+                self.assertTrue((await plugin.save_appearance({**settings, **profile, key: 0}, layout))["ok"])
+                self.assertEqual((await Plugin().get_appearance(layout))["appearance"][key], 0)
+            self.assertEqual((await plugin.get_appearance("classic"))["appearance"]["accent"], "#abcdef")

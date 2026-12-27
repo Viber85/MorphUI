@@ -9,6 +9,7 @@ export type HomeNavigationState={
  activeFilter:number;
  library:boolean;
  hasSelection:boolean;
+ mediaCount?:number;
  hasTransfer:boolean;
 };
 
@@ -26,7 +27,7 @@ export type HomeLayoutNavigation={
  tabChange:(from:Point,tab:number,hasGame:boolean)=>HomeTabFocus|null;
 };
 
-export type HomeLayoutMode={library:boolean;grid:boolean};
+export type HomeLayoutMode={library:boolean;grid:boolean;fitTabs?:boolean};
 type Cleanup=void|(()=>void);
 
 // All DOM measurements and view-specific scrolling are scoped to this host.

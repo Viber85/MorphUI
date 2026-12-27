@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "All Home carousels use borderless unfocused game cards and the shared configurable outline only while the cover itself has focus. Selection and secondary action focus remain independent. Appearance previews synchronized. Hardware testing required." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Coverflow and Immersive Home layouts with matching Appearance previews, controller navigation, touch swipes, full artwork and HowLongToBeat details. Select a layout in Morph > Appearance > Home layout. On-device verification pending." --target "$GITHUB_SHA"
