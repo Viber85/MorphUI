@@ -10,7 +10,13 @@ export const WHAT_TO_PLAY_CSS=`
 .morph-home .morph-wtp-filters{display:flex;align-items:center;gap:.7vw;flex:none}
 .morph-home :is(.morph-wtp-filter,.morph-wtp-refresh,.morph-wtp-dismiss,.morph-wtp-play){height:5.1vh;min-height:29px;font-size:clamp(11px,1.2vw,20px);padding:0 1.15vw;border:1px solid #ffffff30;border-radius:7px;gap:.55vw;white-space:nowrap;font-weight:600;background:var(--morph-surface,#17191e);color:var(--morph-text-primary,#fff)}
 .morph-home .morph-wtp-filter.chosen,.morph-home .morph-wtp-play{background:var(--morph-accent);color:#fff;border-color:transparent}
-.morph-home .morph-wtp-refresh{margin-left:auto;background:transparent}
+.morph-home .morph-wtp-source{margin-left:auto;max-width:16vw}
+.morph-home .morph-wtp-refresh{margin-left:0;background:transparent}
+.morph-home .morph-wtp-catalog{display:inline-block;margin-left:.75em;color:var(--morph-text-secondary,#adb0ba);font-size:.87em}
+.morph-home .morph-wtp-pick-copy>small.morph-wtp-explanation{color:var(--morph-text-secondary,#b4b8c2);font-size:clamp(9px,.98vw,16px)}
+.morph-home .morph-wtp-detail p.morph-wtp-explanation{color:var(--morph-text-secondary,#d3d5de);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:900px){.morph-home :is(.morph-wtp-filter,.morph-wtp-refresh){padding-inline:.75vw;gap:.3vw;font-size:clamp(10px,1.14vw,17px)}.morph-home .morph-wtp-catalog{display:block;margin-left:0;margin-top:.3em}}
+
 .morph-home .morph-wtp-feature{height:34.5vh;flex:none;display:grid;grid-template-columns:55% minmax(0,1fr);border-radius:11px;overflow:hidden;border:1px solid #ffffff19;background:var(--morph-surface,#17191e)}
 .morph-home .morph-wtp-hero{position:relative;overflow:hidden;display:grid;place-items:center;min-width:0;background:#11141a}
 .morph-home .morph-wtp-hero img,.morph-home .morph-wtp-thumb img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}

@@ -2,18 +2,22 @@ import type {LibraryGame} from "./steam";
 import type {CompletedEntry} from "./completedCore";
 import type {LifetimeGame} from "./activityCore";
 import type {Point,Direction} from "./navigation";
-import {completedKey} from "./completedCore.ts";
+import {completedKey,gameSource,sourceLabel,type GameSource} from "./completedCore.ts";
 import {railStep} from "./navigation.ts";
 export type RecommendationMetadata={genres?:string[];tags?:string[];kind?:string;error?:string};
 export type HistorySeed={game:LibraryGame;minutes:number;completed:boolean;weight:number};
-export type Recommendation={game:LibraryGame;key:string;reason:string;tags:string[];score:number;hours:number|null;minutes:number|null};
+export type Recommendation={game:LibraryGame;key:string;reason:string;explanation:string;tags:string[];score:number;hours:number|null;minutes:number|null};
 export const recommendationFilters=["All games","Installed","Under 5h","5–15h","15+ h"] as const;
 export type RecommendationFilter=0|1|2|3|4;
+export const recommendationSources=["all","steam","gog","epic"] as const;
+export type RecommendationSource=typeof recommendationSources[number];
+export const sourceName=(source:RecommendationSource)=>source==="all"?"All stores":sourceLabel(source);
+export const SOURCE_FILTER_INDEX=11;
 export const titleKey=(title:string)=>title.normalize("NFKD").replace(/[™®©]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 export const metadataKey=(g:LibraryGame)=>completedKey(g)+":"+titleKey(g.title);
 const finite=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)&&v>=0?v:null;
 export function historyMinutes(g:LibraryGame,tracked:ReadonlyMap<string,number|null>,lifetime:readonly LifetimeGame[]){
- const key=completedKey(g);const recorded=lifetime.find(x=>x.key===key)?.ms;
+ const key=completedKey(g);const recorded=Math.max(0,...lifetime.filter(x=>x.key===key).map(x=>x.ms));
  const values=[finite(g.playtimeMinutes),finite(tracked.get(key)),recorded===undefined?null:finite(recorded/60000)].filter((v):v is number=>v!==null);
  const best=Math.max(0,...values);return best>0||g.playtimeKnown||tracked.get(key)===0?best:null;
 }
@@ -33,9 +37,9 @@ export function historySeeds(games:readonly LibraryGame[],completed:readonly Com
  return [...byTitle.values()].sort((a,b)=>b.weight-a.weight||b.minutes-a.minutes||a.game.title.localeCompare(b.game.title)).slice(0,20);
 }
 const terms=(m:RecommendationMetadata|undefined)=>new Map<string,{label:string;weight:number}>([...(m?.genres??[]).map(x=>[x.toLowerCase(),{label:x,weight:1.5}] as const),...(m?.tags??[]).map(x=>[x.toLowerCase(),{label:x,weight:3}] as const)]);
-export function rankRecommendations(games:readonly LibraryGame[],seeds:readonly HistorySeed[],completed:readonly CompletedEntry[],tracked:ReadonlyMap<string,number|null>,lifetime:readonly LifetimeGame[],metadata:ReadonlyMap<string,RecommendationMetadata>,times:ReadonlyMap<string,number|null>,dismissed:ReadonlySet<string>,filter:RecommendationFilter=0):Recommendation[]{
+export function rankRecommendations(games:readonly LibraryGame[],seeds:readonly HistorySeed[],completed:readonly CompletedEntry[],tracked:ReadonlyMap<string,number|null>,lifetime:readonly LifetimeGame[],metadata:ReadonlyMap<string,RecommendationMetadata>,times:ReadonlyMap<string,number|null>,dismissed:ReadonlySet<string>,filter:RecommendationFilter=0,source:RecommendationSource="all"):Recommendation[]{
  const finished=new Set(completed.map(e=>titleKey(e.title)));const byTitle=new Map<string,Recommendation>();const seedTerms=seeds.map(seed=>({seed,other:terms(metadata.get(metadataKey(seed.game)))}));
- for(const game of games){const key=completedKey(game),name=titleKey(game.title),m=metadata.get(metadataKey(game));if(!name||finished.has(name)||dismissed.has(name)||dismissed.has(key)||game.appType!==undefined&&game.appType!==1&&!game.nonSteam||m?.kind&&m.kind!=="game"||game.nonSteam&&!game.provider&&m?.kind!=="game")continue;
+ for(const game of games){const key=completedKey(game),name=titleKey(game.title),m=metadata.get(metadataKey(game));if(source!=="all"&&gameSource(game)!==source)continue;if(!name||finished.has(name)||dismissed.has(name)||dismissed.has(key)||game.appType!==undefined&&game.appType!==1&&!game.nonSteam||m?.kind&&m.kind!=="game"||game.nonSteam&&!game.provider&&m?.kind!=="game")continue;
   const minutes=historyMinutes(game,tracked,lifetime),hours=finite(times.get(metadataKey(game)));if(minutes!==null&&minutes>60)continue;
   if(filter===1&&!game.installed||filter===2&&(hours===null||hours>=5)||filter===3&&(hours===null||hours<5||hours>15)||filter===4&&(hours===null||hours<=15))continue;
   const t=terms(m);let score=0,reason=game.installed?"Installed and ready":"From your library",matched:string[]=[];
@@ -43,20 +47,43 @@ export function rankRecommendations(games:readonly LibraryGame[],seeds:readonly 
    const similarity=common.reduce((n,[k,v])=>n+Math.min(v.weight,other.get(k)!.weight),0)/Math.sqrt(Math.max(1,t.size)*Math.max(1,other.size));const value=similarity*seed.weight;
    if(value>score){score=value;matched=common.sort((a,b)=>b[1].weight-a[1].weight).map(([,v])=>v.label).slice(0,3);reason=seed.completed?"Because you completed "+seed.game.title:(seed.minutes>0||seed.game.lastPlayed>0)?"Because you played "+seed.game.title:"Similar to your favorite "+seed.game.title;}
   }
-  score+=(game.installed ? .45:0)+(game.favorite ? .35:0)+(minutes===0 ? .12:0);const rec={game,key,reason,tags:matched.length?matched:[...(m?.genres??[]),...(m?.tags??[])].slice(0,3),score,hours,minutes};const old=byTitle.get(name);
+  score+=(game.installed ? .45:0)+(game.favorite ? .35:0)+(minutes===0 ? .12:0);const explanation=matched.length?"Shared: "+matched.join(" · "):m?.genres?.length||m?.tags?.length?"Discovery pick · no strong match yet":m?"Discovery pick · metadata unavailable":"Discovery pick · metadata pending";
+  const evidence=matched.length?explanation:explanation+(minutes===null?" · playtime unknown":minutes===0?" · not yet played":" · barely played");
+  const rec={game,key,reason,explanation:evidence,tags:matched.length?matched:[...(m?.genres??[]),...(m?.tags??[])].slice(0,3),score,hours,minutes};const old=byTitle.get(name);
   if(!old||rec.score>old.score||rec.score===old.score&&game.installed&&!old.game.installed)byTitle.set(name,rec);
  }
  return [...byTitle.values()].sort((a,b)=>b.score-a.score||a.game.title.localeCompare(b.game.title)||a.key.localeCompare(b.key));
 }
-export function pickRecommendations(ranked:readonly Recommendation[],refresh:number){
- if(ranked.length<=4)return [...ranked];const start=refresh===0?0:refresh%Math.min(8,ranked.length);return [...ranked.slice(start),...ranked.slice(0,start)].slice(0,4);
+// Order the highest-ranked member of each provider before filling with
+// further ranked games. Provider diversity never changes actual match scores.
+export function interleaveSources<T>(values:readonly T[],game:(value:T)=>LibraryGame):T[]{
+ const lists=new Map<GameSource,T[]>();for(const v of values){const source=gameSource(game(v));const list=lists.get(source)??[];list.push(v);lists.set(source,list);}
+ const groups=[...lists.values()],result:T[]=[];
+ for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const g of groups)if(g[i]!==undefined)result.push(g[i]);
+ return result;
+}
+export function pickRecommendations(ranked:readonly Recommendation[],seen:ReadonlySet<string>=new Set(),offset=0){
+ const unseen=ranked.filter(r=>!seen.has(titleKey(r.game.title)));
+ if(!unseen.length)return [];
+ const order=interleaveSources(unseen,r=>r.game);
+ if(order.length<=4&&offset>0){const n=offset%order.length;return [...order.slice(n),...order.slice(0,n)];}
+ return order.slice(0,4);
+}
+// An entire page is retired per refresh, not one card. Start a new cycle
+// only after every eligible title has been shown; avoid the last page if possible.
+export function advanceRecommendationCycle(ranked:readonly Recommendation[],seen:ReadonlySet<string>,shown:Iterable<string>,current:readonly Recommendation[]){
+ const next=new Set([...seen,...shown,...current.map(r=>titleKey(r.game.title))]);
+ if(ranked.some(r=>!next.has(titleKey(r.game.title))))return {seen:next,cycled:false};
+ const last=new Set(current.map(r=>titleKey(r.game.title)));
+ return {seen:ranked.some(r=>!last.has(titleKey(r.game.title)))?last:new Set<string>(),cycled:true};
 }
 export const WHAT_TO_PLAY_RAIL=8;
 export function recommendationMove(p:Point,d:Direction,count:number,filter:number,resettable=false):Point|null{
  const at=(index:number):Point=>({zone:"recommendation",index});const rail={zone:"rail",index:WHAT_TO_PLAY_RAIL} as Point;
  if(p.zone==="rail")return d==="right"?at(filter):railStep(p.index,d);
  if(p.zone!=="recommendation")return at(filter);
- const i=p.index;if(i<=5){if(d==="down")return count||resettable?at(6):null;if(d==="left")return i?at(i-1):rail;if(d==="right")return i<5?at(i+1):null;return null;}
+ const i=p.index,top=[0,1,2,3,4,SOURCE_FILTER_INDEX,5],position=top.indexOf(i);
+ if(position>=0){if(d==="down")return count||resettable?at(6):null;if(d==="left")return position?at(top[position-1]):rail;if(d==="right")return position+1<top.length?at(top[position+1]):null;return null;}
  if(!count&&i===6)return d==="up"?at(filter):d==="left"?rail:null;
  if(i===6||i===7){if(d==="up")return at(filter);if(d==="down")return count>1?at(8+(i===7?Math.min(2,count-2):0)):null;return d==="left"?i===7?at(6):rail:i===6?at(7):null;}
  if(i>=8&&i<7+count){if(d==="up")return at(i===8?6:7);if(d==="left")return i>8?at(i-1):rail;if(d==="right")return i+1<7+count?at(i+1):null;}

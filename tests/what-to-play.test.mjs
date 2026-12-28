@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {historyMinutes,historySeeds,rankRecommendations,pickRecommendations,metadataKey,recommendationMove} from "../src/whatToPlayCore.ts";
+import {historyMinutes,historySeeds,rankRecommendations,pickRecommendations,advanceRecommendationCycle,interleaveSources,titleKey,metadataKey,recommendationMove} from "../src/whatToPlayCore.ts";
 import {railStep,RAIL_ORDER} from "../src/navigation.ts";
 import {readFileSync} from "node:fs";
 const game=(id,title,more={})=>({id,title,installed:false,favorite:false,nonSteam:false,lastPlayed:0,playtimeMinutes:0,playtimeKnown:true,appType:1,...more});
@@ -40,12 +40,12 @@ test("duration filters are based on known main story values only, never unknown 
  assert.deepEqual(rank(3).map(x=>x.game.id),[2]);
  assert.deepEqual(rank(4),[]);
  assert.ok(rank(1).every(x=>x.game.installed));
- const picks=[...rank(),...rank()];assert.notDeepEqual(pickRecommendations(picks,1),pickRecommendations(picks,0));
+ const picks=rank();assert.notDeepEqual(pickRecommendations(picks,new Set(),1),pickRecommendations(picks));
 });
 test("compass is reachable between Library and Completed, all recommendation controls are connected",()=>{
  assert.deepEqual(RAIL_ORDER,[0,1,8,2,3,4,5,6,7]);assert.deepEqual(railStep(1,"down"),{zone:"rail",index:8});assert.deepEqual(railStep(8,"down"),{zone:"rail",index:2});
  for(let count=0;count<=4;count++)for(const reset of [false,true]){
-  const ids=[0,1,2,3,4,5,...(count?[6,7]:reset?[6]:[]),...Array.from({length:Math.max(0,count-1)},(_,i)=>8+i)];
+  const ids=[0,1,2,3,4,5,11,...(count?[6,7]:reset?[6]:[]),...Array.from({length:Math.max(0,count-1)},(_,i)=>8+i)];
   const allowed=new Set([...ids.map(i=>"recommendation:"+i),...RAIL_ORDER.map(i=>"rail:"+i)]);
   const q=[{zone:"rail",index:8}],seen=new Set();
   while(q.length){const p=q.shift(),key=p.zone+":"+p.index;if(seen.has(key))continue;seen.add(key);for(const d of ["up","down","left","right"]){const to=recommendationMove(p,d,count,0,reset);if(to){assert.ok(allowed.has(to.zone+":"+to.index));q.push(to);}}}
@@ -56,4 +56,32 @@ test("What to Play reuses guarded Steam and provider launch, native focus and to
  const home=readFileSync("src/Home.tsx","utf8"),page=readFileSync("src/pages/WhatToPlayPage.tsx","utf8"),hook=readFileSync("src/pages/useWhatToPlay.ts","utf8");
  assert.match(home,/onWhatToPlay=\{openWhatToPlay\}/);assert.match(home,/recommendationMove\(p,d,recommendations.items.length/);assert.match(home,/morph-what-to-play/);assert.match(home,/hint\("refresh",recommendations.refresh\)/);
  assert.match(page,/model.items.slice\(1\)/);assert.doesNotMatch(page,/Cyberpunk|Deus Ex|Banishers/);assert.match(hook,/yourPlaytimeMinutes\(account,g/);assert.match(hook,/readActivity\(account,0,Date.now\(\)\+1\)/);assert.match(hook,/slice\(0,32\)/);
+});
+
+
+test("mixed Steam/GOG/Epic catalogs include all stores and refresh retires the entire displayed page",()=>{
+ const mixed=[...Array.from({length:15},(_,i)=>game(100+i,"Steam "+i,{installed:true})),...Array.from({length:5},(_,i)=>game(-100-i,"GOG "+i,{provider:"gog",providerId:String(i),nonSteam:true,playtimeKnown:false})),...Array.from({length:6},(_,i)=>game(-200-i,"Epic "+i,{provider:"epic",providerId:String(i),nonSteam:true,playtimeKnown:false}))];
+ const ranked=rankRecommendations(mixed,[],[],new Map(),[],new Map(),new Map(),new Set());
+ assert.equal(ranked.length,26);
+ let seen=new Set(),shown=new Set();
+ for(let round=0;round<7;round++){
+  const picks=pickRecommendations(ranked,seen);
+  if(round===0){assert.ok(picks.some(x=>x.game.provider==="gog"));assert.ok(picks.some(x=>x.game.provider==="epic"));}
+  for(const p of picks){assert.ok(!shown.has(p.key),"repeated "+p.key);shown.add(p.key);}
+  const next=advanceRecommendationCycle(ranked,seen,[],picks);
+  if(round<6)assert.equal(next.cycled,false);
+  else assert.equal(next.cycled,true);
+  seen=next.seen;
+ }
+ assert.equal(shown.size,26);
+ assert.deepEqual(interleaveSources(mixed,g=>g).slice(0,3).map(g=>g.provider??"steam"),["steam","gog","epic"]);
+ const gogOnly=rankRecommendations(mixed,[],[],new Map(),[],new Map(),new Map(),new Set(),0,"gog");
+ assert.equal(gogOnly.length,5);assert.ok(gogOnly.every(r=>r.game.provider==="gog"));
+ const dup=rankRecommendations(games,seeds,completed,new Map(),[],metadata,times,new Set(),0,"epic");
+ assert.equal(dup[0].game.id,epic.id);
+});
+test("explanation exposes actual shared tags and explicitly labels missing metadata",()=>{
+ const a=rank()[0];assert.match(a.reason,/completed Cyberpunk/);assert.match(a.explanation,/Shared: Stealth/);
+ const blank=rankRecommendations([game(-30,"Unknown Epic",{nonSteam:true,provider:"epic",providerId:"x",playtimeKnown:false})],[],[],new Map(),[],new Map(),new Map(),new Set());
+ assert.match(blank[0].explanation,/metadata pending.*playtime unknown/);
 });

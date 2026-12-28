@@ -33,3 +33,20 @@ class RecommendationTest(unittest.TestCase):
             self.assertEqual(service.cached_bulk([{"id":1,"title":"Game"}])["entries"][0]["extras"],8)
             self.assertEqual(service.cached_bulk([{"id":1,"title":"Game"}],"main")["entries"][0]["main"],4)
             self.assertEqual(service.cached_bulk([{"id":1,"title":"Wrong"}],"main"),{"entries":[]})
+
+    def test_external_catalog_and_gog_public_product_fallback(self):
+        epic=store_metadata.provider_recommendation_features("epic","title",{"metadata":{"description":"A cyberpunk stealth RPG","genres":[{"name":"RPG"}]}},{"genres":[]})
+        self.assertIn("RPG",epic["genres"])
+        self.assertIn("Cyberpunk",epic["tags"])
+        calls=[]
+        def read(url):
+            calls.append(url)
+            return json.dumps({"id":123,"description":{"lead":"A dark fantasy adventure"},"genres":[{"name":"Adventure"}]})
+        gog=store_metadata.provider_recommendation_features("gog","123",{},{"genres":[],"tags":[]},read=read)
+        self.assertEqual(len(calls),1)
+        self.assertIn("/products/123?",calls[0])
+        self.assertIn("Adventure",gog["genres"])
+        self.assertIn("Dark fantasy",gog["tags"])
+        invalid=store_metadata.provider_recommendation_features("gog","../../private",{},{"genres":[]},read=read)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(invalid["genres"],[])

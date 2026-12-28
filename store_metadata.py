@@ -292,3 +292,53 @@ def recommendation_metadata(appid, title):
         return recommendation_features(lookup(appid))
     if not isinstance(title, str) or not 2 <= len(title) <= 180 or re.search(r"[\\/]|\.(?:exe|appimage)$", title, re.I): return {}
     return recommendation_features(lookup_title(title))
+
+def _catalog_labels(value):
+    if not isinstance(value, list):
+        return []
+    labels = []
+    for item in value:
+        raw = item if isinstance(item, str) else next((item.get(key) for key in ("name", "title", "description", "label") if isinstance(item.get(key), str)), "") if isinstance(item, dict) else ""
+        label = clean(raw)
+        if label and not label.isdigit() and len(label) <= 80 and label not in labels:
+            labels.append(label)
+    return labels[:30]
+
+
+def catalog_recommendation_features(row):
+    """Provider catalog labels and public descriptions, never play history."""
+    if not isinstance(row, dict):
+        return {}
+    meta = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+    description = meta.get("longDescription") or meta.get("description") or row.get("description") or ""
+    if isinstance(description, dict):
+        description = description.get("lead") or description.get("full") or ""
+    genres = list(dict.fromkeys(_catalog_labels(row.get("genres")) + _catalog_labels(meta.get("genres"))))
+    tags = list(dict.fromkeys(_catalog_labels(row.get("tags")) + _catalog_labels(meta.get("tags"))))
+    data = recommendation_features({"description": clean(description), "genres": genres})
+    data["tags"] = list(dict.fromkeys(tags + data.get("tags", [])))[:30]
+    return data
+
+
+def merge_recommendation_features(primary, additional):
+    result = dict(primary or {})
+    for field in ("genres", "tags"):
+        result[field] = list(dict.fromkeys(_catalog_labels(result.get(field)) + _catalog_labels((additional or {}).get(field))))[:30]
+    return result
+
+
+def provider_recommendation_features(provider, product, row, primary, read=fetch):
+    """Combine the owned provider catalog with a verified public GOG product."""
+    result = merge_recommendation_features(primary, catalog_recommendation_features(row))
+    if provider != "gog" or not isinstance(product, str) or not re.fullmatch(r"[0-9]{1,14}", product):
+        return result
+    if result.get("genres") and result.get("tags"):
+        return result
+    try:
+        # Fixed origin and digits-only ID; no account or credential leaves Decky.
+        product_data = json.loads(read("https://api.gog.com/products/" + product + "?locale=en-US&expand=description"))
+        if isinstance(product_data, dict) and str(product_data.get("id")) == product:
+            result = merge_recommendation_features(result, catalog_recommendation_features(product_data))
+    except (OSError, ValueError, TypeError):
+        pass
+    return result

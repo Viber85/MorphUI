@@ -991,9 +991,24 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
     async def recommendation_hltb_cached(self, games):
         return await asyncio.to_thread(hltb_service.cached_bulk, games, "main")
 
-    async def get_recommendation_metadata(self, appid, title):
+    async def get_recommendation_metadata(self, appid, title, provider="", account="", product=""):
+        def lookup():
+            module = bundled("store_metadata")
+            primary = module.recommendation_metadata(appid, title)
+            if provider not in ("gog", "epic") or not account or not product:
+                return primary
+            listing = _load_gog().library(account) if provider == "gog" else self._epic_provider().library(account)
+            if not isinstance(listing, dict) or not listing.get("ok"):
+                return primary
+            for row in listing.get("games", []):
+                if not isinstance(row, dict):
+                    continue
+                actual = str(row.get("id", "")) if provider == "gog" else str(row.get("app_name") or row.get("appName") or "")
+                if actual == product:
+                    return module.provider_recommendation_features(provider, product, row, primary)
+            return primary
         try:
-            return await asyncio.to_thread(bundled("store_metadata").recommendation_metadata, appid, title)
+            return await asyncio.to_thread(lookup)
         except Exception:
             return {}
 
