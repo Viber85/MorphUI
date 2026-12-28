@@ -1,3 +1,7 @@
+import {BackupPage} from "./pages/BackupPage";
+import {BACKUP_CSS} from "./styles/backup";
+import {backupMove} from "./backupCore";
+import {FiArchive} from "react-icons/fi";
 import {DOWNLOAD_CSS} from "./styles/downloads";
 import {downloadPrefs,savePrefs} from "./DownloadOptions";
 import type {Prefs} from "./downloadManagerCore";
@@ -94,6 +98,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const ActiveHomeLayout=layout.view;
  const navigation=layout.navigation,geometry=layout.geometry;
  const [morphOpen,setMorphOpen]=useState(false);
+ const [backupOpen,setBackupOpen]=useState(false);
  const [appearanceRevision,setAppearanceRevision]=useState(0);
  const appearance=useAppearance(homeLayout.id,appearanceRevision);
  const libraryAppearance=useAppearance(homeLayout.id===DEFAULT_HOME_LAYOUT?null:DEFAULT_HOME_LAYOUT,appearanceRevision);
@@ -115,7 +120,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const restoreNavigation=sharedPageOpen?classicLayout.navigation:navigation;
  const [sgdbConfigured,setSgdbConfigured]=useState(false),[gogConnected,setGogConnected]=useState(false),[epicConnected,setEpicConnected]=useState(false);
  const closeAppearance=()=>{editorAppearance.setPreview(null);appearancePicker.current=false;setAppearanceOpen(false);setRequest({zone:"integration",index:4});};
- const closeMorph=()=>{setAppearanceOpen(false);setTabManagerOpen(false);setMorphOpen(false);setRequest({zone:"rail",index:5});};
+ const closeMorph=()=>{setBackupOpen(false);setAppearanceOpen(false);setTabManagerOpen(false);setMorphOpen(false);setRequest({zone:"rail",index:5});};
  const refreshProviders=()=>{void sgdbStatus().then(s=>setSgdbConfigured(s.has_key)).catch(()=>{});const id=getActiveUserId();if(id){void gogStatus(id).then(s=>setGogConnected(s.connected)).catch(()=>{});void epicStatus(id).then(s=>setEpicConnected(s.connected)).catch(()=>{});}};
  useEffect(()=>{if(morphOpen)refreshProviders();},[morphOpen]);
  const openProvider=(index:number)=>{
@@ -382,7 +387,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     }
     return {key:"blank",index:-1,viewport,vertical:true};
    }
-   const picks=el.querySelector<HTMLElement>(".morph-what-to-play,.morph-download-page");
+   const picks=el.querySelector<HTMLElement>(".morph-what-to-play,.morph-download-page,.morph-backup-page,.morph-integration-page[aria-label=\"Morph integrations\"]");
    if(picks){
     const rail=el.querySelector<HTMLElement>(".morph-rail");
     if(!inside(picks.getBoundingClientRect(),x,y)&&(!rail||!inside(rail.getBoundingClientRect(),x,y)))return null;
@@ -532,7 +537,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
   if(!node)return false;
-  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(grid&&!sharedPageOpen&&p.zone==="cover")revealCard(p.index);else if(completedOpen){if(p.zone==="completedCard"){const g=node.closest<HTMLElement>(".morph-completed-grid");if(g){const a=node.getBoundingClientRect(),b=g.getBoundingClientRect();const top=b.top+(g.querySelector(".morph-completed-columns")?.getBoundingClientRect().height??0);g.scrollTop+=a.top<top?a.top-top:a.bottom>b.bottom?a.bottom-b.bottom:0;}}if(root.current)root.current.scrollLeft=0;}else if(downloadsOpen&&p.zone==="integration")node.scrollIntoView({block:"nearest"});else (sharedPageOpen||library?classicLayout.geometry:geometry).revealFocus(node,p);return true;}}catch{}
+  try{const trees=getGamepadNavigationTrees() as unknown as SteamFocusTree[];if(Array.isArray(trees)&&takeNativeGamepadFocus(trees,node,b)){if(grid&&!sharedPageOpen&&p.zone==="cover")revealCard(p.index);else if(completedOpen){if(p.zone==="completedCard"){const g=node.closest<HTMLElement>(".morph-completed-grid");if(g){const a=node.getBoundingClientRect(),b=g.getBoundingClientRect();const top=b.top+(g.querySelector(".morph-completed-columns")?.getBoundingClientRect().height??0);g.scrollTop+=a.top<top?a.top-top:a.bottom>b.bottom?a.bottom-b.bottom:0;}}if(root.current)root.current.scrollLeft=0;}else if((downloadsOpen||backupOpen||morphOpen)&&p.zone==="integration")node.scrollIntoView({block:"nearest"});else (sharedPageOpen||library?classicLayout.geometry:geometry).revealFocus(node,p);return true;}}catch{}
   return false;
  }
  useEffect(()=>{
@@ -617,7 +622,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   }
   if(morphOpen){
    if(tabManagerOpen&&p.zone==="rail"&&d==="right"){tabManagerFirst.current?.focus();return true;}
-   const target=morphMove(p,d);
+   const target=backupOpen?backupMove(p,d):morphMove(p,d);
    if(target)focusPoint(target,code[d]);
    return true;
   }
@@ -710,7 +715,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(showSettings)return exitDownloadOptions();
   if(downloadsOpen)return closeDownloads();
   if(morphOpen){
-   if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}
+   if(backupOpen){setBackupOpen(false);setRequest({zone:"integration",index:5});}
+   else if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}
    else closeMorph();
    return;
   }
@@ -752,6 +758,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(p.zone==="rail"&&p.index!==4)setDownloadsOpen(false);
    activate();
   });
+  if(morphOpen&&!tabManagerOpen&&!appearanceOpen&&(p.zone==="integration"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{setFocus(p);focusPoint(p,GamepadButton.DIR_DOWN);if(p.zone==="rail"){setBackupOpen(false);if(p.index!==5)setMorphOpen(false);}activate();});
   if(recommendOpen&&(p.zone==="recommendation"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{setFocus(p);if(!focusPoint(p,GamepadButton.DIR_DOWN))onFocus?.();if(p.zone==="rail"&&p.index!==WHAT_TO_PLAY_RAIL)setRecommendOpen(false);activate();});
   if(activityOpen&&(p.zone.startsWith("activity")||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(activityDialog.current)return;if(p.zone==="rail"&&p.index!==3)setActivityOpen(false);setFocus(p);onFocus?.();activate();});
   if(completedOpen&&(p.zone==="completedCard"||p.zone==="completedTools"||p.zone==="letter"||p.zone==="rail"))completedTouchActions.current.set(p.zone+":"+p.index,()=>{if(addingCompleted.current)return;if(p.zone==="rail"&&p.index!==2)setCompletedOpen(false);setFocus(p);onFocus?.();activate();});
@@ -772,7 +779,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(activityOpen){if(p.zone.startsWith("activity"))activate();else if(p.zone==="rail"){if(p.index!==3)setActivityOpen(false);activate();}return;}
    if(completedOpen){if(addingCompleted.current)return;if(p.zone==="completedTools"||p.zone==="completedCard"||p.zone==="letter")activate();else if(p.zone==="rail"){if(p.index!==2)setCompletedOpen(false);activate();}return;}
    if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==4)setDownloadsOpen(false);activate();}return;}
-   if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();
+   if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:backupOpen?0:3});}else{setBackupOpen(false);setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();
   };
   if(p.zone===focus.zone&&p.index===focus.index&&(!tabManagerOpen||p.zone==="rail")){
    hint("select",confirmPoint);
@@ -786,7 +793,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!sharedPageOpen&&!e.detail?.is_repeat)activate();
   }:undefined}
-  preferredFocus={recommendOpen?p.zone==="recommendation"&&p.index===recommendations.filter:appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:HOME_LAYOUT_IDS.length>1?sectionIndex("layout"):sectionIndex("colors")):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?p.zone==="integration"&&p.index===0:morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:confirmPoint}
+  preferredFocus={recommendOpen?p.zone==="recommendation"&&p.index===recommendations.filter:appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:HOME_LAYOUT_IDS.length>1?sectionIndex("layout"):sectionIndex("colors")):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?p.zone==="integration"&&p.index===0:morphOpen?p.zone==="integration"&&p.index===(backupOpen?0:3):sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:confirmPoint}
   onSecondaryButton={appearanceOpen&&!appearancePicker.current?e=>{
    if(appearanceInput.current?.nativeInput())return;
    e.preventDefault();e.stopPropagation();
@@ -924,7 +931,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const activeAppearance=appearanceOpen&&editorAppearance.preview?{...appearance.value,...splitAppearance(editorAppearance.preview).global}:appearance.value;
  const displayedAppearance=library?libraryAppearanceFrom(activeAppearance,homeLayout.id===DEFAULT_HOME_LAYOUT?activeAppearance:libraryAppearance.value):activeAppearance;
  return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-card-skew={displayedAppearance.cardSkew||undefined} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(sharedPageOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS+DOWNLOAD_SETTINGS_CSS}</style>
+  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS+DOWNLOAD_SETTINGS_CSS+BACKUP_CSS}</style>
   {!sharedPageOpen&&!ribbon&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!sharedPageOpen&&!ribbon&&<div className="morph-scrim"/>}
   {viewing&&<div className="morph-shot-viewer" role="dialog" aria-label="Screenshot viewer">
@@ -933,7 +940,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   </div>}
   <NavigationRail control={control} expanded={focus.zone==="rail"}
    onHome={()=>{returnToEnd.current=null;activateFilter(0);home();}} onLibrary={()=>enterGrid()} onWhatToPlay={openWhatToPlay} onCompleted={openCompleted} onActivity={openActivity} onDownloads={openDownloads}
-   onMorph={()=>{setRecommendOpen(false);setActivityOpen(false);setCompletedOpen(false);setDownloadsOpen(false);setMorphOpen(true);setRequest({zone:"integration",index:3});}}
+   onMorph={()=>{setBackupOpen(false);setRecommendOpen(false);setActivityOpen(false);setCompletedOpen(false);setDownloadsOpen(false);setMorphOpen(true);setRequest({zone:"integration",index:3});}}
    onSettings={()=>nav("/settings")} onPower={()=>{try{Navigation.OpenPowerMenu();}catch{toaster.toast({title:"MorphUI",body:"Steam power menu unavailable."});}}}/>
   <div className="morph-main" style={sharedPageOpen?{display:"none"}:undefined}>
   <header className="morph-header">
@@ -973,10 +980,12 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {showSettings&&<DownloadSettingsPage draft={downloadDraft} set={setDownloadDraft} speed={changeDownloadSpeed} close={exitDownloadOptions} apply={applyDownloads} control={control}/>}
   {downloadsOpen&&!showSettings&&<DownloadsPage model={downloadsPage} control={control} openDownloadOptions={openDownloadOptions}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
-  {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.57</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+  {morphOpen&&backupOpen&&<BackupPage key={account} account={account} control={control} close={()=>{setBackupOpen(false);setRequest({zone:"integration",index:5});}}/>}
+  {morphOpen&&!tabManagerOpen&&!appearanceOpen&&!backupOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.58</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setEditorLayout(homeLayout.id);setAppearanceOpen(true);setRequest({zone:"appearance",index:HOME_LAYOUT_IDS.length>1?layoutIndex(HOME_LAYOUT_IDS.indexOf(homeLayout.id)):sectionIndex("colors")});},"Appearance","morph-integration-row")}
+   {control({zone:"integration",index:5},<><FiArchive/><span className="morph-integration-name"><strong>Backup &amp; Restore</strong><small>Protect settings, history and game setup</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setBackupOpen(true);setRequest({zone:"integration",index:0});},"Backup & Restore","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
    <div className="morph-integration-list">
    {[{name:"SteamGridDB",description:"Game artwork",icon:<FiImage/>},{name:"GOG",description:"Game library",icon:<FiShoppingBag/>},{name:"Epic Games",description:"Game library",icon:<FiShoppingBag/>}].map((item,index)=>control({zone:"integration",index},<>{item.icon}<span className="morph-integration-name"><strong>{item.name}</strong><small>{item.description}</small></span><span className="morph-integration-state">{<>{(index===0?sgdbConfigured:index===1?gogConnected:epicConnected)?<MdCheck className="morph-provider-connected" aria-hidden="true"/>:<MdClose className="morph-provider-disconnected" aria-hidden="true"/>}{(index===0?sgdbConfigured:index===1?gogConnected:epicConnected)?"Connected":"Not connected"}</>}</span><FiChevronRight className="morph-integration-chevron"/></>,()=>openProvider(index),item.name,"morph-integration-row"))}

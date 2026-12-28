@@ -1,17 +1,20 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent as RailEvent} from "react";
 import {useGridInfo} from "../GridInfo";
-import {sortForTab,sortDraft,sortRowIndex,type HomeSort} from "../homeSort";
+import {sortForTab,sortDraft,sortRowIndex,SORT_OPTIONS,type HomeSort} from "../homeSort";
 import {alphabetLetters,letterAtRailPosition,nearestPopulatedLetter,firstGameByLetter,alphabetPreviewLetter} from "../libraryAlphabet";
 import {gridRowsInView,gridRowScrollTarget} from "../libraryViewport";
 import {gamesForLibraryTab,type LibraryTab} from "../libraryTabs";
-import type {LibraryGame} from "../steam";
+import {getActiveUserId,type LibraryGame} from "../steam";
 import type {Point} from "../navigation";
 
 type Props={games:LibraryGame[];currentTab:LibraryTab;library:boolean;grid:boolean;overlayOpen:boolean;focus:Point;request:Point|null;setRequest:(point:Point|null)=>void};
 
 // Kept mounted by Home so switching pages does not discard selection, sort or scroll state.
 export function useLibraryPage({games,currentTab,library,grid,overlayOpen,focus,request,setRequest}:Props){
- const [orders,setOrders]=useState<Record<string,HomeSort>>({}),[availabilityIndex,setAvailability]=useState(0);
+ const account=getActiveUserId();
+ const readOrders=()=>{try{const raw=JSON.parse(localStorage.getItem("morph.library.sort."+account)||"{}");return Object.fromEntries(Object.entries(raw).filter(([k,v])=>k.length<80&&SORT_OPTIONS.some(o=>o.id===v))) as Record<string,HomeSort>}catch{return {}}};
+ const [orders,setOrders]=useState<Record<string,HomeSort>>(readOrders),[availabilityIndex,setAvailability]=useState(0);
+ useEffect(()=>setOrders(readOrders()),[account]);
  const [libraryId,setLibraryId]=useState<number>();
  const [topRow,setTopRow]=useState(0);
  const [rowsInView,setRowsInView]=useState(5);
@@ -35,7 +38,7 @@ export function useLibraryPage({games,currentTab,library,grid,overlayOpen,focus,
  const chooseSort=(id:HomeSort)=>{
   if(id===sort){closeSort();return;}
   setSortOrigin(null);
-  setOrders(old=>({...old,[currentTab.id]:id}));
+  setOrders(old=>{const next={...old,[currentTab.id]:id};try{if(account)localStorage.setItem("morph.library.sort."+account,JSON.stringify(next))}catch{}return next});
   setLibraryId(undefined);setTopRow(0);
   if(scroll.current)scroll.current.scrollTop=0;
   setRequest({zone:"cover",index:0});

@@ -17,7 +17,7 @@ export function downloadsMove(p:Point,d:Direction,rows:number[][]):Point|null{
 }
 
 export function morphMove(p:Point,d:Direction):Point|null{
- const order=[3,4,0,1,2];
+ const order=[3,4,5,0,1,2];
  const pos=order.indexOf(p.index);
  return p.zone==="rail"&&d==="right"?{zone:"integration",index:3}:p.zone==="integration"&&(d==="up"||d==="down")&&pos>=0?{zone:"integration",index:order[Math.max(0,Math.min(order.length-1,pos+(d==="up"?-1:1)))]}:integrationMove(p,d);
 }

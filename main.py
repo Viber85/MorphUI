@@ -328,6 +328,65 @@ def _shortcut_products(home,account):
 
 
 class Plugin:
+    def _backup_manager(self):
+        manager = bundled("backup_manager")
+        storage = self._gog_installer()
+        home,user=storage._home()
+        root=settings_path().parent
+        root.mkdir(parents=True,exist_ok=True)
+        cache_root.mkdir(parents=True,exist_ok=True)
+        return manager.Manager(root,cache_root,home,user,storage._locations(),
+            updates.installed_version(BASE / "package.json"),
+            {"tabs":bundled("library_tabs").validate,"completed":_validate_completed,
+             "layout":self._appearance_layout_id,"session":_validate_activity,
+             "activity_db":_activity_db,"epic_folder":bundled("epic_install")._folder_name})
+
+    async def _backup_call(self,operation,*args):
+        if not hasattr(self,"_backup_lock"):
+            self._backup_lock=asyncio.Lock()
+        try:
+            async with self._backup_lock:
+                def run():
+                    manager=self._backup_manager()
+                    if operation=="restore":
+                        for mod in (getattr(self,"_gog_install",None),getattr(self,"_epic_install",None)):
+                            if mod:
+                                with mod._LOCK:
+                                    if any(p.poll() is None for p in mod._JOBS.values()):
+                                        raise ValueError("Finish or cancel active installations before restoring.")
+                    result=getattr(manager,operation)(*args)
+                    return {"ok":True,"result":result}
+                reply=await asyncio.to_thread(run)
+                if operation=="restore":
+                    # Services retain public caches in memory. Reload the
+                    # restored data instead of later overwriting it with old cache.
+                    global hltb_service,proton_service
+                    try:
+                        hltb_service=hltb.HltbService(cache_root/"hltb.json")
+                        proton_service=protondb.ProtonDBService(cache_root/"proton.json")
+                        self._steamgriddb_service=None
+                    except Exception:
+                        log.warning("Restored public caches will load after Decky restarts")
+                return reply
+        except Exception as exc:
+            log.warning("Backup %s failed: %s",operation,type(exc).__name__)
+            return {"ok":False,"reason":str(exc)[:180]}
+
+    async def backup_destinations(self):
+        return await self._backup_call("destinations")
+
+    async def backup_list(self,destination:str,account:str):
+        return await self._backup_call("list",destination,account)
+
+    async def backup_create(self,destination:str,account:str,categories:list,local:dict,automatic:bool=False):
+        return await self._backup_call("create",destination,account,categories,local,"auto" if automatic else "backup")
+
+    async def backup_inspect(self,destination:str,name:str,account:str):
+        return await self._backup_call("inspect",destination,name,account)
+
+    async def backup_restore(self,destination:str,name:str,account:str,sha:str,categories:list,local:dict,live_shortcuts:list):
+        return await self._backup_call("restore",destination,name,account,sha,categories,local,live_shortcuts)
+
     async def get_shortcut_products(self, account: str):
         home,_=self._gog_installer()._home()
         return await asyncio.to_thread(_shortcut_products,home,account)
@@ -842,7 +901,7 @@ class Plugin:
             key = provider.read_key(_steamgriddb_config_dir())
             if not key:
                 return {"status": "unavailable", "cover": None, "hero": None}
-            if not hasattr(self, "_steamgriddb_service"):
+            if self._steamgriddb_service is None:
                 self._steamgriddb_service = provider.ArtworkService(_steamgriddb_cache_path())
             return await asyncio.to_thread(self._steamgriddb_service.lookup, title, key)
         except Exception:
@@ -923,8 +982,25 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
             **opts,capture_output=True,text=True,timeout=8)
         return json.loads(proc.stdout) if not proc.returncode else {"ok":False}
 
+    def _recovered_launch(self, result, provider, account, product):
+        if not result.get("ok") or not result.get("install_dir") or result.get("shortcut") or not re.fullmatch(r"[0-9]{1,10}",str(account)):
+            return result
+        try:
+            path=settings_path().parent/("backup-recovery-"+account+".json")
+            if path.is_symlink() or path.stat().st_size>2_000_000:return result
+            row=json.loads(path.read_text()).get(provider+":"+product,{})
+            relative=row.get("relative")
+            if relative in [c.get("relative") for c in result.get("candidates",[])]:
+                result["automatic"]=relative
+                tool=row.get("tool")
+                if isinstance(tool,str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}",tool) and "proton" in tool.lower():
+                    result["preferred_tool"]=tool
+        except (OSError,ValueError,TypeError,AttributeError):pass
+        return result
+
     async def inspect_gog_launch(self, account_id: str, product_id: str):
-        return await asyncio.to_thread(self._gog_launcher().inspect, self._gog_installer(), _load_gog(), account_id, product_id)
+        result=await asyncio.to_thread(self._gog_launcher().inspect, self._gog_installer(), _load_gog(), account_id, product_id)
+        return self._recovered_launch(result,"gog",account_id,product_id)
 
     async def get_gog_proton_tools(self):
         return await asyncio.to_thread(bundled("gog_proton").discover, self._gog_installer())
@@ -942,7 +1018,8 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
         return self._epic_install
 
     async def inspect_epic_launch(self, account_id: str, product_id: str):
-        return await asyncio.to_thread(bundled("epic_launch").inspect, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id)
+        result=await asyncio.to_thread(bundled("epic_launch").inspect, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id)
+        return self._recovered_launch(result,"epic",account_id,product_id)
 
     async def register_epic_shortcut(self, account_id: str, product_id: str, install_dir: str, relative: str, app_id: int):
         return await asyncio.to_thread(bundled("epic_launch").save, self._epic_provider(), self._gog_installer(), self._epic_installer(), account_id, product_id, app_id, relative)

@@ -190,7 +190,7 @@ async function configureOnce(
   if(typeof apps.SpecifyCompatTool!=="function")
     throw new Error("Steam shortcut created, but SteamClient.Apps.SpecifyCompatTool is unavailable. Set Proton in Steam Properties → Compatibility. MorphUI has not marked the game ready.");
   const tools=await availableGogProtonTools(appId,apps,client?.Settings);
-  const tool=preferredProtonTool(tools);
+  const tool=tools.find(t=>safeTool(t)&&t.strToolName===state.preferred_tool)?.strToolName??preferredProtonTool(tools);
   if(!tool)
     throw new Error("Steam shortcut created, but no installed Proton tool could be found. Check Steam Settings → Compatibility and confirm Proton is installed. The shortcut is saved; retry Set up Play after installing Proton.");
   try{

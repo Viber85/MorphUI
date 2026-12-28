@@ -9,7 +9,7 @@ export type GogSteamShortcut={
 export type GogLaunchInfo={
   ok:boolean;reason?:string;
   status:"not-installed"|"downloaded"|"registered"|"ready";
-  automatic?:string|null;launch_options?:string;install_dir?:string;candidates:GogExeCandidate[];
+  automatic?:string|null;preferred_tool?:string;launch_options?:string;install_dir?:string;candidates:GogExeCandidate[];
   shortcut?:GogSteamShortcut|null;
 };
 export type InstalledGogProtonTool={
