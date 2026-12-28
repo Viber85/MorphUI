@@ -48,7 +48,7 @@ export function DownloadMonitor({model}:{model:DownloadsPageModel}){
  const path=series.map((v,i)=>v.disk===null?"":(series[i-1]?.disk==null?"M":"L")+x(i)+" "+(100-100*v.disk/max)).join(" ");
  return <div className="dm-overview">
   <div>
-   <div className="dm-metrics">{metric(model.active.some(r=>r.snapshot.limitMiB)?"Network · avg":"Network",last?.network)}{metric("Disk write",last?.disk)}{metric("Peak network",peak)}</div>
+   <div className="dm-metrics">{metric("Network",last?.network)}{metric("Disk write",last?.disk)}{metric("Peak network",peak)}</div>
    <div className="dm-plot">
     <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Network and disk write over the last minute">
      {[0,25,50,75,100].map(y=><path key={y} d={"M0 "+y+" h600"} stroke="currentColor" opacity=".18" vectorEffect="non-scaling-stroke"/>)}

@@ -1,5 +1,5 @@
 import {callable,toaster} from "@decky/api";
-import {ConfirmModal,Focusable,showModal} from "@decky/ui";
+import {ButtonItem,ConfirmModal,Focusable,showModal} from "@decky/ui";
 import {getActiveUserId} from "./steam";
 import {inspectGogLaunch} from "./gogLaunchRequests";
 import {Setup} from "./ProtonSetup";
@@ -26,30 +26,42 @@ export async function windowsComponents(provider:string,account:string,product:s
      <Focusable style={{padding:10,whiteSpace:"pre-wrap",fontSize:14}}>Last diagnostics{"\\n"}{current.log||"No results yet."}</Focusable>
      </div>
     </ConfirmModal>);
+    await panel.ClosedPromise;
    }catch(e){toaster.toast({title:"MorphUI",body:String(e)});}
   };
 
-export function offerSetup(provider:"gog"|"epic",account:string,product:string,title:string){
- const configure=async()=>{
-  menu.Close();
-  try{
-   const info=await inspectGogLaunch(account,product,provider);
-   if(getActiveUserId()!==account)return;
-   if(!info.ok||!info.install_dir)throw Error(info.reason||"Installation unavailable.");
-   const dialog=showModal(<Setup provider={provider} account={account} product={product} title={title}
-    info={info} close={()=>dialog.Close()} changed={()=>toaster.toast({title,body:"Proton configured."})}/>);
-  }catch(error){toaster.toast({title,body:String(error)})}
- };
- const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText="Done" onOK={()=>menu.Close()} onCancel={()=>menu.Close()}>
-  <div>Installation complete. Choose an executable for Proton or configure Windows dependencies for the next launch.</div>
-  <Focusable preferredFocus style={{padding:14}} onActivate={()=>void configure()}>Proton setup</Focusable>
-  <Focusable style={{padding:14}} onActivate={async()=>{
-   try{
-    const reply=await callable<[string,string,string,string],{ok:boolean}>("game_compatibility")(provider,account,product,"bundled-on");
-    if(!reply.ok)throw Error();
-    toaster.toast({title,body:"Supported components will be checked at next launch."});
-   }catch{toaster.toast({title,body:"Could not enable bundled components."})}
-  }}>Enable bundled components at next launch</Focusable>
-  <Focusable style={{padding:14}} onActivate={()=>{menu.Close();void windowsComponents(provider,account,product,title)}}>Windows components</Focusable>
- </ConfirmModal>);
+let showing=false;
+export function setupVisible(){return showing}
+export async function offerSetup(provider:"gog"|"epic",account:string,product:string,title:string,ready=false,autoSleep=false){
+ if(showing||getActiveUserId()!==account)return;
+ showing=true;
+ try{
+  let next:"proton"|"components"|undefined;
+  const choose=(action:"proton"|"components")=>{next=action;menu.Close()};
+  const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText={ready?"Review Proton setup":"Set up Proton"}
+    strCancelButtonText="Later" onOK={()=>choose("proton")} onCancel={()=>menu.Close()}>
+   <div>{ready?"Proton is configured. You can review the executable or set up Windows components.":"Installation complete. Select the game executable and configure Proton to play."}</div>
+   <ButtonItem layout="below" onClick={()=>choose("components")}>Windows components</ButtonItem>
+   <ButtonItem layout="below" onClick={async()=>{
+    try{
+     if(getActiveUserId()!==account)return;
+     const reply=await callable<[string,string,string,string],{ok:boolean}>("game_compatibility")(provider,account,product,"bundled-on");
+     if(!reply.ok)throw Error();
+     toaster.toast({title,body:"Supported components will be checked at next launch."});
+    }catch{toaster.toast({title,body:"Could not enable bundled components."})}
+   }}>Enable bundled components at next launch</ButtonItem>
+   <div>{autoSleep?"Closes in 15 seconds before the sleep countdown. ":""}Available later in Downloads → Completed.</div>
+  </ConfirmModal>);
+  const timer=autoSleep?window.setTimeout(()=>menu.Close(),15000):undefined;
+  try{await menu.ClosedPromise}finally{window.clearTimeout(timer)}
+  if(!next||getActiveUserId()!==account)return;
+  if(next==="components"){await windowsComponents(provider,account,product,title);return}
+  const info=await inspectGogLaunch(account,product,provider);
+  if(getActiveUserId()!==account)return;
+  if(!info.ok||!info.install_dir)throw Error(info.reason||"Installation unavailable.");
+  const dialog=showModal(<Setup provider={provider} account={account} product={product} title={title}
+   info={info} close={()=>dialog.Close()} changed={()=>toaster.toast({title,body:"Proton configured."})}/>);
+  await dialog.ClosedPromise;
+ }catch(error){toaster.toast({title,body:String(error)})}
+ finally{showing=false}
 }

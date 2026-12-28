@@ -11,6 +11,7 @@ import time
 
 _LOCK=threading.RLock()
 _JOBS={}
+_pacer=None
 _STATES={}
 _ACTIVE=("starting","downloading","paused")
 _PROGRESS=re.compile(r"= Progress: ([0-9.]+)%.*ETA: (\d+):(\d+):(\d+)")
@@ -111,11 +112,13 @@ def _registered_game(config, product, target):
         return False
 
 def _worker(key,binary,env,opts,target,state):
-    proc=None
+    proc=transfer=None
     try:
+        transfer=_pacer("epic",key[0],env) if _pacer else None
         with _LOCK:
             if state.get("cancel_requested"): return
             proc=subprocess.Popen([binary,"install",key[1],"--yes","--platform","Windows","--skip-dlcs","--disable-sdl","--base-path",str(target.parent),"--game-folder",target.name],env=env,**opts,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",start_new_session=True)
+            proc.pacer=transfer
             _JOBS[key]=proc
             state["status"]="downloading"
         for line in proc.stdout:
@@ -131,6 +134,7 @@ def _worker(key,binary,env,opts,target,state):
         with _LOCK: state.update(status="error",reason="Epic downloader could not run.")
     finally:
         with _LOCK: _JOBS.pop(key,None)
+        if transfer: transfer.close()
 
 def start(epic,storage,account,product,location,mode):
     try:

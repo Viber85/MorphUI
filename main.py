@@ -186,6 +186,7 @@ def bundled(name):
     module_spec.loader.exec_module(module)
     return module
 
+pacing = bundled("download_pacing")
 activity_history = bundled("activity_history")
 hltb = bundled("hltb")
 protondb = bundled("protondb")
@@ -256,32 +257,29 @@ def _download_limit(rule, gaming):
     return min(limit or ceiling,ceiling) if gaming and rule.get("background") else limit
 
 
-class _TransferBudget:
-    """Charge raw network bytes from downloader reports against elapsed wall time."""
-    def __init__(self, limit, now, amount):
-        self.limit=limit
-        self.last=now
-        self.previous=amount
-        self.debt=0
-        self.samples=[(now,amount)]
-
-    def update(self, now, amount):
-        # Both tools report in batches, usually once a second. Allow at most
-        # one reporting interval of credit, including when a job was stalled.
-        if amount<self.previous:
-            self.__init__(self.limit,now,amount)
-        elapsed=max(0,now-self.last)
-        cost=(amount-self.previous)/(self.limit*1048576)
-        self.debt=min(60,max(-1,self.debt-elapsed+cost))
-        self.last,self.previous=now,amount
-        self.samples.append((now,amount))
-        while len(self.samples)>2 and self.samples[1][0]<=now-10:
-            self.samples.pop(0)
-        start,base=self.samples[0]
-        # Include time spent held. A frozen instantaneous rate from the last
-        # progress line is not the sustained network speed.
-        rate=(amount-base)/(now-start)/1048576 if now-start>=1 else None
-        return self.debt>0.04,rate
+def _meter(state, transfer, limit, now):
+    # Measure bytes actually passed through the transfer, independently of
+    # extractor and download progress messages. No clipped or simulated rates.
+    if not transfer or not limit or transfer.limit!=limit:
+        state.pop("limit_mib",None)
+        state.pop("measured_mib",None)
+        state.pop("meter_sample",None)
+    if transfer:
+        transfer.limit=limit
+    if not limit:
+        state.pop("limit_unavailable",None)
+        return
+    if not transfer:
+        state["limit_unavailable"]=True
+        return
+    amount=transfer.received
+    if not amount:
+        return
+    state["limit_mib"]=limit
+    before=state.get("meter_sample")
+    if not before or now-before[0]>=1:
+        state["measured_mib"]=(amount-before[1])/(now-before[0])/1048576 if before else None
+        state["meter_sample"]=(now,amount)
 
 
 def _disk_label(path):
@@ -402,6 +400,13 @@ class Plugin:
                 row["written"]=await asyncio.to_thread(sample,pid)
         return rows
 
+    def _pacer(self, provider, account, env):
+        import time
+        owner,gaming,_,_,rules,stamp=getattr(self,"_dm",("",False,False,False,{},0))
+        limit=_download_limit(rules.get(provider,{}),gaming and time.monotonic()-stamp<=15) if owner==account else 0
+        transfer=pacing.Transfer(limit)
+        return transfer if transfer.start(env) else None
+
     async def download_policy(self, account:str, gaming:bool, steam:bool, prevent:bool, policies:dict):
         import time
         if not re.fullmatch(r"[0-9]{1,10}",account): return False
@@ -414,12 +419,16 @@ class Plugin:
         import time, signal
         sleeper=None
         owned={}
-        budget={}
         self._dm_error=False
         try:
             while True:
                 account,gaming,steam,prevent,policies,stamp=self._dm
-                if time.monotonic()-stamp>15: break
+                if time.monotonic()-stamp>15:
+                    # No stale gaming pauses or power policy. Retain the saved
+                    # normal limit while a job is still running in background.
+                    gaming=prevent=steam=False
+                    policies={k:{"limit":v.get("limit",0)} for k,v in policies.items()}
+                    if not any(getattr(m,"_JOBS",{}) for m in (getattr(self,"_epic_install",None),getattr(self,"_gog_install",None))): break
                 if not prevent and not any(o.get("pause") or o.get("limit") or o.get("background") for o in policies.values()): break
                 active=steam
                 live=set()
@@ -435,9 +444,8 @@ class Plugin:
                             if state.get("status")=="paused":
                                 state["policy_hold"]=state["gaming_pause"]=False
                                 owned.pop(proc,None)
-                                budget.pop(proc,None)
+                                state.pop("meter_sample",None)
                                 state.pop("measured_mib",None)
-                                state.pop("limit_mib",None)
                                 continue
                             current=key[0]==account and state.get("status")=="downloading" and not state.get("cancel_requested")
                             pause=current and gaming and opts.get("pause")
@@ -454,19 +462,7 @@ class Plugin:
                             hold=pause
                             if current and not pause:
                                 active=True
-                                if limit:
-                                    now=time.monotonic()
-                                    amount=state.get("received_bytes",0)
-                                    tracker=budget.get(proc)
-                                    if not tracker or tracker.limit!=limit:
-                                        tracker=budget[proc]=_TransferBudget(limit,now,amount)
-                                    hold,state["measured_mib"]=tracker.update(now,amount)
-                                    if "received_bytes" in state: state["limit_mib"]=limit
-                                    else: state.pop("measured_mib",None)
-                            if not limit or pause or not current:
-                                budget.pop(proc,None)
-                                state.pop("measured_mib",None)
-                                state.pop("limit_mib",None)
+                            _meter(state,getattr(proc,"pacer",None),limit if current else 0,time.monotonic())
                             try:
                                 if hold and proc not in owned:
                                     os.killpg(proc.pid,signal.SIGSTOP)
@@ -478,7 +474,6 @@ class Plugin:
                                 state["gaming_pause"]=bool(pause)
                             except ProcessLookupError: pass
                 for p in set(owned)-live: owned.pop(p,None)
-                for p in set(budget)-live: budget.pop(p,None)
                 if sleeper and sleeper.returncode is not None:
                     self._dm_error=True
                     sleeper=None
@@ -491,14 +486,13 @@ class Plugin:
                     await sleeper.wait()
                     sleeper=None
                 if not prevent: self._dm_error=False
-                await asyncio.sleep(.1 if budget else 1)
+                await asyncio.sleep(.25 if live else 1)
         finally:
             for mod in (getattr(self,"_epic_install",None),getattr(self,"_gog_install",None)):
                 if mod:
                     with mod._LOCK:
-                        for state in mod._STATES.values():
-                            state.pop("measured_mib",None)
-                            state.pop("limit_mib",None)
+                        for key,proc in mod._JOBS.items():
+                            _meter(mod._STATES.get(key,{}),getattr(proc,"pacer",None),0,time.monotonic())
             for proc,(mod,key) in owned.items():
                 with mod._LOCK:
                     state=mod._STATES.get(key,{})
@@ -892,6 +886,7 @@ class Plugin:
     def _gog_installer(self):
         if not hasattr(self, "_gog_install"):
             self._gog_install = bundled("gog_install")
+            self._gog_install._pacer = self._pacer
         return self._gog_install
 
     def _gog_launcher(self):
@@ -943,6 +938,7 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
     def _epic_installer(self):
         if not hasattr(self, "_epic_install"):
             self._epic_install = bundled("epic_install")
+            self._epic_install._pacer = self._pacer
         return self._epic_install
 
     async def inspect_epic_launch(self, account_id: str, product_id: str):

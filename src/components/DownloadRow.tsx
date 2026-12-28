@@ -41,7 +41,7 @@ export function DownloadRow({game,snapshot,control,offset,disk,position,settings
   <div className="dm-art"><Asset game={game} kind="hero" urls={[...wideCapsuleCandidates(game),...heroCandidates(game),...posterCandidates(game)]} alt="" fallback={<FiDownload/>}/></div>
   <div className="dm-info">
    <div className="dm-line"><strong>{game.title}</strong>{active&&<b>{percent}</b>}</div>
-   <div className="dm-meta">{active?<><small>{provider}</small>{storage&&<small>{storage}</small>}{snapshot.downloadNature==="initial"?"New installation":t.phase==="updating"?"Update":label}{snapshot.limitMiB?<small style={{textTransform:"none"}}>Limit · {snapshot.limitMiB} MiB/s</small>:!game.provider?<small>Steam settings</small>:null}</>:<>{provider} · {label}{t.percent!==null&&" · "+percent}</>}</div>
+   <div className="dm-meta">{active?<><small>{provider}</small>{storage&&<small>{storage}</small>}{snapshot.downloadNature==="initial"?"New installation":t.phase==="updating"?"Update":label}{snapshot.limitUnavailable?<small>Limit unavailable</small>:snapshot.limitMiB?<small style={{textTransform:"none"}}>Limit · {snapshot.limitMiB} MiB/s</small>:!game.provider?<small>Steam settings</small>:null}</>:<>{provider} · {label}{t.percent!==null&&" · "+percent}</>}</div>
    {active&&<>
     <div className="dm-track"><div style={{width:(t.percent??0)+"%"}}/></div>
     <div className="dm-line"><span>{m.totalBytes!==null?<><strong>{formatDownloadBytes(m.downloadedBytes)}</strong> / {formatDownloadBytes(m.totalBytes)}</>:formatDownloadSpeed(m.networkBytesPerSecond)}</span><span>{eta==="Estimating"||gamingPause?label:eta+" left"}</span></div>

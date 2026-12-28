@@ -1,3 +1,4 @@
+import {watchInstall} from "../installCompletion";
 import {readJobs,steamStatus} from "../DownloadOptions";
 import type {Activity} from "../downloadManagerCore";
 import {useEffect,useState} from "react";
@@ -28,10 +29,18 @@ export function useDownloadsPage({selected,externalGames,games,downloadsOpen}:Pr
  const account=getActiveUserId();
  const [store,setStore]=useState("All stores"),[expanded,setExpanded]=useState(false);
  const [completed,setCompleted]=useState<Activity[]>([]);
+ // Reattach to transfers already in progress when Home mounts again.
+ const observed=downloadRows.flatMap(({game})=>game.provider&&game.providerId?
+  [{store:game.provider,product:game.providerId,title:game.title}]:[]);
+ useEffect(()=>{
+  if(account)for(const job of observed)watchInstall(account,job.product,job.title,job.store);
+ },[account,JSON.stringify(observed)]);
+ const recent=completed.filter(a=>a.store!=="steam").map(a=>[a.store,a.id,a.time]);
+ useEffect(()=>{if(recent.length)setExpanded(true)},[JSON.stringify(recent)]);
  useEffect(()=>{
   if(!downloadsOpen||!account)return;
   let live=true,busy=false;
-  setCompleted([]);
+  setCompleted([]);setExpanded(false);
   const update=async()=>{
    if(busy)return;
    busy=true;

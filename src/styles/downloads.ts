@@ -51,6 +51,8 @@ ${root} .dm-queued .dm-line:first-child{font-size:1.25vw}
 ${root} .dm-queued .dm-square{width:2.9vw;height:2.9vw}
 ${root} .dm-drive{margin:0 .7vw;width:5.8vw;text-align:center;text-transform:none}
 ${root} :is(.dm-completed,.dm-result){height:6.3vh;justify-content:flex-start;gap:.8vw;padding:0 .55vw}
+${root} .dm-setup{color:var(--morph-accent);font-weight:650;white-space:nowrap}
+${root} .dm-result strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${root} .dm-completed svg:last-child,${root} .dm-result strong{margin-right:auto}
 ${root} .dm-completed svg{font-size:1.35vw}
 ${root} .dm-completed strong{font-size:1.22vw}

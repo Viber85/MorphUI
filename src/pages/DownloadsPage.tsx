@@ -69,7 +69,7 @@ export function DownloadsPage({model,control,openDownloadOptions}:{openDownloadO
   {!filtered.length&&<p className="dm-empty">{queue.length?"No queued games for this store.":featured.length?"No other games queued.":"No downloads in the queue."}</p>}
   {control({zone:"integration",index:6},<><FiCheck/><strong>Completed</strong>{done.length} today{expanded?<FiChevronUp/>:<FiChevronDown/>}</>,()=>setExpanded(!expanded),"Completed downloads","dm-completed")}
   {expanded&&!done.length&&<p className="dm-empty">No completed downloads today.</p>}
-  {expanded&&done.map((game,i)=>control({zone:"integration",index:10+model.rows.length*2+i},<><strong>{game.title}</strong>{game.provider?"Proton & components":"Steam game details"}</>,()=>game.provider&&game.providerId?offerSetup(game.provider,account,game.providerId,game.title):openDetails(game),game.title,"dm-result"))}
+  {expanded&&done.map((game,i)=>control({zone:"integration",index:10+model.rows.length*2+i},<><strong>{game.title}</strong>{game.provider?<span className="dm-setup">Set up Proton &amp; components ›</span>:"Steam game details"}</>,()=>game.provider&&game.providerId?offerSetup(game.provider,account,game.providerId,game.title):openDetails(game),game.title,"dm-result"))}
  </section>
  <div className="dm-footer">
   <span data-enabled={prefs.prevent}>Keep awake</span>

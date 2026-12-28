@@ -24,6 +24,7 @@ _RATE = re.compile(r"\+\s+Download\s+-\s+([0-9]+(?:\.[0-9]+)?)\s+MiB/s")
 _PINNED_HASH = "2aa2b59c83d3bfbe7b60ead91c6297b263b5d1e6c233a04b7409bafe26738f02"
 _LOCK = threading.RLock()
 _JOBS = {}
+_pacer = None
 _STATES = {}
 _UNINSTALLING = set()
 
@@ -333,7 +334,7 @@ def active_downloads(account):
     if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,10}", account):
         return []
     with _LOCK:
-        return [{"location":state.get("location"), "limit_mib":state.get("limit_mib"), "gaming_pause":state.get("gaming_pause"), "id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("measured_mib",state.get("speed_mib")), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
+        return [{"location":state.get("location"), "limit_unavailable":state.get("limit_unavailable"), "limit_mib":state.get("limit_mib"), "gaming_pause":state.get("gaming_pause"), "id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("measured_mib",state.get("speed_mib")), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
                 for (owner, product), state in sorted(_STATES.items())
                 if owner == account and state.get("status") in ("starting", "downloading", "paused")]
 
@@ -362,7 +363,7 @@ def _has_game_payload(root):
 def _download_thread(key, binary, auth, user, target, product, config_dir):
     with _LOCK:
         state = _STATES[key]
-    proc = None
+    proc = transfer = None
     try:
         args = [str(binary), "--auth-config-path", str(auth),
                 "download", product, "--platform", "windows",
@@ -376,10 +377,12 @@ def _download_thread(key, binary, auth, user, target, product, config_dir):
         env = dict(os.environ)
         env["HOME"] = str(pathlib.Path(user.pw_dir))
         env["GOGDL_CONFIG_PATH"] = str(config_dir)
+        transfer = _pacer("gog",key[0],env) if _pacer else None
         proc = subprocess.Popen(args, shell=False, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1,
                                 start_new_session=True, env=env, **opts)
         with _LOCK:
+            proc.pacer = transfer
             _JOBS[key] = proc
             state["status"] = "downloading"
             if state.get("cancel_requested"):
@@ -425,6 +428,7 @@ def _download_thread(key, binary, auth, user, target, product, config_dir):
                 pass
         with _LOCK:
             _JOBS.pop(key, None)
+        if transfer: transfer.close()
 
 
 def start(gog, base, account, product, location, mode="new"):

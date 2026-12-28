@@ -1,3 +1,4 @@
+import asyncio
 import os
 import signal
 import threading
@@ -6,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch, Mock
 
-from main import Plugin, _download_limit, _TransferBudget
+from main import Plugin, _download_limit, _meter, pacing
 
 
 class DownloadTests(unittest.IsolatedAsyncioTestCase):
@@ -23,39 +24,70 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(_download_limit(config, True), expected)
             self.assertEqual(_download_limit(config, False), normal)
 
-    def test_limit_counts_elapsed_time_including_holds(self):
-        mib = 1024**2
-        meter = _TransferBudget(2, 0, 100*mib)
-        self.assertEqual(meter.update(1,110*mib),(True,10))
-        self.assertEqual(meter.update(5,110*mib),(False,2))
-        self.assertEqual(meter.update(6,120*mib)[0],True)
-        self.assertEqual(meter.update(10,120*mib),(False,2))
-        self.assertEqual(meter.update(11,0),(False,None))
+    def test_meter_reports_actual_bytes_not_a_clamped_value(self):
+        state={}
+        transfer=SimpleNamespace(received=1024,limit=0)
+        _meter(state,transfer,2,0)
+        transfer.received+=3*1048576
+        _meter(state,transfer,2,1)
+        self.assertEqual(state["measured_mib"],3)
+        _meter(state,transfer,2,2)
+        self.assertEqual(state["measured_mib"],0)
+        _meter(state,transfer,0,3)
+        self.assertEqual(transfer.limit,0)
+        self.assertNotIn("limit_mib",state)
+        _meter(state,None,2,4)
+        self.assertTrue(state["limit_unavailable"])
+        self.assertNotIn("limit_mib",state)
 
-    async def test_limit_uses_network_and_releases_on_unlimited(self):
+    async def test_parallel_streams_share_one_paced_byte_clock(self):
+        transfer=pacing.Transfer(2)
+        transfer._turn=asyncio.Lock()
+        class Sink:
+            def write(self,data):pass
+            async def drain(self):pass
+        async def receive():
+            reader=asyncio.StreamReader()
+            reader.feed_data(bytes(256*1024))
+            reader.feed_eof()
+            await transfer._pipe(reader,Sink(),True)
+        start=time.monotonic()
+        await asyncio.gather(*(receive() for _ in range(4)))
+        self.assertGreaterEqual(time.monotonic()-start,.48)
+        self.assertEqual(transfer.received,1048576)
+
+    async def test_reject_unauthorized_tunnels_and_preserve_user_proxy(self):
+        transfer=pacing.Transfer(2)
+        env={"https_proxy":"http://configured.invalid"}
+        self.assertFalse(transfer.start(env))
+        self.assertEqual(env["https_proxy"],"http://configured.invalid")
+        for request in [b"CONNECT example.org:443 HTTP/1.1",b"CONNECT example.org:22 HTTP/1.1",b"GET / HTTP/1.1"]:
+            reader=asyncio.StreamReader()
+            reader.feed_data(request+b"\r\n\r\n")
+            with self.assertRaises(ConnectionError):
+                await transfer._handshake(reader)
+
+    async def test_limit_changes_do_not_stop_the_installer(self):
         for provider in ("epic","gog"):
-            p = Plugin()
-            proc = Mock(pid=4321)
+            p=Plugin()
+            proc=Mock(pid=4321,pacer=SimpleNamespace(limit=0,received=100))
             proc.poll.return_value=None
-            key = ("7","game")
-            state = {"status":"downloading","received_bytes":10**8,"written_bytes":0}
-            mod = SimpleNamespace(_LOCK=threading.Lock(),_JOBS={key:proc},_STATES={key:state})
+            key=("7","game")
+            state={"status":"downloading","received_bytes":10**8,"written_bytes":0}
+            mod=SimpleNamespace(_LOCK=threading.Lock(),_JOBS={key:proc},_STATES={key:state})
             setattr(p,"_"+provider+"_install",mod)
             p._dm=("7",False,False,False,{provider:{"limit":2}},time.monotonic())
             ticks=[]
             async def advance(_):
-                ticks.append(state["policy_hold"])
-                self.assertEqual(state["limit_mib"],2)
-                if len(ticks)==1:
-                    state["written_bytes"]+=300*1048576
-                elif len(ticks)==2:
-                    state["received_bytes"]+=10*1048576
-                else:
-                    p._dm=("7",False,False,False,{provider:{"limit":0}},time.monotonic())
+                ticks.append(proc.pacer.limit)
+                proc.pacer.received+=10*1048576
+                state["written_bytes"]+=300*1048576
+                p._dm=("7",False,False,False,{provider:{"limit":1 if len(ticks)==1 else 0}},time.monotonic())
             with patch("asyncio.sleep",advance), patch("os.killpg") as send:
                 await p._download_loop()
-            self.assertEqual(ticks,[False,False,True])
-            self.assertEqual([x.args[1] for x in send.call_args_list],[signal.SIGSTOP,signal.SIGCONT])
+            self.assertEqual(ticks,[2,1])
+            send.assert_not_called()
+            self.assertEqual(proc.pacer.limit,0)
             self.assertNotIn("limit_mib",state)
             self.assertNotIn("measured_mib",state)
 
