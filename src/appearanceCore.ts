@@ -2,9 +2,9 @@ import type {CSSProperties} from "react";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string;statsColor:string;screenshotOutline:string;detailOutline:string;buttonOutline:string};
 export type GlobalAppearance=Colors&{menuFocus:"line"|"full";statsOpacity:number;screenshotOutlineWidth:number;detailOutlineWidth:number;buttonOutlineWidth:number};
-export type LayoutAppearance={cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number};
+export type LayoutAppearance={cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number;cardSkew:number;cardSkewHomeOnly:boolean};
 export type Appearance=GlobalAppearance&LayoutAppearance;
-export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",statsColor:"",screenshotOutline:"",detailOutline:"",buttonOutline:"",detailOutlineWidth:1,buttonOutlineWidth:2,statsOpacity:-1,screenshotOutlineWidth:1,cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,menuFocus:"line"};
+export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",statsColor:"",screenshotOutline:"",detailOutline:"",buttonOutline:"",detailOutlineWidth:1,buttonOutlineWidth:2,statsOpacity:-1,screenshotOutlineWidth:1,cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,cardSkew:0,cardSkewHomeOnly:true,menuFocus:"line"};
 export const keys: (keyof Colors)[]=["accent","background","surface","primary","secondary","cardOutline","playOutline","statsColor","screenshotOutline","detailOutline","buttonOutline"];
 const valid=(v:unknown):v is string=>typeof v==="string"&&(v===""||/^#[0-9a-f]{6}$/i.test(v));
 export function normalizeAppearance(raw:unknown):Appearance{
@@ -12,9 +12,10 @@ export function normalizeAppearance(raw:unknown):Appearance{
  if(raw&&typeof raw==="object"){
  const r=raw as Record<string,unknown>;
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
- for(const [key,min,max] of [["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["statsOpacity",-1,100],["screenshotOutlineWidth",0,6],["detailOutlineWidth",0,6],["buttonOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
+ for(const [key,min,max] of [["cardSkew",-15,15],["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["statsOpacity",-1,100],["screenshotOutlineWidth",0,6],["detailOutlineWidth",0,6],["buttonOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
  for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
  if(r.cardShape==="poster"||r.cardShape==="square"||r.cardShape==="wide")result.cardShape=r.cardShape;
+ if(typeof r.cardSkewHomeOnly==="boolean")result.cardSkewHomeOnly=r.cardSkewHomeOnly;
  if(r.menuFocus==="full")result.menuFocus="full";
  }
  return result;
@@ -48,6 +49,13 @@ export function layoutAppearanceStyle(a:LayoutAppearance):Record<string,string>{
  css["--morph-card-gap-scale"]=String(a.cardGapX/100);
  css["--morph-card-gap-x"]=String(a.cardGapX/100);
  css["--morph-card-gap-y"]=String(a.cardGapY/100);
+ if(a.cardSkew){
+  const factor=Math.abs(Math.tan(a.cardSkew*Math.PI/180));
+  css["--morph-card-skew"]=a.cardSkew+"deg";
+  css["--morph-card-unskew"]=-a.cardSkew+"deg";
+  css["--morph-skew-factor"]=String(factor);
+  css["--morph-skew-zoom"]=String(1+1.6*factor);
+ }
  if(a.cardRadius>=0)css["--morph-card-radius"]=a.cardRadius+"px";
  if(a.cardShape!=="default"){css["--morph-card-aspect"]=a.cardShape==="poster"?"0.6667":a.cardShape==="square"?"1":"1.7778";}
  return css;
@@ -58,6 +66,11 @@ export function appearanceStyle(a:Appearance):CSSProperties{
 }
 export function previewAppearanceStyle(a:Appearance):CSSProperties{
  return {"--morph-stats-background":"initial","--morph-detail-outline":"initial","--morph-button-outline":"initial",...appearanceStyle(a)} as CSSProperties;
+}
+// Only the new tilt setting follows the active Home layout into Library;
+// Library retains Classic's independent size, spacing and shape.
+export function libraryAppearanceFrom(home:Appearance,classic:Appearance):Appearance{
+ return {...splitAppearance(home).global,...splitAppearance(classic).geometry,cardSkew:home.cardSkewHomeOnly?0:home.cardSkew,cardSkewHomeOnly:home.cardSkewHomeOnly};
 }
 export function splitAppearance(a:Appearance):{global:GlobalAppearance;geometry:LayoutAppearance}{
  const {accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,detailOutline,buttonOutline,detailOutlineWidth,buttonOutlineWidth,menuFocus,...geometry}=a;

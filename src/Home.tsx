@@ -31,6 +31,7 @@ import {getLibraryGames,heroCandidates,heroFallbackCandidates,posterCandidates,o
 import {takeNativeGamepadFocus,type SteamFocusTree} from "./nativeGamepadFocusCore";
 import type {Point,Direction} from "./navigation";
 import {HOME_CSS} from "./homeStyle";
+import {CARD_SKEW} from "./styles/cardSkew";
 import {BUTTON_APPEARANCE} from "./styles/buttonAppearance";
 import {AppearancePanel,useAppearance,appearanceStyle,type AppearanceInput} from "./appearance";
 import {layoutIndex,sectionIndex} from "./appearanceEditorNavigation";
@@ -55,7 +56,7 @@ import {CompletedGamesPage} from "./pages/CompletedGamesPage";
 import {useDownloadsPage} from "./pages/useDownloadsPage";
 import {DownloadsPage} from "./pages/DownloadsPage";
 import {useHomeLayout} from "./layouts/useHomeLayout";
-import {splitAppearance} from "./appearanceCore";
+import {splitAppearance,libraryAppearanceFrom} from "./appearanceCore";
 import {RibbonCropDialog} from "./layouts/RibbonCropDialog";
 import {cropKey} from "./layouts/RibbonArtwork";
 import {gameStep,shotStep,shotWindow} from "./layouts/featureNavigation";
@@ -856,9 +857,9 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const openControllerSettings=()=>{if(nativeId)nav(controllerSettingsRoute(nativeId));else toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam controller settings."});};
  const avatarUrl=avatar();
  const activeAppearance=appearanceOpen&&editorAppearance.preview?{...appearance.value,...splitAppearance(editorAppearance.preview).global}:appearance.value;
- const displayedAppearance=library&&homeLayout.id!==DEFAULT_HOME_LAYOUT?{...splitAppearance(activeAppearance).global,...splitAppearance(libraryAppearance.value).geometry}:activeAppearance;
- return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE}</style>
+ const displayedAppearance=library?libraryAppearanceFrom(activeAppearance,homeLayout.id===DEFAULT_HOME_LAYOUT?activeAppearance:libraryAppearance.value):activeAppearance;
+ return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-card-skew={displayedAppearance.cardSkew||undefined} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(activityOpen||completedOpen||morphOpen||downloadsOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
+  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW}</style>
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&!ribbon&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&!downloadsOpen&&!ribbon&&<div className="morph-scrim"/>}
   {viewing&&<div className="morph-shot-viewer" role="dialog" aria-label="Screenshot viewer">
@@ -898,7 +899,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<DownloadsPage model={downloadsPage} control={control}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.49</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.50</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setEditorLayout(homeLayout.id);setAppearanceOpen(true);setRequest({zone:"appearance",index:HOME_LAYOUT_IDS.length>1?layoutIndex(HOME_LAYOUT_IDS.indexOf(homeLayout.id)):sectionIndex("colors")});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>

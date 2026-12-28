@@ -151,3 +151,22 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue((await plugin.save_appearance({**settings, **profile, key: 0}, layout))["ok"])
                 self.assertEqual((await Plugin().get_appearance(layout))["appearance"][key], 0)
             self.assertEqual((await plugin.get_appearance("classic"))["appearance"]["accent"], "#abcdef")
+
+    async def test_card_skew_layout_profiles_are_independent_and_strict(self):
+        base = dict(accent="", background="", surface="", primary="", secondary="",
+                    cardSize=100, cardRadius=-1, cardGap=100, cardShape="default")
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            self.assertTrue((await plugin.save_appearance(base))["ok"])
+            self.assertEqual((await plugin.get_appearance())["appearance"]["cardSkew"], 0)
+            self.assertTrue((await plugin.get_appearance())["appearance"]["cardSkewHomeOnly"])
+            self.assertTrue((await plugin.save_appearance({**base, "cardSkew": -8, "cardSkewHomeOnly": False}, "ribbon"))["ok"])
+            self.assertTrue((await plugin.save_appearance({**base, "cardSkew": 15, "cardSkewHomeOnly": True}, "data"))["ok"])
+            for layout, angle, only in (("classic", 0, True), ("ribbon", -8, False), ("data", 15, True)):
+                saved = (await Plugin().get_appearance(layout))["appearance"]
+                self.assertEqual((saved["cardSkew"], saved["cardSkewHomeOnly"]), (angle, only))
+            for bad in (-16, 16, True, 2.5, "8"):
+                self.assertFalse((await plugin.save_appearance({**base, "cardSkew": bad}, "ribbon"))["ok"])
+            for bad in (0, 1, None, "false"):
+                self.assertFalse((await plugin.save_appearance({**base, "cardSkewHomeOnly": bad}, "ribbon"))["ok"])
+            self.assertEqual((await plugin.get_appearance("ribbon"))["appearance"]["cardSkew"], -8)

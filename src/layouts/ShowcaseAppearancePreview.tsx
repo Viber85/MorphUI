@@ -16,7 +16,7 @@ export function ShowcaseAppearancePreview(props:AppearancePreviewProps){
  const details=first&&previewDetails?.gameId===first.id?previewDetails:undefined;
  const action=details?.actionLabel??(first?.installed?"Play":"Install");
  return <section className="morph-appearance-preview-section"><h2>Showcase <small>· Live preview</small></h2>
-  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-preview-layout="showcase" data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
+  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-card-skew={draft.cardSkew||undefined} data-preview-layout="showcase" data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>
    <div className="morph-appearance-preview-body"><div className="morph-appearance-mini-rail"><span className="chosen"><FiHome/></span><span><LuLibrary/></span><span><FiDownload/></span><span><FiSettings/></span></div>
     <div className="morph-appearance-preview-content morph-showcase-mini">

@@ -14,7 +14,7 @@ export function DataAppearancePreview(props:AppearancePreviewProps){
  const first=games[0],details=first&&previewDetails?.gameId===first.id?previewDetails:undefined;
  const action=details?.actionLabel??(first?.installed?"Play":"Install");
  return <section className="morph-appearance-preview-section"><h2>Data <small>· Live preview</small></h2>
-  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-preview-layout="data" data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
+  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-card-skew={draft.cardSkew||undefined} data-preview-layout="data" data-preview-focus={draft.menuFocus} data-preview-view={view} data-preview-shape={draft.cardShape}>
    {first&&<Asset key={"preview-hero-"+first.id} urls={[...new Set([...heroCandidates(first),...heroFallbackCandidates(first),...posterCandidates(first)])]} game={first} kind="hero" alt="" className="morph-data-preview-hero"/>}
    <div className="morph-data-preview-scrim" aria-hidden="true"/>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>

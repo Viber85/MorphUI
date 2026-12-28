@@ -5,7 +5,8 @@ export const geometrySliders=[
  ["cardOutlineWidth","Card outline width",0,6,1,45],["playOutlineWidth","Play outline width",0,6,1,47],
  ["cardGapX","Horizontal spacing",0,150,5,48],["cardGapY","Vertical spacing",0,150,5,57],
  ["statsOpacity","Details panel opacity",-1,100,1,130],["screenshotOutlineWidth","Screenshot outline width",0,6,1,131],
- ["detailOutlineWidth","Details outline width",0,6,1,2020],["buttonOutlineWidth","Button focus outline width",0,6,1,2021]
+ ["detailOutlineWidth","Details outline width",0,6,1,2020],["buttonOutlineWidth","Button focus outline width",0,6,1,2021],
+ ["cardSkew","Card skew",-15,15,1,2030]
 ] as const;
 export function sliderStep(value:number,min:number,max:number,step:number,d:Direction){
  return Math.max(min,Math.min(max,value+(d==="right"?step:d==="left"?-step:0)));

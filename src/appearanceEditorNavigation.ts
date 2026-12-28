@@ -12,7 +12,7 @@ export function editorRows(section:EditorSection|null,count:number,playOnly=fals
   if(s!==section)return header;
   const rows=s==="layout"?Array.from({length:count},(_,i)=>[layoutIndex(i)]):
    s==="colors"?colorRows.slice(0,7):
-   s==="cards"&&ribbon?[[46],[45],[47],[48]]:s==="cards"&&playOnly?[[47]]:s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57]]:
+   s==="cards"&&ribbon?[[46],[45],[47],[48],[2030],[2031]]:s==="cards"&&playOnly?[[47]]:s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57],[2030],[2031]]:
    s==="panels"?[colorRows[7],[130],colorRows[9],[2020],colorRows[8],[131]]:[[52,53],colorRows[10],[2021]];
   return [...header,...rows];
  });

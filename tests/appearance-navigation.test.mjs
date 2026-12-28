@@ -24,7 +24,7 @@ test("collapsed categories contain no hidden controls and every option is retain
  const headers=editorSections.map(sectionIndex);
  assert.deepEqual(editorRows(null,3).flat(),headers);
  const all=editorSections.flatMap(s=>editorRows(s,3).flat().filter(i=>!headers.includes(i)));
- assert.deepEqual([...all].sort((a,b)=>a-b),[...colorRows.flat(),...geometrySliders.map(x=>x[5]),40,41,42,43,52,53,150,151,152].sort((a,b)=>a-b));
+ assert.deepEqual([...all].sort((a,b)=>a-b),[...colorRows.flat(),...geometrySliders.map(x=>x[5]),40,41,42,43,52,53,150,151,152,2031].sort((a,b)=>a-b));
  assert.deepEqual(editorRows("layout",3).slice(1,4),[[150],[151],[152]]);
 });
 test("expanded preview is a separate focus graph with no hidden settings or rail destinations",()=>{

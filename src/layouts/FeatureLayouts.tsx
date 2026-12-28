@@ -129,7 +129,7 @@ function Preview({mode,props}:{mode:Mode;props:AppearancePreviewProps}){
  if(view==="library")return <ClassicAppearancePreview {...props} title={names[mode]}/>;
  const g=props.homeGames?.find(game=>game.id===props.previewDetails?.gameId)??props.homeGames?.[0]??games[0];
  return <section className="morph-appearance-preview-section"><h2>{names[mode]} <small>· Live preview</small></h2>
-  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-preview-layout={mode} data-preview-focus={draft.menuFocus} data-preview-view={view}>
+  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-card-skew={draft.cardSkew||undefined} data-preview-layout={mode} data-preview-focus={draft.menuFocus} data-preview-view={view}>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>
    <div className="morph-feature-preview">
     {mode!=="ribbon"&&g&&<Asset key={g.id} urls={[...new Set([...heroCandidates(g),...heroFallbackCandidates(g),...posterCandidates(g)])]} game={g} kind="hero" alt="" className="morph-feature-art"/>}
