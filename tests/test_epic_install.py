@@ -9,4 +9,5 @@ class EpicProgress(unittest.TestCase):
         self.assertEqual(s["percent"],25)
         self.assertEqual(s["remaining_seconds"],180)
         self.assertEqual(s["speed_mib"],12.5)
+        self.assertEqual(s["received_bytes"],200*1024**2)
         self.assertEqual(s["written_bytes"],200*1024**2)

@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch, Mock
 
-from main import Plugin, _download_limit
+from main import Plugin, _download_limit, _TransferBudget
 
 
 class DownloadTests(unittest.IsolatedAsyncioTestCase):
@@ -22,6 +22,42 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
             config = dict(limit=normal, background=True, gamingLimit=ceiling)
             self.assertEqual(_download_limit(config, True), expected)
             self.assertEqual(_download_limit(config, False), normal)
+
+    def test_limit_counts_elapsed_time_including_holds(self):
+        mib = 1024**2
+        meter = _TransferBudget(2, 0, 100*mib)
+        self.assertEqual(meter.update(1,110*mib),(True,10))
+        self.assertEqual(meter.update(5,110*mib),(False,2))
+        self.assertEqual(meter.update(6,120*mib)[0],True)
+        self.assertEqual(meter.update(10,120*mib),(False,2))
+        self.assertEqual(meter.update(11,0),(False,None))
+
+    async def test_limit_uses_network_and_releases_on_unlimited(self):
+        for provider in ("epic","gog"):
+            p = Plugin()
+            proc = Mock(pid=4321)
+            proc.poll.return_value=None
+            key = ("7","game")
+            state = {"status":"downloading","received_bytes":10**8,"written_bytes":0}
+            mod = SimpleNamespace(_LOCK=threading.Lock(),_JOBS={key:proc},_STATES={key:state})
+            setattr(p,"_"+provider+"_install",mod)
+            p._dm=("7",False,False,False,{provider:{"limit":2}},time.monotonic())
+            ticks=[]
+            async def advance(_):
+                ticks.append(state["policy_hold"])
+                self.assertEqual(state["limit_mib"],2)
+                if len(ticks)==1:
+                    state["written_bytes"]+=300*1048576
+                elif len(ticks)==2:
+                    state["received_bytes"]+=10*1048576
+                else:
+                    p._dm=("7",False,False,False,{provider:{"limit":0}},time.monotonic())
+            with patch("asyncio.sleep",advance), patch("os.killpg") as send:
+                await p._download_loop()
+            self.assertEqual(ticks,[False,False,True])
+            self.assertEqual([x.args[1] for x in send.call_args_list],[signal.SIGSTOP,signal.SIGCONT])
+            self.assertNotIn("limit_mib",state)
+            self.assertNotIn("measured_mib",state)
 
     async def test_complete_scoped_and_sanitized(self):
         p = Plugin()

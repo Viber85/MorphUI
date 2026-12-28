@@ -2,7 +2,7 @@ const p=".morph-home .morph-download-page.ds-page";
 export const DOWNLOAD_SETTINGS_CSS=`
 ${p}{padding-top:2.9vh;--ds-fill:color-mix(in srgb,var(--dm-panel) 92%,white);font-size:1.2vw}
 ${p} header,${p} .ds-sub,${p} .ds-group{display:flex;align-items:center;gap:.75vw}
-${p} h1{margin-right:auto;font-size:2.55vw}
+${p} h1{width:auto;margin-right:auto;font-size:2.55vw}
 ${p} .ds-control{gap:.65vw;border-radius:.56vw;min-height:4.7vh;background:var(--ds-fill);padding:0 1vw;font-size:1.13vw}
 ${p} header .ds-control{min-height:5.4vh;font-size:1.28vw}
 ${p} .ds-back{width:3.3vw}

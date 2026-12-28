@@ -94,6 +94,8 @@ class GogInstallerTests(unittest.TestCase):
     def test_progress_is_read_only_and_does_not_invent_speed(self):
         self.assertIsNotNone(install._PROGRESS.search(
             "= Progress: 23.12 12/50, Running for: 00:01:10"))
+        report = "= Downloaded: 2.00 MiB, Written: 10.00 MiB"
+        self.assertEqual(install._RECEIVED.search(report).group(1),"2.00")
         self.assertIsNotNone(install._RATE.search(
             " + Download\t- 10.15 MiB/s (raw) / 20.1 MiB/s"))
         self.assertEqual(install.snapshot("1234","730")["status"],"idle")

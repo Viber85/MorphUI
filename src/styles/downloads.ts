@@ -3,9 +3,9 @@ export const DOWNLOAD_CSS=`
 ${root}.morph-integration-page{--dm-muted:var(--morph-text-secondary,#adb9c7);--dm-line:color-mix(in srgb,currentColor 15%,transparent);--dm-panel:var(--morph-surface,#1e2936);--dm-disk:color-mix(in srgb,var(--dm-muted) 50%,#68d1eb);padding:3.1vh 2.8vw 2vh 3.2vw;bottom:7.3vh;scrollbar-width:none;scroll-padding:2vh;touch-action:none;font-size:1.16vw;line-height:1.25;font-variant-numeric:tabular-nums}
 ${root} :is(.dm-header,.dm-heading,.dm-job,.dm-metrics,.dm-meta,.dm-line,.dm-storage strong){display:flex;align-items:center;gap:.85vw}
 ${root} :is(h1,h2,p){margin:0}
-${root} h1{font-size:2.55vw;letter-spacing:-.03em}
+${root} h1{width:auto;font-size:2.55vw;letter-spacing:-.03em}
 ${root} h2{font-size:1.65vw;color:var(--morph-text-primary,#fff);font-weight:650;text-transform:none;letter-spacing:normal}
-${root} .dm-header>span{border:1px solid var(--dm-line);border-radius:.32vw;padding:.32vw .65vw}
+${root} .dm-header>span{white-space:nowrap;border:1px solid var(--dm-line);border-radius:.32vw;padding:.32vw .65vw}
 ${root} :is(.dm-header>span,.dm-heading>span,.dm-meta,.dm-line,.dm-metrics,.dm-storage,.dm-queued,.dm-empty,.dm-completed,.dm-result){color:var(--dm-muted);font-size:1.08vw}
 ${root} :is(.dm-header,.dm-heading)>span{margin-right:auto}
 ${root} .dm-button{padding:0 1.15vw;gap:.6vw;font-size:1.24vw;background:color-mix(in srgb,var(--dm-panel) 86%,white);height:5.45vh;border-radius:.68vw}

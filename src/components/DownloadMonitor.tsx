@@ -43,12 +43,12 @@ export function DownloadMonitor({model}:{model:DownloadsPageModel}){
  },[account]);
  const last=series[series.length-1],max=chartCeiling(series);
  const peak=series.reduce<number|null>((n,v)=>v.network===null?n:Math.max(n??0,v.network),null);
- const metric=(name:string,value?:number|null)=><div><span>{name}</span><b>{value==null?"—":value.toFixed(1)} <small>MB/s</small></b></div>;
+ const metric=(name:string,value?:number|null)=><div><span>{name}</span><b>{value==null?"—":value.toFixed(1)} <small>MiB/s</small></b></div>;
  const x=(i:number)=>(60-series.length+i)*10+5;
  const path=series.map((v,i)=>v.disk===null?"":(series[i-1]?.disk==null?"M":"L")+x(i)+" "+(100-100*v.disk/max)).join(" ");
  return <div className="dm-overview">
   <div>
-   <div className="dm-metrics">{metric("Network",last?.network)}{metric("Disk write",last?.disk)}{metric("Peak network",peak)}</div>
+   <div className="dm-metrics">{metric(model.active.some(r=>r.snapshot.limitMiB)?"Network · avg":"Network",last?.network)}{metric("Disk write",last?.disk)}{metric("Peak network",peak)}</div>
    <div className="dm-plot">
     <svg viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Network and disk write over the last minute">
      {[0,25,50,75,100].map(y=><path key={y} d={"M0 "+y+" h600"} stroke="currentColor" opacity=".18" vectorEffect="non-scaling-stroke"/>)}

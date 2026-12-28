@@ -91,7 +91,7 @@ def parse_progress(line,state):
     match=_RATE.search(line)
     if match: state["speed_mib"]=float(match.group(1))
     match=_BYTES.search(line)
-    if match: state["written_bytes"]=int(float(match.group(1))*1024**2)
+    if match: state["received_bytes"]=state["written_bytes"]=int(float(match.group(1))*1024**2)
 
 def _registered_game(config, product, target):
     """Check the account's own record and the selected Windows payload."""
@@ -161,7 +161,7 @@ def snapshot(account,product):
     with _LOCK: return dict(_STATES.get((account,product),{"status":"idle"}))
 
 def active_downloads(account):
-    with _LOCK: return [{"id":p,**s} for (a,p),s in _STATES.items() if a==account and s["status"] in _ACTIVE]
+    with _LOCK: return [{"id":p,**s,"speed_mib":s.get("measured_mib",s.get("speed_mib"))} for (a,p),s in _STATES.items() if a==account and s["status"] in _ACTIVE]
 
 def action(account,product,action):
     with _LOCK:

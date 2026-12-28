@@ -19,6 +19,7 @@ import time
 _PRODUCT = re.compile(r"^[0-9]{1,20}$")
 _DIR_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _().-]{0,127}$")
 _PROGRESS = re.compile(r"= Progress:\s+([0-9]+(?:\.[0-9]+)?)\s+([0-9]+)/([0-9]+)")
+_RECEIVED = re.compile(r"Downloaded:\s+([0-9]+(?:\.[0-9]+)?)\s+MiB")
 _RATE = re.compile(r"\+\s+Download\s+-\s+([0-9]+(?:\.[0-9]+)?)\s+MiB/s")
 _PINNED_HASH = "2aa2b59c83d3bfbe7b60ead91c6297b263b5d1e6c233a04b7409bafe26738f02"
 _LOCK = threading.RLock()
@@ -332,7 +333,7 @@ def active_downloads(account):
     if not isinstance(account, str) or not re.fullmatch(r"[0-9]{1,10}", account):
         return []
     with _LOCK:
-        return [{"location":state.get("location"), "gaming_pause":state.get("gaming_pause"), "id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("speed_mib"), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
+        return [{"location":state.get("location"), "limit_mib":state.get("limit_mib"), "gaming_pause":state.get("gaming_pause"), "id": product, "status": state["status"], "percent": state.get("percent"), "speed_mib": state.get("measured_mib",state.get("speed_mib")), "written_bytes": state.get("written_bytes"), "total_bytes": state.get("total_bytes")}
                 for (owner, product), state in sorted(_STATES.items())
                 if owner == account and state.get("status") in ("starting", "downloading", "paused")]
 
@@ -385,12 +386,15 @@ def _download_thread(key, binary, auth, user, target, product, config_dir):
                 os.killpg(proc.pid, signal.SIGTERM)
         for line in proc.stdout:
             progress = _PROGRESS.search(line)
+            received = _RECEIVED.search(line)
             rate = _RATE.search(line)
             with _LOCK:
                 if progress:
                     pct, written, total = progress.groups()
                     state.update(percent=min(99.9, max(0.0, float(pct))),
                                  written_bytes=int(written), total_bytes=int(total))
+                if received:
+                    state["received_bytes"] = int(float(received.group(1))*1024**2)
                 if rate:
                     state["speed_mib"] = float(rate.group(1))
         code = proc.wait()

@@ -67,7 +67,7 @@ export class SleepGate{
 export type Sample={network:number|null;disk:number|null};
 export function rates(values:(number|null|undefined)[]){
  const valid=values.filter((n):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0);
- return valid.length?valid.reduce((sum,n)=>sum+n,0)/1e6:null;
+ return valid.length?valid.reduce((sum,n)=>sum+n,0)/1048576:null;
 }
 export function chartCeiling(samples:Sample[]){
  const peak=Math.max(1,...samples.flatMap(v=>[v.network??0,v.disk??0]));

@@ -35,11 +35,12 @@ export function savePrefs(value:Prefs){
 }
 export function startDownloadPolicy(){
  const sc=(window as any).SteamClient;
- let enabled=false,warned=false,busy=false,closed=false,user="",version=0;
+ let enabled=false,warned=false,busy=false,again=false,closed=false,user="",version=0;
  const tick=async()=>{
   const id=getActiveUserId();
   if(!id){stopCountdown();return}
-  if(closed||busy)return;
+  if(closed)return;
+  if(busy){again=true;return}
   if(user!==id){if(user){steamItems=null;overview=null;instances.clear()}user=id;stopCountdown()}
   const {prevent,pause,background,limit,gamingLimit,sleep}=downloadPrefs();
   const rule={pause,background,limit,gamingLimit};
@@ -71,7 +72,7 @@ export function startDownloadPolicy(){
     if(typeof sc?.System?.SuspendPC!=="function")notice("Steam sleep control unavailable.");
     else await sc.System.SuspendPC();
    }else if(!gate.counting)dismiss();
-  }catch{stopCountdown();warn()}finally{busy=false}
+  }catch{stopCountdown();warn()}finally{busy=false;if(again&&!closed){again=false;void tick()}}
  };
  refresh=()=>{version++;void tick()};
  const sessions=sc?.GameSessions?.RegisterForAppLifetimeNotifications?.((v:any)=>{

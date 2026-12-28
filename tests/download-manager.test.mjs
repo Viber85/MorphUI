@@ -50,7 +50,7 @@ test("Queue changes reset the countdown, missing telemetry is not a measured zer
  assert.equal(g.counting,false);
  assert.equal(rates([undefined,null,-10]),null);
  assert.equal(rates([0]),0);
- assert.equal(rates([1e6,2e6]),3);
+ assert.equal(rates([1048576,2097152]),3);
  assert.equal(chartCeiling([{disk:68,network:77}]),80);
 });
 test("Only Steam completion evidence counts and gaming holds are omitted from the tray",()=>{
@@ -85,4 +85,39 @@ test("All settings and the return button are reachable with directional input",(
   }
   assert.deepEqual(found,new Set(ids));
  }
+});
+
+test("A quick speed change while a policy request is pending reaches both stores and survives reopening",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const {default:ts}=await import("typescript");
+ const core=await import("../src/downloadManagerCore.ts");
+ const src=readFileSync(new URL("../src/DownloadOptions.tsx",import.meta.url),"utf8");
+ const js=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS}}).outputText;
+ const storage=new Map(),calls=[];
+ let release;
+ const first=new Promise(r=>{release=r});
+ const modules={
+  "./downloadManagerCore":core,"./steam":{getActiveUserId:()=>"42"},
+  "./playtimeCore":{runningAppIds:()=>new Set()},
+  "@decky/api":{callable:name=>async(...args)=>{
+   assert.equal(name,"download_policy");
+   calls.push(args[4]);
+   if(calls.length===1)await first;
+   return true;
+  }}
+ };
+ const load=()=>{
+  const api={};
+  new Function("exports","require","window","localStorage","setInterval",js)(
+   api,name=>modules[name]??{},{dispatchEvent(){}},{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},()=>0);
+  return api;
+ };
+ const ui=load(),stop=ui.startDownloadPolicy();
+ ui.savePrefs({...ui.downloadPrefs(),limit:10});
+ ui.savePrefs({...ui.downloadPrefs(),limit:2});
+ release();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls.map(c=>[c.gog.limit,c.epic.limit]),[[10,10],[2,2]]);
+ assert.equal(load().downloadPrefs().limit,2);
+ stop();
 });
