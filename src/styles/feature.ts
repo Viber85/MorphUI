@@ -1,7 +1,7 @@
 // One coordinate system for the handheld, the live preview and the layout picker.
-const home='.morph-home:is([data-home-layout="coverflow"],[data-home-layout="immersive"]):not(.morph-integrations-open)';
+const home='.morph-home:is([data-home-layout="coverflow"],[data-home-layout="immersive"],[data-home-layout="ribbon"]):not(.morph-integrations-open)';
 export const FEATURE_CSS=`
-${home},.morph-home .morph-appearance-preview:is([data-preview-layout="coverflow"],[data-preview-layout="immersive"]){--morph-accent:#ff801c;--morph-card-outline:var(--morph-accent);--morph-line:clamp(2px,.3vw,5px);background:var(--morph-background,#0b1017)}
+${home},.morph-home .morph-appearance-preview:is([data-preview-layout="coverflow"],[data-preview-layout="immersive"],[data-preview-layout="ribbon"]){--morph-accent:#ff801c;--morph-card-outline:var(--morph-accent);--morph-line:clamp(2px,.3vw,5px);background:var(--morph-background,#0b1017)}
 ${home} .morph-rail{width:calc(7.3vw + var(--shift));padding:9.55vh .8vw 8.4vh;gap:3.9vh;background:var(--morph-rail-background,#080c12)}
 ${home} .morph-rail svg{width:5.7vw;font-size:2.55vw}
 ${home} .morph-rail .morph-indicator{left:.8vw;height:4.7vh;border-radius:4px}

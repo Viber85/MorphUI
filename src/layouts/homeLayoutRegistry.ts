@@ -1,4 +1,5 @@
-import {CoverflowLayout,CoverflowPreview,ImmersiveLayout,ImmersivePreview} from "./FeatureLayouts";
+import {RIBBON_CSS} from "../styles/ribbon";
+import {RibbonLayout,RibbonPreview,CoverflowLayout,CoverflowPreview,ImmersiveLayout,ImmersivePreview} from "./FeatureLayouts";
 import {featureNavigation} from "./featureNavigation";
 import {FEATURE_CSS} from "../styles/feature";
 import {DataLayout} from "./DataLayout";
@@ -36,13 +37,14 @@ export type HomeLayoutDefinition={
 export const classicLayout={view:ClassicLayout,navigation:classicNavigation,geometry:classicGeometry,preview:ClassicAppearancePreview,label:"Classic",description:"Cover carousel above game details.",css:""} satisfies HomeLayoutDefinition;
 export const showcaseLayout={view:ShowcaseLayout,navigation:showcaseNavigation,geometry:showcaseGeometry,preview:ShowcaseAppearancePreview,label:"Showcase",description:"Large artwork and screenshots above the cover row.",css:SHOWCASE_CSS} satisfies HomeLayoutDefinition;
 export const dataLayout={view:DataLayout,navigation:dataNavigation,geometry:dataGeometry,preview:DataAppearancePreview,label:"Data",description:"Expanded game card with quick actions and details below.",css:DATA_CSS} satisfies HomeLayoutDefinition;
-// The two fixed stages have no scrolling cover row or marquee title.
+// The fixed stages have no scrolling cover row or marquee title.
 const featureGeometry:HomeLayoutGeometry={...classicGeometry,
  observeHeader:(root,mode)=>classicGeometry.observeHeader(root,{...mode,fitTabs:true}),
  observeSelection:()=>{},markSelectionMoving:()=>{},observeTitle:()=>{}};
 const coverflowLayout={view:CoverflowLayout,navigation:featureNavigation(false),geometry:featureGeometry,preview:CoverflowPreview,label:"Coverflow",description:"Centered covers with game details and playtimes below.",css:FEATURE_CSS} satisfies HomeLayoutDefinition;
 const immersiveLayout={view:ImmersiveLayout,navigation:featureNavigation(true),geometry:featureGeometry,preview:ImmersivePreview,label:"Immersive",description:"Panoramic artwork, screenshots and a playtime strip.",css:""} satisfies HomeLayoutDefinition;
-const layouts={classic:classicLayout,showcase:showcaseLayout,data:dataLayout,coverflow:coverflowLayout,immersive:immersiveLayout} satisfies Record<string,HomeLayoutDefinition>;
+const ribbonLayout={view:RibbonLayout,navigation:featureNavigation(false),geometry:featureGeometry,preview:RibbonPreview,label:"Ribbon",description:"A wide capsule with four narrow covers. Press X to adjust a cover.",css:RIBBON_CSS} satisfies HomeLayoutDefinition;
+const layouts={classic:classicLayout,showcase:showcaseLayout,data:dataLayout,coverflow:coverflowLayout,immersive:immersiveLayout,ribbon:ribbonLayout} satisfies Record<string,HomeLayoutDefinition>;
 export type HomeLayoutId=keyof typeof layouts;
 export const DEFAULT_HOME_LAYOUT:HomeLayoutId="classic";
 export const HOME_LAYOUT_IDS=Object.keys(layouts) as HomeLayoutId[];

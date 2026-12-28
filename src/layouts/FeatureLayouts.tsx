@@ -11,13 +11,17 @@ import {coverShift,dotSlot,shotWindow} from "./featureNavigation";
 import type {AppearancePreviewProps} from "./appearancePreviewTypes";
 import type {HomeLayoutProps,HomeCarouselProps,HomeDetailProps} from "./homeLayoutTypes";
 
-type Mode="coverflow"|"immersive";
+import {RibbonSelector} from "./RibbonSelector";
+import {ribbonSlots} from "./ribbonCore";
+import type {CSSProperties} from "react";
+type Mode="coverflow"|"immersive"|"ribbon";
 type Props={mode:Mode}&({live:HomeLayoutProps;preview?:never}|{preview:AppearancePreviewProps;live?:never});
-const names={coverflow:"Coverflow",immersive:"Immersive"};
+const names={ribbon:"Ribbon",coverflow:"Coverflow",immersive:"Immersive"};
 const labels=["Main story","Main + extras","Completionist","Your playtime"];
 const hours=(n?:number|null)=>typeof n==="number"&&n>0?n.toFixed(1)+" h":"—";
 
 function Selector({games,current,carousel,mode,focus}:{games:readonly LibraryGame[];current:number;carousel?:HomeCarouselProps;mode:Mode;focus:boolean}){
+ if(mode==="ribbon")return <RibbonSelector games={games} current={current} carousel={carousel} focus={focus}/>;
  const dots=mode==="immersive";
  const count=games.length;
  const last=current===count-1;
@@ -78,7 +82,8 @@ function Feature({mode,live,preview}:Props){
  const start=shotWindow(d?.media??0,images.length);
  const action=sample?.actionLabel??(g?.installed?"Play":"Install");
  const description=d?(d.meta.store?.description||(d.meta.store?"Description unavailable.":"Loading…")):sample?.description;
- return <div className={"morph-feature morph-"+mode}>
+ const ribbon=mode==="ribbon";
+ return <div className={"morph-feature morph-"+mode} style={ribbon?{"--remaining":ribbonSlots(index,games.length)} as CSSProperties:undefined}>
   <Selector games={games} current={index} carousel={c} mode={mode} focus={!!preview&&!preview.secondaryFocus&&!preview.playFocus}/>
   {c&&<Transfer carousel={c}/>}
   {g&&<>
@@ -108,14 +113,16 @@ function Preview({mode,props}:{mode:Mode;props:AppearancePreviewProps}){
   <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-preview-layout={mode} data-preview-focus={draft.menuFocus} data-preview-view={view}>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>
    <div className="morph-feature-preview">
-    {g&&<Asset key={g.id} urls={[...new Set([...heroCandidates(g),...heroFallbackCandidates(g),...posterCandidates(g)])]} game={g} kind="hero" alt="" className="morph-feature-art"/>}
-    <div className="morph-feature-shade"/>
+    {mode!=="ribbon"&&g&&<Asset key={g.id} urls={[...new Set([...heroCandidates(g),...heroFallbackCandidates(g),...posterCandidates(g)])]} game={g} kind="hero" alt="" className="morph-feature-art"/>}
+    {mode!=="ribbon"&&<div className="morph-feature-shade"/>}
     <div className="morph-appearance-mini-rail"><span className="chosen"><FiHome/></span><span><LuLibrary/></span><span><FiDownload/></span><span><FiSettings/></span></div>
     <Feature mode={mode} preview={props}/>
    </div>
   </div>
  </section>;
 }
+export const RibbonLayout=(live:HomeLayoutProps)=><Feature mode="ribbon" live={live}/>;
+export const RibbonPreview=(props:AppearancePreviewProps)=><Preview mode="ribbon" props={props}/>;
 export const CoverflowLayout=(live:HomeLayoutProps)=><Feature mode="coverflow" live={live}/>;
 export const ImmersiveLayout=(live:HomeLayoutProps)=><Feature mode="immersive" live={live}/>;
 export const CoverflowPreview=(props:AppearancePreviewProps)=><Preview mode="coverflow" props={props}/>;

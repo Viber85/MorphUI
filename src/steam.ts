@@ -269,6 +269,28 @@ export function logoCandidates(game: LibraryGame): string[] {
   );
   return [...new Set(candidates)];
 }
+// Steam calls a custom wide capsule a landscape image. Some clients use
+// "Landcape" (as in the Decky definitions). Keep vertical art and hero separate.
+export function wideCapsuleCandidates(game:LibraryGame):string[]{
+ if(game.provider)return artList(game.provider==="epic"?game.hero:game.poster);
+ const out:string[]=[];
+ const store=globals().appStore;
+ const details=(window as any).appDetailsStore;
+ const overview=store?.GetAppOverviewByAppID?.(game.id);
+ if(overview){
+  try{
+   const custom=store?.GetCustomLandcapeImageURLs?.(overview)??store?.GetCustomLandscapeImageURLs?.(overview)??store?.GetCustomImageURLs?.(overview,"");
+   out.push(...artList(custom));
+  }catch{ /* Try the local header cache next. */ }
+  try{out.push(...artList(details?.GetHeaderImages?.(overview,true)));}catch{ /* Fall through to the store. */ }
+ }
+ if(!game.nonSteam){
+  const base="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/"+game.id+"/";
+  out.push(base+"header_2x.jpg",base+"header.jpg",base+"capsule_616x353.jpg");
+ }
+ return [...new Set(out)];
+}
+
 export function posterCandidates(game:LibraryGame): string[] {
   if(game.provider)return artList(game.poster);
   const store = globals().appStore as AnyObject | undefined;

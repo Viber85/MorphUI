@@ -511,7 +511,7 @@ class Plugin:
                 geometry = profiles.get(layout_id, {})
                 if not isinstance(geometry, dict):
                     raise ValueError("Invalid layout appearance")
-                layout_defaults = {"coverflow": {"cardOutlineWidth": 4}, "immersive": {"playOutlineWidth": 3}}
+                layout_defaults = {"ribbon": {"cardOutlineWidth": 3, "playOutlineWidth": 2}, "coverflow": {"cardOutlineWidth": 4}, "immersive": {"playOutlineWidth": 3}}
                 data = {**data, **self._appearance_geometry, **layout_defaults.get(layout_id, {}),
                         **{k: v for k, v in geometry.items() if k in self._appearance_geometry}}
             return {"ok": True, "appearance": data}

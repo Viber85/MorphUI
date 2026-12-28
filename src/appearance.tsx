@@ -21,7 +21,7 @@ import type {AppearancePreviewProps,PreviewGameDetails} from "./layouts/appearan
 import type {ComponentType} from "react";
 import type {HomeLayoutId} from "./layouts/homeLayoutRegistry";
 
-const layoutDefaults=(id?:string|null)=>({...defaults,...(id==="coverflow"?{cardOutlineWidth:4}:id==="immersive"?{playOutlineWidth:3}:{})});
+const layoutDefaults=(id?:string|null)=>({...defaults,...(id==="ribbon"?{cardOutlineWidth:3,playOutlineWidth:2}:id==="coverflow"?{cardOutlineWidth:4}:id==="immersive"?{playOutlineWidth:3}:{})});
 const load=callable<[string],{ok:boolean;appearance?:Appearance;reason?:string}>("get_appearance");
 const save=callable<[Appearance,string],{ok:boolean;appearance?:Appearance;reason?:string}>("save_appearance");
 export function useAppearance(layoutId:string|null="classic",revision=0){
@@ -190,7 +190,7 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
   if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline"||key==="detailOutline"||key==="buttonOutline")setView("home");
  };
  inputRef.current={
-  destination:(p,d)=>appearanceEditorMove(p,d,section,layoutChoice?.options.length??0,expanded,store.layoutId==="immersive"),
+  destination:(p,d)=>appearanceEditorMove(p,d,section,layoutChoice?.options.length??0,expanded,store.layoutId==="immersive",store.layoutId==="ribbon"),
   togglePreview,isExpanded:()=>expanded,
   nativeInput:()=>nativeHexOpen.current,
   remove:index=>{if(pickerState&&!confirmColor){const color=savedColors[savedColorOffset(index)];if(color)requestRemove(color,index);}},
@@ -215,9 +215,9 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
  useEffect(()=>()=>{pickerRevision.current++;inputRef.current=null;onPicker(false);},[]);
  const modeSample=(mode:"line"|"full")=><div className={"morph-appearance-menu-sample "+mode}><div><FiHome/> Home</div><div><LuLibrary/> Library</div><div className="morph-appearance-menu-tabs"><span>All games</span><span>Installed</span></div></div>;
  const defaultColor=(key:keyof Colors)=>{
-  const accent=store.layoutId==="coverflow"||store.layoutId==="immersive"?"#ff801c":fallbackColors.accent;
+  const accent=store.layoutId==="coverflow"||store.layoutId==="immersive"||store.layoutId==="ribbon"?"#ff801c":fallbackColors.accent;
   if(key==="accent")return accent;
-  if(key==="buttonOutline"||key==="cardOutline"&&store.layoutId==="coverflow")return draft.accent||accent;
+  if(key==="buttonOutline"||key==="cardOutline"&&(store.layoutId==="coverflow"||store.layoutId==="ribbon"))return draft.accent||accent;
   return fallbackColors[key];
  };
  const colorGroup=(rows:number[])=><div className="morph-appearance-colors">{keys.map((key,row)=>rows.includes(row)?<div className="morph-appearance-color-row" key={key}><span>{labels[key]}</span><div className="morph-appearance-swatches">
@@ -235,7 +235,7 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
    {!expanded&&<div className="morph-appearance-left">
     {layoutChoice&&group("layout","Home layout",FiLayout,()=> <><div className="morph-layout-choices">{layoutChoice.options.map((option,i)=>button(layoutIndex(i),<><LayoutThumbnail Preview={option.preview} props={{draft:{...layoutDefaults(option.id),...splitAppearance(draft).global},games,homeGames,art,mediaImage,mediaImages,previewDetails}}/><span className="morph-layout-copy"><strong>{option.label}{layoutChoice.active===option.id&&<FiCheck aria-label="Active"/>}</strong><small>{option.description}</small>{layoutChoice.active===option.id&&<small className="morph-layout-active">Active</small>}</span></>,()=>chooseLayout(option.id),option.label+(layoutChoice.active===option.id?" (active)":""),"morph-layout-choice"+(layoutChoice.selected===option.id?" chosen":""),()=>chooseLayout(option.id)))}</div>{layoutChoice.error&&<p role="status">{layoutChoice.error}</p>}</>)}
     {group("colors","Colors",FiDroplet,()=>colorGroup([0,1,2,3,4,5,6]))}
-    {group("cards",store.layoutId==="immersive"?"Play button":"Game cards",FiSliders,()=>store.layoutId==="immersive"?sliders([3]):<><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>{sliders([0,1,2,3,4,5])}</>)}
+    {group("cards",store.layoutId==="immersive"?"Play button":"Game cards",FiSliders,()=>store.layoutId==="immersive"?sliders([3]):store.layoutId==="ribbon"?sliders([1,2,3,4]):<><div className="morph-appearance-shape-row"><span>Card shape</span><div>{shapeOptions.map((s,i)=>button(40+i,<><span className={"morph-appearance-shape-icon "+s}/><span>{s[0].toUpperCase()+s.slice(1)}</span>{draft.cardShape===s&&<FiCheck className="morph-appearance-shape-check"/>}</>,()=>edit(old=>({...old,cardShape:s})),"Card shape: "+s+(draft.cardShape===s?" (selected)":""),"morph-appearance-shape"+(draft.cardShape===s?" chosen":"")))}</div></div>{sliders([0,1,2,3,4,5])}</>)}
     {group("panels","Panels & media",FiImage,()=> <>{colorGroup([7])}{sliders([6])}{colorGroup([9])}{sliders([8])}{colorGroup([8])}{sliders([7])}</>)}
     {group("menus","Menus & buttons",FiMenu,()=><><div className="morph-appearance-menu-options">{(["line","full"] as const).map((mode,i)=>button(52+i,<>{modeSample(mode)}<span>{draft.menuFocus===mode?<FiCheck/>:null}{mode==="line"?"Animated line":"Full focus"}</span></>,()=>edit(old=>({...old,menuFocus:mode})),mode==="line"?"Animated line":"Full focus","morph-appearance-menu-option"+(draft.menuFocus===mode?" chosen":"")))}</div>{colorGroup([10])}{sliders([9])}</>)}
    </div>}

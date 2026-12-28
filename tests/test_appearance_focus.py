@@ -142,7 +142,7 @@ class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
     async def test_feature_layout_defaults_and_overrides(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
             plugin = Plugin()
-            for layout, key, initial in (("coverflow", "cardOutlineWidth", 4), ("immersive", "playOutlineWidth", 3)):
+            for layout, key, initial in (("coverflow", "cardOutlineWidth", 4), ("immersive", "playOutlineWidth", 3), ("ribbon", "cardOutlineWidth", 3)):
                 self.assertTrue((await plugin.save_home_layout(layout))["ok"])
                 self.assertEqual((await Plugin().get_home_layout())["layout"], layout)
                 profile = (await plugin.get_appearance(layout))["appearance"]
