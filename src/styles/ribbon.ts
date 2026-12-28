@@ -36,29 +36,28 @@ export const RIBBON_CSS=`
  box-shadow:inset 0 0 0 var(--morph-detail-outline-width,1px) var(--morph-detail-outline,transparent)}
 .morph-home .morph-ribbon .morph-feature-band>*{min-width:0;min-height:0}
 .morph-home .morph-ribbon .morph-feature-caption,.morph-home .morph-ribbon-summary h1{
- margin:0;padding:0;line-height:3.4cqh;height:3.4cqh;gap:.58cqw;font-size:min(1.73cqw,2.65cqh);font-weight:700;color:inherit}
+ margin:0;padding:0;line-height:3.4cqh;height:3.4cqh;gap:.58cqw;font-size:var(--feature-compact-heading);font-weight:700;color:inherit}
 .morph-home .morph-ribbon-summary h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
 .morph-home .morph-ribbon-summary p{margin:1cqh 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;
- color:var(--morph-text-secondary,inherit);overflow-wrap:anywhere;line-height:1.3;font-size:min(1.42cqw,2.19cqh)}
+ color:var(--morph-text-secondary,inherit);overflow-wrap:anywhere;line-height:1.3;font-size:var(--feature-body)}
 .morph-home .morph-ribbon .morph-feature-times{position:relative;padding:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:3.4cqh 1fr 1fr;column-gap:1.35cqw}
 .morph-home .morph-ribbon .morph-feature-caption{grid-column:span 2}
 .morph-home .morph-ribbon .morph-feature-value{padding:0;gap:.28cqh}
-.morph-home .morph-ribbon .morph-feature-value strong,.morph-home .morph-ribbon-count strong{font-size:min(2.07cqw,3.18cqh);font-weight:700;letter-spacing:-.025em}
-.morph-home .morph-ribbon .morph-feature-value small{font-size:min(1.09cqw,1.66cqh);font-weight:600}
+.morph-home .morph-ribbon .morph-feature-value strong,.morph-home .morph-ribbon-count strong{font-size:var(--feature-value);font-weight:700;letter-spacing:normal}
+.morph-home .morph-ribbon .morph-feature-value small{font-size:var(--feature-label);font-weight:500}
 .morph-home .morph-ribbon-count{display:flex;justify-content:space-between;align-items:baseline;margin:.65cqh 0 .58cqh;line-height:1.1}
-.morph-home .morph-ribbon-count small,.morph-home .morph-ribbon-unavailable{font-size:min(1.35cqw,2.1cqh);color:var(--morph-text-secondary,inherit)}
+.morph-home .morph-ribbon-count small,.morph-home .morph-ribbon-unavailable{font-size:var(--feature-body);color:var(--morph-text-secondary,inherit)}
 .morph-home .morph-ribbon-unavailable{display:block;margin-top:2.1cqh}
 .morph-home .morph-ribbon-achievements progress{display:block;appearance:none;width:100%;height:.62cqh;margin:0 0 .67cqh;overflow:hidden;border:0;border-radius:.41cqh}
 .morph-home .morph-ribbon-achievements progress::-webkit-progress-bar{background:#ffffff30}
 .morph-home .morph-ribbon-achievements progress::-webkit-progress-value{background:var(--morph-accent)}
-.morph-home .morph-ribbon-achievements:has(.morph-latest) .morph-ribbon-count strong{font-size:min(1.7cqw,2.52cqh)}
 .morph-home .morph-ribbon-achievements:not(:has(.morph-latest)) .morph-ribbon-count{margin:2.1cqh 0 1.4cqh}
 .morph-home .morph-ribbon-achievements .morph-latest{
- display:flex;align-items:center;gap:.48cqw;height:3.35cqh;min-width:0;font-size:min(1.18cqw,1.88cqh);line-height:1.12}
+ display:flex;align-items:center;gap:.48cqw;height:3.35cqh;min-width:0;font-size:var(--feature-body);line-height:1.18}
 .morph-home .morph-ribbon-achievements .morph-latest img{flex:none;width:2.72cqh;height:2.72cqh;border-radius:.22cqw}
 .morph-home .morph-ribbon-achievements:has(img) .morph-latest:not(:has(img)){padding-left:calc(2.72cqh + .48cqw)}
 .morph-home .morph-ribbon-achievements .morph-latest strong{min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.morph-home .morph-ribbon-achievements .morph-latest time{margin-left:auto;white-space:nowrap;flex:none;color:var(--morph-text-secondary,#adb3bf);font-size:.92em}
+.morph-home .morph-ribbon-achievements .morph-latest time{margin-left:auto;white-space:nowrap;flex:none;color:var(--morph-text-secondary,#adb3bf);font-size:.85em}
 .morph-home .morph-ribbon .morph-transfer{inset:17% auto auto 3%;width:27%}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-ribbon-card:not([data-offstage]){transition:left 175ms ease,width 175ms ease}

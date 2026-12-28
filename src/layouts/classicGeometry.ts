@@ -12,7 +12,7 @@ export const classicGeometry:HomeLayoutGeometry={
   return trackSelection(row,tile);
  },
  observeTitle:title=>{if(title)return animateTitle(title);},
- observeHeader:(home,{library,grid,fitTabs})=>{
+ observeHeader:(home,{library,grid})=>{
   const header=home?.querySelector<HTMLElement>(".morph-header");
   const tray=header?.querySelector<HTMLElement>(".morph-status");
   const shell=header?.querySelector<HTMLElement>(".morph-tab-shell");
@@ -26,7 +26,7 @@ export const classicGeometry:HomeLayoutGeometry={
    const gap=Math.max(12,cssWidth*.018);
    const right=Math.max(left,(b.left-a.left)/scale-gap);
    const screenCenter=(screen.left+screen.width/2-a.left)/scale;
-   if(!library&&!fitTabs){
+   if(!library){
     const bounds=homeTabBounds(screenCenter,left,right);
     header.style.setProperty("--morph-tab-max",bounds.maxWidth+"px");
     header.style.setProperty("--morph-tab-center",bounds.center+"px");

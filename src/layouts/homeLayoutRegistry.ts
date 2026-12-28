@@ -39,7 +39,6 @@ export const showcaseLayout={view:ShowcaseLayout,navigation:showcaseNavigation,g
 export const dataLayout={view:DataLayout,navigation:dataNavigation,geometry:dataGeometry,preview:DataAppearancePreview,label:"Data",description:"Expanded game card with quick actions and details below.",css:DATA_CSS} satisfies HomeLayoutDefinition;
 // The fixed stages have no scrolling cover row or marquee title.
 const featureGeometry:HomeLayoutGeometry={...classicGeometry,
- observeHeader:(root,mode)=>classicGeometry.observeHeader(root,{...mode,fitTabs:true}),
  observeSelection:()=>{},markSelectionMoving:()=>{},observeTitle:()=>{}};
 const coverflowLayout={view:CoverflowLayout,navigation:featureNavigation(false),geometry:featureGeometry,preview:CoverflowPreview,label:"Coverflow",description:"Centered covers with game details and playtimes below.",css:FEATURE_CSS} satisfies HomeLayoutDefinition;
 const immersiveLayout={view:ImmersiveLayout,navigation:featureNavigation(true),geometry:featureGeometry,preview:ImmersivePreview,label:"Immersive",description:"Panoramic artwork, screenshots and a playtime strip.",css:""} satisfies HomeLayoutDefinition;
