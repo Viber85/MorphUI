@@ -54,3 +54,11 @@ test("appearance retains real preview controls, saved colors, and apply without 
  assert.match(thumb,/<Preview .*button=\{passiveButton\}/);
  assert.doesNotMatch(thumb,/data-morph-zone|Focusable/);
 });
+
+test("Appearance X and the Apply changes button share the guarded submission",()=>{
+ const home=readFileSync("src/Home.tsx","utf8"),panel=readFileSync("src/appearance.tsx","utf8");
+ assert.match(home,/onSecondaryButton=\{appearanceOpen&&!appearancePicker.current\?e=>\{[^}]*!e.detail\?\.is_repeat\)appearanceInput.current\?\.applyChanges\(\)/);
+ assert.match(panel,/applyChanges:submit/);
+ assert.match(panel,/button\(56,.*morph-apply-key">X<\/b>.*submit,"Apply changes"/);
+ assert.match(panel,/if\(pickerState\|\|nativeHexOpen.current\|\|!store.ready\|\|store.busy.*saving.current.*return/);
+});

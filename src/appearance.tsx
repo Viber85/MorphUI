@@ -73,7 +73,7 @@ const sliderHelp:Record<typeof geometrySliders[number][0],string>={cardSize:"Sca
 type SavedColorResponse={ok:boolean;colors?:string[];reason?:string};
 const loadColors=callable<[],SavedColorResponse>("get_saved_colors");
 const changeColor=callable<["add"|"remove",string],SavedColorResponse>("update_saved_color");
-export type AppearanceInput={destination:(p:Point,d:Direction)=>Point|null;togglePreview:()=>void;isExpanded:()=>boolean;nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
+export type AppearanceInput={applyChanges:()=>void;destination:(p:Point,d:Direction)=>Point|null;togglePreview:()=>void;isExpanded:()=>boolean;nativeInput:()=>boolean;remove:(index:number)=>void;move:(index:number,d:Direction)=>boolean;pointer:(index:number,x:number,y:number)=>void;cancel:()=>void};
 export function AppearancePanel({store,games,homeGames,art,control,onClose,onPicker,onFocus,inputRef,Preview,layoutChoice,libraryAppearance,onApply,mediaImage,mediaImages,previewDetails}:{homeGames?:readonly LibraryGame[];mediaImage?:string;mediaImages?:readonly string[];previewDetails?:PreviewGameDetails;layoutChoice?:{active:HomeLayoutId;selected:HomeLayoutId;options:{id:HomeLayoutId;label:string;description:string;preview:ComponentType<AppearancePreviewProps>}[];busy:boolean;error:string;select:(id:HomeLayoutId)=>void};libraryAppearance:Appearance;onApply:(next:Appearance)=>Promise<boolean>;Preview:ComponentType<AppearancePreviewProps>;store:ReturnType<typeof useAppearance>;games:LibraryGame[];art:(g:LibraryGame)=>ReactNode;control:Control;onClose:()=>void;onPicker:(open:boolean)=>void;onFocus:(index:number)=>void;inputRef:MutableRefObject<AppearanceInput|null>}){
  const panelRef=useRef<HTMLElement|null>(null);
  const [draft,setDraft]=useState(store.value);
@@ -104,7 +104,16 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
  useEffect(()=>{if(store.ready&&store.layoutId){store.setPreview(draftRef.current);}},[draft,store.ready,store.layoutId]);
  useEffect(()=>()=>store.setPreview(null),[]);
  const edit=(change:(a:Appearance)=>Appearance)=>{if(store.ready&&draftOwner.current===store.layoutId&&!saving.current){const next=change(draftRef.current);draftRef.current=next;setDraft(next);if(store.layoutId)drafts.current.set(store.layoutId,next);globalDraft.current=splitAppearance(next).global;setMessage("");}};
- const submit=async()=>{if(!store.ready||draftOwner.current!==store.layoutId||saving.current||layoutChoice?.busy)return;saving.current=true;setPending(true);setMessage("");const ok=await onApply(draft);saving.current=false;setPending(false);if(ok)setMessage("Changes saved");else setMessage("Unable to apply all changes. Please try again.");};
+ const submit=async()=>{
+  if(pickerState||nativeHexOpen.current||!store.ready||store.busy||draftOwner.current!==store.layoutId||saving.current||layoutChoice?.busy)return;
+  saving.current=true;setPending(true);setMessage("");
+  try{
+   const ok=await onApply(draft);
+   if(ok)setMessage("Changes saved");
+   else setMessage("Unable to apply all changes. Please try again.");
+  }catch{setMessage("Unable to apply all changes. Please try again.");}
+  finally{saving.current=false;setPending(false);}
+ };
  const chooseLayout=(id:HomeLayoutId)=>{
   if(!layoutChoice||layoutChoice.busy||saving.current||id===layoutChoice.selected)return;
   if(store.ready&&store.layoutId&&draftOwner.current===store.layoutId){drafts.current.set(store.layoutId,draftRef.current);globalDraft.current=splitAppearance(draftRef.current).global;}
@@ -190,6 +199,7 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
   if(key==="playOutline"||key==="statsColor"||key==="screenshotOutline"||key==="detailOutline"||key==="buttonOutline")setView("home");
  };
  inputRef.current={
+  applyChanges:submit,
   destination:(p,d)=>appearanceEditorMove(p,d,section,layoutChoice?.options.length??0,expanded,store.layoutId==="immersive",store.layoutId==="ribbon"),
   togglePreview,isExpanded:()=>expanded,
   nativeInput:()=>nativeHexOpen.current,
@@ -245,7 +255,7 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
     {!expanded&&<section className="morph-appearance-help"><h2>{help.title}</h2><p>{help.description}</p></section>}
    </div>
   </div>
-  {!expanded&&<footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>layoutDefaults(store.layoutId)),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,pending?"Saving…":"Apply changes",()=>void submit(),"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>Y</b> Preview <b>B</b> Back</span></footer>}
+  {!expanded&&<footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>layoutDefaults(store.layoutId)),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,<><b aria-hidden="true" className="morph-apply-key">X</b>{pending?"Saving…":"Apply changes"}</>,submit,"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>Y</b> Preview <b>B</b> Back</span></footer>}
   {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onPaste={pasteCurrentColor} onEdit={editHex} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
  </section>;
 }

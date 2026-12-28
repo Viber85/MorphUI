@@ -1,5 +1,5 @@
 import {FiHome,FiDownload,FiSettings,FiChevronLeft,FiChevronRight} from "react-icons/fi";
-import {MdPlayArrow,MdDownload,MdSettings,MdSportsEsports,MdOutlineTimer} from "react-icons/md";
+import {MdPlayArrow,MdDownload,MdSettings,MdSportsEsports,MdOutlineTimer,MdEmojiEvents} from "react-icons/md";
 import {LuLibrary} from "react-icons/lu";
 import {Asset} from "../components/GameArtwork";
 import {heroCandidates,heroFallbackCandidates,posterCandidates,type LibraryGame} from "../steam";
@@ -68,6 +68,16 @@ function Actions({details,action,secondary,playFocus}:{details?:HomeDetailProps;
  </div>;
 }
 
+function RibbonAchievements({stats}:{stats?:{achieved:number;total:number}}){
+ const value=stats&&stats.total>0?stats:undefined;
+ return <div className="morph-ribbon-achievements">
+  <span className="morph-feature-caption"><MdEmojiEvents/>Achievements</span>
+  {value?<><div className="morph-ribbon-count"><strong>{value.achieved} / {value.total}</strong><small>{Math.round(100*value.achieved/value.total)}%</small></div>
+   <progress aria-label="Achievement progress" value={value.achieved} max={value.total}/>
+  </>:<span className="morph-ribbon-unavailable">—</span>}
+ </div>;
+}
+
 // Both the picker and the live screen render the same positions and typography.
 function Feature({mode,live,preview}:Props){
  const c=live?.carousel,d=live?.details;
@@ -83,17 +93,24 @@ function Feature({mode,live,preview}:Props){
  const action=sample?.actionLabel??(g?.installed?"Play":"Install");
  const description=d?(d.meta.store?.description||(d.meta.store?"Description unavailable.":"Loading…")):sample?.description;
  const ribbon=mode==="ribbon";
+ const achievements=d?(d.meta.ach?.status==="ok"?d.meta.ach:undefined):sample?.achievements;
+ const summary=g&&<><h1 ref={d?.title} title={g.title} data-long={g.title.length>18?"yes":undefined}>{g.title}</h1>
+   <p>{description}</p></>;
+ const timing=g&&(d?d.control({zone:"timing",index:0},metrics,d.hltbAction,"HowLongToBeat details","morph-feature-times"):<div className="morph-feature-times">{metrics}</div>);
  return <div className={"morph-feature morph-"+mode} style={ribbon?{"--remaining":ribbonSlots(index,games.length)} as CSSProperties:undefined}>
   <Selector games={games} current={index} carousel={c} mode={mode} focus={!!preview&&!preview.secondaryFocus&&!preview.playFocus}/>
   {c&&<Transfer carousel={c}/>}
   {g&&<>
-   <div className="morph-feature-band"/>
+   <div className="morph-feature-band">{ribbon&&<>
+    <div className="morph-ribbon-summary">{summary}</div>
+    <RibbonAchievements stats={achievements}/>
+    {timing}
+   </>}</div>
    <div className="morph-feature-copy">
-    <h1 ref={d?.title} title={g.title} data-long={g.title.length>18?"yes":undefined}>{g.title}</h1>
-    <p>{description}</p>
+    {!ribbon&&summary}
     <Actions details={d} action={action} secondary={preview?.secondaryFocus} playFocus={(immersive||!!preview?.playFocus)&&!preview?.secondaryFocus}/>
    </div>
-   {d?d.control({zone:"timing",index:0},metrics,d.hltbAction,"HowLongToBeat details","morph-feature-times"):<div className="morph-feature-times">{metrics}</div>}
+   {!ribbon&&timing}
    {immersive&&images.length>0&&<div className="morph-feature-shots">
     {images.slice(start,start+2).map((src,i)=>{
      const image=<Asset key={src} urls={[src]} alt="Official screenshot" fallback={<span>Screenshot unavailable</span>}/>;

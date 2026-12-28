@@ -42,3 +42,10 @@ test("Ribbon is reachable in Appearance and only exposes controls it uses",()=>{
  assert.deepEqual(appearanceEditorMove(at(layoutIndex(4)),"down","layout",6),at(layoutIndex(5)));
  assert.deepEqual(editorRows("cards",6,false,true).flat().filter(i=>i<140),[46,45,47,48]);
 });
+
+test("Ribbon artwork uses natural proportions and its detail grid has no vertical rules",async()=>{
+ const {RIBBON_CSS}=await import("../src/styles/ribbon.ts");
+ assert.match(RIBBON_CSS,/\.morph-ribbon-capsule\{[^}]*height:auto;max-height:100%;bottom:auto/);
+ assert.match(RIBBON_CSS,/\.morph-feature-band\{[^}]*grid-template-columns:\S+fr \S+fr \S+fr/);
+ assert.doesNotMatch(RIBBON_CSS,/border-(left|right|inline)|\.morph-feature-(times|value)[^{]*:before/);
+});

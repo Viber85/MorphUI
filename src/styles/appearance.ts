@@ -88,8 +88,9 @@ export const APPEARANCE=`/* Appearance editor: neutral chrome remains readable e
 .morph-home .morph-appearance-footer{display:flex;align-items:center;gap:8px;flex:none;border-top:1px solid var(--editor-border);padding-top:1vh}
 .morph-home .morph-appearance-footer>div:not(.morph-control){flex:1}
 .morph-home .morph-appearance-page .morph-appearance-action{padding:6px 12px;border:1px solid var(--editor-border);min-height:5vh;font-weight:600;white-space:nowrap}
-.morph-home .morph-appearance-page .morph-appearance-action.primary{background:var(--morph-accent);color:var(--editor-accent-ink,#fff);border:1px solid #ffffff33}
+.morph-home .morph-appearance-page .morph-appearance-action.primary{display:flex;align-items:center;justify-content:center;gap:.55em;background:var(--morph-accent);color:var(--editor-accent-ink,#fff);border:1px solid #ffffff33}
 .morph-home .morph-appearance-page .morph-appearance-action.unavailable{opacity:.5}
+.morph-home .morph-apply-key{display:grid;place-items:center;flex:none;width:1.45em;height:1.45em;border-radius:50%;border:1.5px solid currentColor;font-size:.86em;font-weight:800;line-height:1}
 .morph-home .morph-appearance-hints{display:flex;gap:6px;align-items:center;color:var(--editor-muted);padding-left:8px;white-space:nowrap;font-size:.85em}
 .morph-home .morph-appearance-hints b{border:1px solid var(--editor-muted);border-radius:50%;width:1.5em;height:1.5em;display:grid;place-items:center;color:var(--editor-text)}
 @media(max-width:1100px){.morph-home .morph-appearance-color-word{display:none}.morph-home .morph-appearance-swatches{gap:3px}.morph-home .morph-appearance-page .morph-appearance-custom{min-width:0}.morph-home .morph-appearance-custom-sample{display:none}.morph-home .morph-appearance-color-row>span{font-size:.9em}.morph-home .morph-appearance-shape-row>div{flex-basis:75%}}

@@ -69,8 +69,8 @@ export function WideArt({game}:{game:LibraryGame}){
  const urls=useMemo(()=>wideCapsuleCandidates(game),[game]);
  const fallback=useMemo(()=>[...new Set([...heroCandidates(game),...heroFallbackCandidates(game),...posterCandidates(game)])],[game]);
  const [loaded,setLoaded]=useState("");
- // Preserve the entire wide capsule (often including a wordmark). A soft
- // edge extension fills the part of the panel outside its aspect ratio.
+ // Keep the wide artwork proportional. Only the blurred backing layer
+ // extends beneath the controls when the capsule is shorter than the card.
  return <span className="morph-ribbon-wide" onLoadCapture={e=>{
   const img=e.target as HTMLImageElement;
   if(img.classList.contains("morph-ribbon-capsule"))setLoaded(img.currentSrc||img.src);
