@@ -997,7 +997,10 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
             primary = module.recommendation_metadata(appid, title)
             if provider not in ("gog", "epic") or not account or not product:
                 return primary
-            listing = _load_gog().library(account) if provider == "gog" else self._epic_provider().library(account)
+            try:
+                listing = _load_gog().library(account) if provider == "gog" else self._epic_provider().library(account)
+            except Exception:
+                return primary
             if not isinstance(listing, dict) or not listing.get("ok"):
                 return primary
             for row in listing.get("games", []):

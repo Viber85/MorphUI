@@ -140,9 +140,13 @@ def page_parser(appid):
             self.appid = appid
             self.description = ""
             self.images = []
+            self.tags = []
+            self._tag_text = None
 
         def handle_starttag(self, tag, attrs):
             fields = dict(attrs)
+            if tag == "a" and "app_tag" in str(fields.get("class", "")).split():
+                self._tag_text = ""
             if tag == "meta" and fields.get("property") == "og:description":
                 self.description = clean(fields.get("content"))
             if tag in ("a", "img"):
@@ -153,6 +157,16 @@ def page_parser(appid):
                         urlparse(url).path, re.I):
                         self.images.append(url)
                         break
+        def handle_data(self, data):
+            if self._tag_text is not None:
+                self._tag_text += data[:200]
+
+        def handle_endtag(self, tag):
+            if tag == "a" and self._tag_text is not None:
+                label = clean(self._tag_text)
+                if label and label not in ("+", "-") and len(label) <= 80 and not label.isdigit() and label not in self.tags and len(self.tags) < 30:
+                    self.tags.append(label)
+                self._tag_text = None
     return StorePage(appid)
 
 
@@ -190,6 +204,7 @@ def lookup(appid):
                 result["description"] = page.description
             if not result.get("screenshots") and page.images:
                 result["screenshots"] = list(dict.fromkeys(page.images))[:12]
+            if page.tags: result["storeTags"] = page.tags
         except (ImportError, OSError, ValueError) as exc:
             logging.getLogger("MorphUI").warning("Steam page %s: %s", appid, exc)
     ttl = 3600 if result.get("description") and result.get("screenshots") else 120
@@ -248,11 +263,12 @@ def lookup_title(title, transport=None):
                 page.feed(read(f"https://store.steampowered.com/app/{appid}/?l=english"))
                 if page.images: result["screenshots"]=list(dict.fromkeys(page.images))[:12]
                 if not result.get("description"): result["description"]=page.description
+                if page.tags: result["storeTags"]=page.tags
             except (ImportError,OSError,ValueError,subprocess.SubprocessError): pass
         return {**result,"steam_appid":appid}
     except (OSError,ValueError,TypeError,AttributeError,subprocess.SubprocessError) as exc:
         logging.getLogger("MorphUI").warning("Steam title metadata: %s",str(exc)[:240])
-        return {}
+        return {"error": "HTTP 429"} if getattr(exc, "code", None) == 429 or "429" in str(exc) else {}
 
 def system_curl(url):
     parsed=urlparse(url)
@@ -283,15 +299,46 @@ def recommendation_features(data):
     description = data.get("description", "")
     tags = [label for label, pattern in _RECOMMEND_THEMES.items() if isinstance(description, str) and re.search(pattern, description, re.I)]
     result = {"genres": data.get("genres", []), "tags": tags}
+    if data.get("storeTags"): result["storeTags"] = data["storeTags"]
     if data.get("kind"): result["kind"] = data["kind"]
     if data.get("error"): result["error"] = data["error"]
     return result
 
+def _recommend_fetch(url):
+    # Decky Python may have a different TLS environment from the host.
+    try:
+        return fetch(url)
+    except (OSError, ValueError) as exc:
+        if getattr(exc, "code", None) == 429 or "429" in str(exc):
+            raise
+        return system_curl(url)
+
+
 def recommendation_metadata(appid, title):
     if type(appid) is int and 0 < appid < 2**31:
-        return recommendation_features(lookup(appid))
-    if not isinstance(title, str) or not 2 <= len(title) <= 180 or re.search(r"[\\/]|\.(?:exe|appimage)$", title, re.I): return {}
-    return recommendation_features(lookup_title(title))
+        data = lookup(appid)
+        if not data.get("genres") and data.get("error") != "HTTP 429":
+            try:
+                # The native host curl fallback is already constrained to
+                # public Steam endpoints; no user account data is sent.
+                fallback = parse(json.loads(_recommend_fetch(f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english")), appid)
+                data = {**data, **{k: v for k,v in fallback.items() if v}}
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                if getattr(exc, "code", None) == 429 or "429" in str(exc):
+                    data["error"] = "HTTP 429"
+    else:
+        if not isinstance(title, str) or not 2 <= len(title) <= 180 or re.search(r"[\\/]|\.(?:exe|appimage)$", title, re.I): return {}
+        data = lookup_title(title, transport=system_curl)
+        appid = data.get("steam_appid")
+    if type(appid) is int and 0 < appid < 2**31 and not data.get("storeTags") and data.get("error") != "HTTP 429":
+        try:
+            page = page_parser(appid)
+            page.feed(_recommend_fetch(f"https://store.steampowered.com/app/{appid}/?l=english"))
+            if page.tags: data["storeTags"] = page.tags
+            if not data.get("description"): data["description"] = page.description
+        except (ImportError, OSError, ValueError, subprocess.SubprocessError) as exc:
+            if getattr(exc, "code", None) == 429 or "429" in str(exc): data["error"] = "HTTP 429"
+    return recommendation_features(data)
 
 def _catalog_labels(value):
     if not isinstance(value, list):
@@ -322,7 +369,7 @@ def catalog_recommendation_features(row):
 
 def merge_recommendation_features(primary, additional):
     result = dict(primary or {})
-    for field in ("genres", "tags"):
+    for field in ("genres", "tags", "storeTags"):
         result[field] = list(dict.fromkeys(_catalog_labels(result.get(field)) + _catalog_labels((additional or {}).get(field))))[:30]
     return result
 

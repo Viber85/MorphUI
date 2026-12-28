@@ -45,7 +45,7 @@ test("duration filters are based on known main story values only, never unknown 
 test("compass is reachable between Library and Completed, all recommendation controls are connected",()=>{
  assert.deepEqual(RAIL_ORDER,[0,1,8,2,3,4,5,6,7]);assert.deepEqual(railStep(1,"down"),{zone:"rail",index:8});assert.deepEqual(railStep(8,"down"),{zone:"rail",index:2});
  for(let count=0;count<=4;count++)for(const reset of [false,true]){
-  const ids=[0,1,2,3,4,5,11,...(count?[6,7]:reset?[6]:[]),...Array.from({length:Math.max(0,count-1)},(_,i)=>8+i)];
+  const ids=[0,1,2,3,4,5,11,12,...(count?[6,7]:reset?[6]:[]),...Array.from({length:Math.max(0,count-1)},(_,i)=>8+i)];
   const allowed=new Set([...ids.map(i=>"recommendation:"+i),...RAIL_ORDER.map(i=>"rail:"+i)]);
   const q=[{zone:"rail",index:8}],seen=new Set();
   while(q.length){const p=q.shift(),key=p.zone+":"+p.index;if(seen.has(key))continue;seen.add(key);for(const d of ["up","down","left","right"]){const to=recommendationMove(p,d,count,0,reset);if(to){assert.ok(allowed.has(to.zone+":"+to.index));q.push(to);}}}
@@ -55,7 +55,7 @@ test("compass is reachable between Library and Completed, all recommendation con
 test("What to Play reuses guarded Steam and provider launch, native focus and touch, and has no hardcoded games",()=>{
  const home=readFileSync("src/Home.tsx","utf8"),page=readFileSync("src/pages/WhatToPlayPage.tsx","utf8"),hook=readFileSync("src/pages/useWhatToPlay.ts","utf8");
  assert.match(home,/onWhatToPlay=\{openWhatToPlay\}/);assert.match(home,/recommendationMove\(p,d,recommendations.items.length/);assert.match(home,/morph-what-to-play/);assert.match(home,/hint\("refresh",recommendations.refresh\)/);
- assert.match(page,/model.items.slice\(1\)/);assert.doesNotMatch(page,/Cyberpunk|Deus Ex|Banishers/);assert.match(hook,/yourPlaytimeMinutes\(account,g/);assert.match(hook,/readActivity\(account,0,Date.now\(\)\+1\)/);assert.match(hook,/slice\(0,32\)/);
+ assert.match(page,/model.items.slice\(1\)/);assert.doesNotMatch(page,/Cyberpunk|Deus Ex|Banishers/);assert.match(hook,/yourPlaytimeMinutes\(account,g/);assert.match(hook,/readActivity\(account,0,Date.now\(\)\+1\)/);assert.match(hook,/slice\(0,64\)/);
 });
 
 
@@ -84,4 +84,47 @@ test("explanation exposes actual shared tags and explicitly labels missing metad
  const a=rank()[0];assert.match(a.reason,/completed Cyberpunk/);assert.match(a.explanation,/Shared: Stealth/);
  const blank=rankRecommendations([game(-30,"Unknown Epic",{nonSteam:true,provider:"epic",providerId:"x",playtimeKnown:false})],[],[],new Map(),[],new Map(),new Map(),new Set());
  assert.match(blank[0].explanation,/metadata pending.*playtime unknown/);
+});
+
+
+test("related recommendations cite two actual played games and concrete shared features, not generic Action/Adventure tags",()=>{
+ const a=game(101,"Source Alpha",{playtimeMinutes:2400,lastPlayed:1000});
+ const b=game(102,"Source Beta",{playtimeMinutes:1400,lastPlayed:1000});
+ const favorite=game(103,"Unplayed favorite",{favorite:true});
+ const candidate=game(104,"Candidate",{});
+ const unrelated=game(105,"Only generic",{});
+ const missing=game(106,"Missing metadata",{});
+ const actual=[a,b,favorite,candidate,unrelated,missing];
+ const features=new Map([
+  [metadataKey(a),{genres:["RPG","Action"],storeTags:["Cyberpunk","Stealth"]}],
+  [metadataKey(b),{genres:["Role-playing","Adventure"],storeTags:["Cyberpunk","Stealth"]}],
+  [metadataKey(favorite),{storeTags:["Cyberpunk","Stealth","Horror"]}],
+  [metadataKey(candidate),{genres:["RPG","Action"],storeTags:["Cyberpunk","Stealth"]}],
+  [metadataKey(unrelated),{genres:["Action","Adventure"],storeTags:["Atmospheric","Singleplayer"]}]
+ ]);
+ const seeds=historySeeds(actual,[],new Map(),[]);
+ assert.ok(!seeds.some(s=>s.game.id===favorite.id));
+ const related=rankRecommendations(actual,seeds,[],new Map(),[],features,new Map(),new Set(),0,"all","related");
+ assert.deepEqual(related.map(r=>r.game.id).sort(),[103,104]);
+ const top=related.find(r=>r.game.id===104);assert.equal(top.reason,"Because you played Source Alpha and Source Beta");
+ assert.match(top.explanation,/Cyberpunk/);assert.match(top.explanation,/Stealth/);
+ assert.equal(top.matches.length,2);assert.ok(top.related);
+ const discovery=rankRecommendations(actual,seeds,[],new Map(),[],features,new Map(),new Set(),0,"all","discover");
+ assert.ok(discovery.some(r=>r.game.id===unrelated.id));assert.ok(discovery.some(r=>r.game.id===missing.id));assert.ok(discovery.every(r=>!r.related));
+ assert.ok(!related.some(r=>r.game.id===105||r.game.id===106));
+});
+test("one genuine link is displayed as one source, no invented second game",()=>{
+ const related=rankRecommendations(games,seeds,completed,new Map(),[],metadata,times,new Set(),0,"all","related");
+ assert.equal(related[0].reason,"Because you completed Cyberpunk");
+ assert.equal(related[0].matches.length,1);
+ assert.ok(related.every(r=>r.related&&r.matches.length>0&&r.explanation.startsWith("Shared:")));
+});
+
+
+test("one coarse genre alone does not create a similarity claim",()=>{
+ const a=game(200,"Played RPG",{playtimeMinutes:1800});
+ const b=game(201,"Different RPG");
+ const m=new Map([[metadataKey(a),{genres:["RPG"],storeTags:["RPG","Open World"]}],[metadataKey(b),{genres:["RPG"],storeTags:["RPG","Turn-Based"]}]]);
+ const seeds=historySeeds([a,b],[],new Map(),[]);
+ assert.equal(rankRecommendations([a,b],seeds,[],new Map(),[],m,new Map(),new Set(),0,"all","related").length,0);
 });
