@@ -407,7 +407,7 @@ def _download_thread(key, binary, auth, user, target, product, config_dir):
                 "GOG download did not complete. Partial files were kept." if not complete else
                 "Download verified.")
             if state["status"] == "downloaded":
-                state["percent"] = 100.0
+                state.update(percent=100.0,finished_at=int(time.time()))
             else:
                 state["percent"] = None
     except Exception:

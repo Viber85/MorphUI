@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import {downloadsMove,morphMove,libraryMove} from "../src/core/pageNavigation.ts";
 const p=(zone,index)=>({zone,index});
 
-test("Downloads traverses three controls per row and preserves the empty state",()=>{
- assert.equal(downloadsMove(p("rail",4),"right",0),null);
- assert.deepEqual(downloadsMove(p("rail",4),"right",2),p("integration",0));
- assert.deepEqual(downloadsMove(p("integration",0),"left",2),p("rail",4));
- assert.deepEqual(downloadsMove(p("integration",1),"down",2),p("integration",4));
- assert.deepEqual(downloadsMove(p("integration",4),"up",2),p("integration",1));
- assert.equal(downloadsMove(p("integration",2),"right",2),null);
- assert.deepEqual(downloadsMove(p("integration",5),"down",2),p("integration",5));
+test("Downloads moves through available settings, active jobs, store filters and history",()=>{
+ const rows=[[0,1],[10,11],[2,3,4,5],[12,13],[6],[14]];
+ const move=(i,d)=>downloadsMove(p("integration",i),d,rows);
+ assert.deepEqual(downloadsMove(p("rail",4),"right",[[0],[2,3,4,5],[6]]),p("integration",0));
+ assert.deepEqual(move(0,"left"),p("rail",4));
+ assert.deepEqual(move(1,"down"),p("integration",11));
+ assert.deepEqual(move(11,"down"),p("integration",3));
+ assert.deepEqual(move(5,"down"),p("integration",13));
+ assert.deepEqual(move(13,"down"),p("integration",6));
+ assert.deepEqual(move(14,"up"),p("integration",6));
+ assert.deepEqual(move(14,"right"),p("integration",14));
 });
 
 test("Morph uses displayed integration order, not numeric control order",()=>{

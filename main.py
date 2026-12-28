@@ -246,6 +246,13 @@ _sgdb = bundled("steamgriddb")
 _gog = bundled("gog")
 _phone = None
 
+def _download_limit(rule, gaming):
+    limit=rule.get("limit",0)
+    if type(limit) not in (int,float) or not 0.1<=limit<=1000:
+        limit=0
+    return min(limit or 2,2) if gaming and rule.get("background") else limit
+
+
 def _disk_label(path):
     if not path: return ""
     import subprocess
@@ -314,6 +321,56 @@ class Plugin:
             return result
         return await asyncio.to_thread(read)
 
+    async def download_storage(self):
+        def read():
+            result=[]
+            for loc in self._gog_installer()._locations():
+                root=Path(loc["path"])
+                while not root.exists() and root!=root.parent:
+                    root=root.parent
+                try:
+                    stat=os.statvfs(root)
+                except OSError:
+                    continue
+                total=stat.f_blocks*stat.f_frsize
+                if total:
+                    result.append({"label":"Internal SSD" if loc["key"]=="internal" else
+                                   ("microSD" if _disk_label(root)=="microSD" else loc["key"][3:]),
+                                   "total":total,"free":stat.f_bavail*stat.f_frsize,
+                                   "used":total-stat.f_bfree*stat.f_frsize})
+            return result
+        return await asyncio.to_thread(read)
+
+    async def download_activity(self, account: str, measure: bool):
+        if not re.fullmatch(r"[0-9]{1,10}",account):
+            raise ValueError("Invalid user")
+        rows=[]
+        for name,mod in (("epic",getattr(self,"_epic_install",None)),("gog",getattr(self,"_gog_install",None))):
+            if not mod: continue
+            with mod._LOCK:
+                for key,state in mod._STATES.items():
+                    if key[0]!=account: continue
+                    job=mod._JOBS.get(key)
+                    rows.append({"store":name,"id":key[1],"status":state["status"],
+                                 "time":state.get("finished_at",0),"pid":job.pid if job else None})
+        # Process I/O only while the chart is visible. Never report whole-device traffic.
+        def sample(pid):
+            try:
+                base=Path("/proc")/str(pid)
+                ids=[str(pid)]+(base/"task"/str(pid)/"children").read_text().split()
+                total=0
+                for child in ids:
+                    data=(Path("/proc")/child/"io").read_text()
+                    total+=int(re.search(r"^write_bytes: (\d+)",data,re.M)[1])
+                return total
+            except (OSError,ValueError,TypeError):
+                return None
+        for row in rows:
+            pid=row.pop("pid")
+            if pid and measure:
+                row["written"]=await asyncio.to_thread(sample,pid)
+        return rows
+
     async def download_policy(self, account:str, gaming:bool, steam:bool, prevent:bool, policies:dict):
         import time
         if not re.fullmatch(r"[0-9]{1,10}",account): return False
@@ -332,14 +389,13 @@ class Plugin:
             while True:
                 account,gaming,steam,prevent,policies,stamp=self._dm
                 if time.monotonic()-stamp>15: break
-                if not prevent and not any(o.get("pause") or o.get("limit") for o in policies.values()): break
+                if not prevent and not any(o.get("pause") or o.get("limit") or o.get("background") for o in policies.values()): break
                 active=steam
                 live=set()
                 for name,mod in (("epic",getattr(self,"_epic_install",None)),("gog",getattr(self,"_gog_install",None))):
                     if not mod: continue
                     opts=policies.get(name,{})
-                    limit=opts.get("limit",0)
-                    if limit not in (0,1,2,5,10,20,50): limit=0
+                    limit=_download_limit(opts,gaming)
                     with mod._LOCK:
                         for key,proc in list(mod._JOBS.items()):
                             state=mod._STATES.get(key,{})
@@ -352,6 +408,16 @@ class Plugin:
                                 continue
                             current=key[0]==account and state.get("status")=="downloading" and not state.get("cancel_requested")
                             pause=current and gaming and opts.get("pause")
+                            # Each downloader starts its own session. Lower only this job's
+                            # scheduling priority, never that of Steam, Decky or the game.
+                            # The change expires with the worker, even after a plugin reload.
+                            if current and gaming and opts.get("background") and not state.get("low_priority"):
+                                try:
+                                    if os.getpgid(proc.pid)==proc.pid and os.getpriority(os.PRIO_PGRP,proc.pid)<10:
+                                        os.setpriority(os.PRIO_PGRP,proc.pid,10)
+                                    state["low_priority"]=True
+                                except OSError:
+                                    state["low_priority"]="unsupported"
                             hold=pause
                             if current and not pause:
                                 active=True
@@ -863,10 +929,23 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
     async def get_epic_install_status(self, account_id: str, product_id: str):
         return self._epic_installer().snapshot(account_id, product_id)
 
+    async def _job_disk(self,location):
+        # The target is fixed during an install. Avoid spawning findmnt every second.
+        import time
+        if not location: return None
+        cache=getattr(self,"_dm_disks",{})
+        now=time.monotonic()
+        if location not in cache or cache[location][0]<now:
+            if len(cache)>=32: cache.clear()
+            label=await asyncio.to_thread(_disk_label,location)
+            cache[location]=(now+60,label)
+            self._dm_disks=cache
+        return cache[location][1]
+
     async def get_active_epic_downloads(self, account_id: str):
         rows=self._epic_installer().active_downloads(account_id)
         for row in rows:
-            row["storage"]=await asyncio.to_thread(_disk_label,row.pop("location",""))
+            row["storage"]=await self._job_disk(row.pop("location",""))
         return rows
 
     async def pause_epic_install(self, account_id: str, product_id: str):
@@ -887,7 +966,7 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
     async def get_active_gog_downloads(self, account_id: str):
         rows=self._gog_installer().active_downloads(account_id)
         for row in rows:
-            row["storage"]=await asyncio.to_thread(_disk_label,row.pop("location",""))
+            row["storage"]=await self._job_disk(row.pop("location",""))
         return rows
 
     async def get_gog_install_status(self, account_id: str, product_id: str):

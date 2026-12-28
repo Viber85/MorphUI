@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {normalizePrefs,speedValue,SleepGate,rates,chartCeiling,steamActivity} from "../src/downloadManagerCore.ts";
+import {deriveDownloadsPage} from "../src/pages/downloadsPageModel.ts";
+
+test("Custom rates accept decimal commas and reject malformed, zero and excessive values",()=>{
+ for(const bad of ["","0","0,01","1e2","1.222","1001","Infinity","50 Mbps","-2"])assert.equal(speedValue(bad),null);
+ assert.equal(speedValue(" 0,25 "),.25);
+ assert.equal(speedValue("1000"),1000);
+});
+test("Old speed settings survive migration, no automatic sleep or contradictory policy",()=>{
+ const prefs=normalizePrefs({prevent:true,epic:{pause:true,background:true,limit:10},gog:{limit:1}});
+ assert.deepEqual(prefs,{prevent:true,sleep:false,epic:{pause:true,background:false,limit:10},gog:{limit:1,pause:false,background:false}});
+});
+const job=(id,status="downloading")=>({store:"epic",id,status,time:1});
+const success=job("1","downloaded");
+test("Sleep requires all watched jobs and a complete warning interval, once per batch",()=>{
+ const g=new SleepGate();
+ assert.equal(g.check([success],1,true),"wait");
+ assert.equal(g.check([job("1"),job("2","queued")],100,true),"wait");
+ assert.equal(g.check([success,job("2","paused")],500,true),"wait");
+ const end=[success,job("2","downloaded")];
+ assert.equal(g.check(end,1000,true),"warn");
+ assert.equal(g.check(end,30999,true),"wait");
+ assert.equal(g.check(end,31000,true),"sleep");
+ assert.equal(g.check(end,90000,true),"wait");
+});
+test("Cancel, lost status, errors, starting a game and stale timers cannot suspend",()=>{
+ for(const end of [[],[job("1","cancelled")],[job("1","error")]]){
+  const g=new SleepGate();
+  g.check([job("1")],0,true);
+  assert.equal(g.check(end,2,true),"wait");
+  assert.equal(g.check([success],45000,true),"wait");
+ }
+ for(const interrupt of ["unsafe","cancel","late"]){
+  const g=new SleepGate();
+  g.check([job("1")],1,true);
+  assert.equal(g.check([success],10,true),"warn");
+  if(interrupt==="unsafe")g.check([success],30000,false);
+  if(interrupt==="cancel")g.reset();
+  assert.equal(g.check([success],interrupt==="late"?45000:31000,true),"wait");
+ }
+});
+test("Queue changes reset the countdown, missing telemetry is not a measured zero",()=>{
+ const g=new SleepGate();
+ g.check([job("1")],1,true);
+ g.check([success],2,true);
+ assert.equal(g.check([success,job("2","queued")],15000,true),"wait");
+ assert.equal(g.counting,false);
+ assert.equal(rates([undefined,null,-10]),null);
+ assert.equal(rates([0]),0);
+ assert.equal(rates([1e6,2e6]),3);
+ assert.equal(chartCeiling([{disk:68,network:77}]),80);
+});
+test("Only Steam completion evidence counts and gaming holds are omitted from the tray",()=>{
+ const rows=steamActivity([{appid:1,completed:true,completed_time:500},{appid:2,active:true,paused:true},{appid:3,queue_index:1},{appid:4,completed:true,update_error:"failed"}]);
+ assert.deepEqual(rows.map(x=>x.status),["downloaded","paused","queued","error"]);
+ assert.equal(rows[0].time,500);
+ const map=new Map([[1,{appId:1,transfer:{phase:"downloading"},gamingPause:true}]]);
+ const result=deriveDownloadsPage(new Map(),map,[{id:1}],undefined);
+ assert.equal(result.downloadRows.length,1);
+ assert.equal(result.activeDownloads.length,0);
+});

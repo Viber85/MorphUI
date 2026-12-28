@@ -124,7 +124,8 @@ def _worker(key,binary,env,opts,target,state):
         verified=rc==0 and _registered_game(env["LEGENDARY_CONFIG_PATH"],key[1],target)
         with _LOCK:
             state["status"]="cancelled" if state.get("cancel_requested") else "downloaded" if verified else "error"
-            if state["status"]=="downloaded": state["percent"]=100
+            if state["status"]=="downloaded":
+                state.update(percent=100,finished_at=int(time.time()))
             elif state["status"]=="error": state.update(percent=None,reason="Missing Epic install record or game executable." if rc==0 else "Legendary download failed. Check account, storage and connection.")
     except Exception:
         with _LOCK: state.update(status="error",reason="Epic downloader could not run.")

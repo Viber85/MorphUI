@@ -16,7 +16,7 @@ test("Page views preserve shared control zones and do not subscribe to transfer 
  assert.match(library,/zone:"cover",index:row\*7\+j/);
  assert.match(completed,/zone:"completedCard",index:i/);
  assert.match(completed,/zone:"letter",index:i/);
- assert.match(downloads,/offset=\{i\*3\}/);
+ assert.match(downloads,/offset=\{10\+i\*2\}/);
  assert.match(downloads,/zone:"integration",index/);
  for(const view of [library,completed,downloads])assert.doesNotMatch(view,/\buse(?:Steam|Gog)Downloads\(/);
  assert.equal((hook.match(/useSteamDownloads\(/g)||[]).length,1);

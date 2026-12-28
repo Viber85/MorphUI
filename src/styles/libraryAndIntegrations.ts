@@ -26,21 +26,6 @@ export const LIBRARY_AND_INTEGRATIONS=`.morph-home.morph-library .morph-scrim{ba
 .morph-home .morph-tile-info svg{font-size:1.16em}
 .morph-home .morph-store-mark{display:grid;place-items:center;flex:none;color:var(--morph-text-primary,#fff);background:rgba(0,0,0,.72);width:clamp(20px,2.1vw,36px);height:clamp(20px,2.1vw,36px);border-radius:3px;font-size:clamp(13px,1.3vw,23px)}
 .morph-home .morph-tile-art>.morph-store-mark{position:absolute;top:.45cqw;left:.45cqw;z-index:2;pointer-events:none}
-.morph-home .morph-download-list{display:flex;flex-direction:column;gap:2vh}
-.morph-home .morph-download-row{display:flex;align-items:center;gap:2vw;padding:1.5vh 0;border-bottom:1px solid rgba(255,255,255,.1)}
-.morph-home .morph-download-art{width:7vw;height:13vh;flex:none;display:grid;place-items:center;background:var(--morph-surface,#20252c);overflow:hidden}
-.morph-home .morph-download-art img{width:100%;height:100%;object-fit:cover}
-.morph-home .morph-download-data{flex:1;min-width:0;display:flex;flex-direction:column;gap:.8vh}
-.morph-home .morph-download-title{display:flex;align-items:center;gap:.7vw}
-.morph-home .morph-download-title .morph-store-mark{background:none;width:auto;height:auto;opacity:.85}
-.morph-home .morph-download-title small{font-size:clamp(11px,1vw,18px);color:var(--morph-text-secondary,#cbd6e5);border:1px solid #ffffff36;border-radius:4px;padding:1px 5px}
-.morph-home .morph-download-data strong{font-size:clamp(14px,1.7vw,28px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.morph-home .morph-download-meta{display:flex;justify-content:space-between;color:var(--morph-text-secondary,#b9bdc4);font-size:clamp(11px,1vw,17px)}
-.morph-home .morph-download-progress{height:4px;background:#353a42}
-.morph-home .morph-download-progress>span{display:block;height:100%;background:var(--morph-accent)}
-.morph-home .morph-download-buttons{display:flex;gap:1vw}
-.morph-home .morph-download-back{margin-bottom:2vh;padding:.7vh 1vw;font-size:clamp(12px,1vw,18px)}
-.morph-home .morph-download-page .morph-integration-header{margin-bottom:1.5vh}
 .morph-home .morph-letters{touch-action:none;user-select:none;cursor:pointer;pointer-events:auto}
 .morph-home .morph-letters>*{pointer-events:none}
 /* The alphabet rail stays above the transient overlay and keeps its native

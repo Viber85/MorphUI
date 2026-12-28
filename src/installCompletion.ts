@@ -1,7 +1,8 @@
 import {callable,toaster} from "@decky/api";
 import {getActiveUserId} from "./steam";
 import {inspectGogLaunch} from "./gogLaunchRequests";
-import {configureGogPlay} from "./gogSteamShortcut";
+import {offerSetup} from "./DownloadSetup";
+import {gameState,downloadPrefs} from "./DownloadOptions";
 
 type Store="gog"|"epic";
 type Status={status:string;reason?:string};
@@ -35,19 +36,9 @@ export function watchInstall(account:string,product:string,title:string,provider
    const info=await inspectGogLaunch(account,product,provider);
    if(!active())return;
    if(!info.ok||!info.install_dir)throw Error(info.reason||"Installation could not be verified.");
-   if(info.shortcut?.ready)return;
-   const choices=info.candidates.filter(c=>c.recommended);
-   const target=info.shortcut?.relative||info.automatic||
-    (choices.length===1?choices[0].relative:undefined);
-   if(!target||!info.candidates.some(c=>c.relative===target)){
-    notify("Choose the executable in Set up Play.");return;
-   }
-   try{
-    const result=await configureGogPlay(account,product,title,target,provider);
-    if(active())notify(result.status==="ready"?"Ready to play.":"Finish setup in Set up Play.");
-   }catch(error){
-    if(active())notify("Open Set up Play. "+String(error));
-   }
+   if(gameState()===false&&!downloadPrefs().sleep){
+    offerSetup(provider,account,product,title);
+   }else notify("Installed. Open Downloads → Completed for Proton and Windows components.");
   }catch(error){
    if(active()&&++failures<3){timer=window.setTimeout(tick,4000);return;}
    if(active())notify("Check installation in Game Details. "+String(error));
