@@ -43,6 +43,13 @@ export function offerSetup(provider:"gog"|"epic",account:string,product:string,t
  const menu=showModal(<ConfirmModal strTitle={title} strOKButtonText="Done" onOK={()=>menu.Close()} onCancel={()=>menu.Close()}>
   <div>Installation complete. Choose an executable for Proton or configure Windows dependencies for the next launch.</div>
   <Focusable preferredFocus style={{padding:14}} onActivate={()=>void configure()}>Proton setup</Focusable>
+  <Focusable style={{padding:14}} onActivate={async()=>{
+   try{
+    const reply=await callable<[string,string,string,string],{ok:boolean}>("game_compatibility")(provider,account,product,"bundled-on");
+    if(!reply.ok)throw Error();
+    toaster.toast({title,body:"Supported components will be checked at next launch."});
+   }catch{toaster.toast({title,body:"Could not enable bundled components."})}
+  }}>Enable bundled components at next launch</Focusable>
   <Focusable style={{padding:14}} onActivate={()=>{menu.Close();void windowsComponents(provider,account,product,title)}}>Windows components</Focusable>
  </ConfirmModal>);
 }

@@ -18,6 +18,11 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(_download_limit(config, True), expected)
             self.assertEqual(_download_limit(config, False), rate)
 
+        for normal, ceiling, expected in [(0, 5, 5), (1, 5, 1), (10, 0.3, 0.3), (10, -1, 2)]:
+            config = dict(limit=normal, background=True, gamingLimit=ceiling)
+            self.assertEqual(_download_limit(config, True), expected)
+            self.assertEqual(_download_limit(config, False), normal)
+
     async def test_complete_scoped_and_sanitized(self):
         p = Plugin()
         p._gog_install = SimpleNamespace(_LOCK=threading.Lock(), _JOBS={}, _STATES={

@@ -178,6 +178,7 @@ def extra(root,exe,command,product):
     mode=config.read_text().strip() if config.is_file() else "auto"
     match=product.lower()=="quail" or exe.stem.lower()=="20xx"
     if mode=="off" or (mode=="auto" and not match):return
+    if mode=="auto" and (settings/"bundled").is_file() and (settings/"bundled").read_text().strip()=="bundled-off":return
     _report=settings
     report(time.strftime("%Y-%m-%d %H:%M")+" · "+("20XX" if match else "Compatibility"))
     compat=Path(os.environ.get("STEAM_COMPAT_DATA_PATH",""))
@@ -231,7 +232,9 @@ def run_game(argv):
 
 def before_launch(root,exe,command,declared="",product=""):
     try:
-        prepare(root,exe,command,declared)
+        flag=state_folder(root)/"bundled"
+        if not flag.is_file() or flag.read_text().strip()!="bundled-off":
+            prepare(root,exe,command,declared)
     except Exception as error:
         print("MorphUI: prerequisite check failed:",type(error).__name__,file=sys.stderr)
 

@@ -250,7 +250,10 @@ def _download_limit(rule, gaming):
     limit=rule.get("limit",0)
     if type(limit) not in (int,float) or not 0.1<=limit<=1000:
         limit=0
-    return min(limit or 2,2) if gaming and rule.get("background") else limit
+    ceiling=rule.get("gamingLimit",2)
+    if type(ceiling) not in (int,float) or not 0.1<=ceiling<=1000:
+        ceiling=2
+    return min(limit or ceiling,ceiling) if gaming and rule.get("background") else limit
 
 
 def _disk_label(path):
@@ -858,7 +861,7 @@ class Plugin:
 
     async def game_compatibility(self, provider: str, account: str, product: str, mode: str):
         import subprocess, hashlib
-        if provider not in ("epic","gog") or mode not in ("","auto","dx","off","wined3d","vcrun2022","d3dcompiler_47","xact","xinput"):
+        if provider not in ("epic","gog") or mode not in ("","bundled-on","bundled-off","auto","dx","off","wined3d","vcrun2022","d3dcompiler_47","xact","xinput"):
             return {"ok":False}
         inspect=self.inspect_epic_launch if provider=="epic" else self.inspect_gog_launch
         info=await inspect(account,product)
@@ -871,7 +874,7 @@ class Plugin:
 import sys,json,tempfile,os
 from pathlib import Path
 folder=Path(sys.argv[1])
-profile=folder/"profile"
+profile=folder/("bundled" if sys.argv[2].startswith("bundled-") else "profile")
 status=folder/"status"
 if sys.argv[2]:
     folder.mkdir(mode=0o700,parents=True,exist_ok=True)

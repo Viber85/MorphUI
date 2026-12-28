@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizePrefs,speedValue,SleepGate,rates,chartCeiling,steamActivity} from "../src/downloadManagerCore.ts";
+import {settingsMove} from "../src/downloadSettingsNavigation.ts";
+import {automaticTarget,normalizePrefs,speedValue,SleepGate,rates,chartCeiling,steamActivity} from "../src/downloadManagerCore.ts";
 import {deriveDownloadsPage} from "../src/pages/downloadsPageModel.ts";
 
 test("Custom rates accept decimal commas and reject malformed, zero and excessive values",()=>{
@@ -10,7 +11,7 @@ test("Custom rates accept decimal commas and reject malformed, zero and excessiv
 });
 test("Old speed settings survive migration, no automatic sleep or contradictory policy",()=>{
  const prefs=normalizePrefs({prevent:true,epic:{pause:true,background:true,limit:10},gog:{limit:1}});
- assert.deepEqual(prefs,{prevent:true,sleep:false,epic:{pause:true,background:false,limit:10},gog:{limit:1,pause:false,background:false}});
+ assert.deepEqual(prefs,{prevent:true,sleep:false,pause:true,background:false,limit:1,gamingLimit:2,autoProton:false,autoComponents:true,notify:true});
 });
 const job=(id,status="downloading")=>({store:"epic",id,status,time:1});
 const success=job("1","downloaded");
@@ -60,4 +61,28 @@ test("Only Steam completion evidence counts and gaming holds are omitted from th
  const result=deriveDownloadsPage(new Map(),map,[{id:1}],undefined);
  assert.equal(result.downloadRows.length,1);
  assert.equal(result.activeDownloads.length,0);
+});
+test("Global limits and opt-outs round trip, old unlimited does not override a cap",()=>{
+ const value=normalizePrefs({gog:{limit:0},epic:{limit:8,background:true},gamingLimit:0.5,autoProton:true,autoComponents:false,notify:false});
+ assert.deepEqual(value,{pause:false,background:true,limit:8,gamingLimit:.5,autoProton:true,autoComponents:false,notify:false,sleep:false,prevent:false});
+ assert.deepEqual(normalizePrefs(value),value);
+});
+test("Proton setup resolves existing or declared targets without guessing between executables",()=>{
+ const candidates=["first","second"].map(relative=>({relative,recommended:true}));
+ assert.equal(automaticTarget({candidates}),null);
+ assert.equal(automaticTarget({candidates:candidates.slice(1)}),"second");
+ assert.equal(automaticTarget({candidates,automatic:"missing"}),null);
+ assert.equal(automaticTarget({candidates,automatic:"second"}),"second");
+ assert.equal(automaticTarget({candidates,automatic:"second",shortcut:{relative:"first"}}),"first");
+});
+test("All settings and the return button are reachable with directional input",()=>{
+ const ids=[0,1,2,3,10,11,12,13,14,15,16,17,18,20,21,22,23,30,31,40,41,42];
+ for(const start of ids){
+  const found=new Set([start]);
+  for(const index of found)for(const d of ["left","right","up","down"]){
+   const next=settingsMove({zone:"integration",index},d);
+   if(next.zone==="integration")found.add(next.index);
+  }
+  assert.deepEqual(found,new Set(ids));
+ }
 });

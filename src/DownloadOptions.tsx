@@ -1,17 +1,17 @@
 import {useState} from "react";
-import {ConfirmModal,showModal,ToggleField,DropdownItem,Navigation,ButtonItem,TextField} from "@decky/ui";
+import {ConfirmModal,showModal,TextField} from "@decky/ui";
 import {callable,toaster} from "@decky/api";
 import {getActiveUserId} from "./steam";
 import {runningAppIds} from "./playtimeCore";
 import {localDownloadRows} from "./steamDownloadProgressCore";
-import {normalizePrefs,presets,speedValue,SleepGate,steamActivity,type Activity,type Prefs,type Rule} from "./downloadManagerCore";
+import {normalizePrefs,pending,speedValue,SleepGate,steamActivity,type Activity,type Prefs} from "./downloadManagerCore";
 
 const key=()=> "morph.downloads."+getActiveUserId();
 export function downloadPrefs():Prefs{
  try{return normalizePrefs(JSON.parse(localStorage.getItem(key())||"null"))}
  catch{return normalizePrefs(null)}
 }
-const send=callable<[string,boolean,boolean,boolean,Pick<Prefs,"epic"|"gog">],boolean>("download_policy");
+const send=callable<[string,boolean,boolean,boolean,Record<"epic"|"gog",Pick<Prefs,"limit"|"pause"|"background"|"gamingLimit">>],boolean>("download_policy");
 export const readJobs=callable<[string,boolean],Activity[]>("download_activity");
 let refresh=()=>{};
 let steamItems:Activity[]|null=null;
@@ -23,11 +23,12 @@ export function gameState(){
 }
 const instances=new Set<number>();
 const notice=(body:string)=>toaster.toast({title:"MorphUI · Downloads",body});
+export const pendingSetup=new Set<string>();
 const gate=new SleepGate();
 let countdown:{Close:()=>void}|undefined;
 function dismiss(){const dialog=countdown;countdown=undefined;dialog?.Close()}
 function stopCountdown(){gate.reset();dismiss()}
-function savePrefs(value:Prefs){
+export function savePrefs(value:Prefs){
  localStorage.setItem(key(),JSON.stringify(value));
  if(!value.sleep)stopCountdown();
  window.dispatchEvent(new Event("morph-download-settings"));refresh();
@@ -40,21 +41,23 @@ export function startDownloadPolicy(){
   if(!id){stopCountdown();return}
   if(closed||busy)return;
   if(user!==id){if(user){steamItems=null;overview=null;instances.clear()}user=id;stopCountdown()}
-  const {prevent,epic,gog,sleep}=downloadPrefs();
-  const next=!!(prevent||epic.pause||gog.pause||epic.limit||gog.limit||epic.background||gog.background);
+  const {prevent,pause,background,limit,gamingLimit,sleep}=downloadPrefs();
+  const rule={pause,background,limit,gamingLimit};
+  const next=!!(prevent||pause||background||limit);
   if(!enabled&&!next&&!sleep)return;
   busy=true;
   const warn=()=>{if(!warned)notice("Could not apply download settings.");warned=true};
   try{
    if(next||enabled){
     const active=overview?.update_appid>0&&!overview.paused&&overview.update_state!=="None";
-    const ok=await send(id,gameState()===true,active,prevent,{epic,gog});
+    const ok=await send(id,gameState()===true,active,prevent,{epic:rule,gog:rule});
     enabled=next;if(!ok)warn();else warned=false;
    }
    if(!sleep||closed||!steamItems||!overview)return;
    const before=version;
    const jobs=await readJobs(id,false);
    if(closed||getActiveUserId()!==id||!downloadPrefs().sleep||before!==version)return;
+   if(pendingSetup.size&&![...steamItems,...jobs].some(pending)){if(countdown)stopCountdown();return}
    const safe=gameState()===false&&!(overview.update_appid>0&&overview.update_state!=="None")
     &&!steamItems.some(item=>item.status==="error");
    const action=gate.check([...steamItems,...jobs],performance.now(),safe);
@@ -95,26 +98,6 @@ function Custom({limit,save,close}:{limit:number;save:(limit:number)=>void;close
   <TextField label="MiB/s per download" focusOnMount value={value} onChange={e=>setValue(e.target.value)} description="0.1 – 1000 MiB/s · up to two decimals"/>
  </ConfirmModal>;
 }
-function Options({close,initial}:{close:()=>void;initial:"epic"|"gog"}){
- const [prefs,setPrefs]=useState(downloadPrefs);
- const [store,setStore]=useState<"epic"|"gog">(initial);
- const save=(value:Prefs)=>{savePrefs(value);setPrefs(value)};
- const rule=prefs[store];
- const update=(patch:Partial<Rule>)=>save({...prefs,[store]:{...rule,...patch}});
- const custom=()=>{const dialog=showModal(<Custom limit={rule.limit} save={limit=>update({limit})} close={()=>dialog.Close()}/>)};
- return <div style={{maxHeight:"58vh",overflowY:"auto",padding:"0 6px"}}>
-  <ToggleField label="Prevent sleep during downloads" description="Keep the device awake during active transfers." checked={prefs.prevent} onChange={prevent=>save({...prefs,prevent})}/>
-  <ToggleField label="Sleep when finished" description="All stores · 30-second warning. Never while a game is running." checked={prefs.sleep} onChange={sleep=>save({...prefs,sleep})}/>
-  <DropdownItem label="Store" selectedOption={store} rgOptions={[{data:"epic",label:"Epic Games"},{data:"gog",label:"GOG"}]} onChange={v=>setStore(v.data)}/>
-  <DropdownItem label="Download speed limit" description="Approximate, per download" selectedOption={rule.limit}
-   rgOptions={[...new Set([...presets,rule.limit])].map(data=>({data,label:data?data+" MiB/s":"Unlimited"})).concat([{data:-1,label:"Custom…"}])}
-   onChange={v=>v.data===-1?custom():update({limit:v.data})}/>
-  <ToggleField label="Pause while gaming" description="Resume automatically when the game closes." checked={rule.pause} onChange={pause=>update({pause,background:false})}/>
-  <ToggleField label="Low-impact background downloads" description="While playing, cap at 2 MiB/s or your lower limit. Lower CPU priority lasts until this download exits." checked={rule.background} onChange={background=>update({background,pause:false})}/>
-  <ButtonItem layout="below" description="Use Steam’s own speed limit and Allow downloads during gameplay for Steam titles." onClick={()=>{close();Navigation.Navigate("/settings/downloads")}}>Steam download settings</ButtonItem>
- </div>;
-}
-export function openDownloadOptions(initial:"epic"|"gog"="epic"){
- const close=()=>modal.Close();
- const modal=showModal(<ConfirmModal strTitle="Download settings" strOKButtonText="Done" onOK={close} onCancel={close}><Options initial={initial} close={close}/></ConfirmModal>);
+export function customLimit(limit:number,save:(n:number)=>void){
+ const dialog=showModal(<Custom limit={limit} save={save} close={()=>dialog.Close()}/>);
 }

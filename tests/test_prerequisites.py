@@ -23,6 +23,15 @@ class Prerequisites(unittest.TestCase):
         p.parent.mkdir(parents=True,exist_ok=True)
         p.write_bytes(b"MZ"+name.encode())
         return p
+    def test_bundled_preference(self):
+        with patch.object(runtime,"state_folder",return_value=self.base),patch.object(runtime,"prepare") as prep:
+            (self.base/"bundled").write_text("bundled-off")
+            runtime.before_launch(self.root,self.exe,self.command)
+            prep.assert_not_called()
+            (self.base/"bundled").write_text("bundled-on")
+            runtime.before_launch(self.root,self.exe,self.command)
+            prep.assert_called_once_with(self.root,self.exe,self.command,"")
+
     def test_recognized_only(self):
         for path in ["_CommonRedist/vcredist/2019/VC_redist.x64.exe","Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe","__redist/DXSETUP.exe","Support/oalinst.exe","Support/setup.exe","Tools/oalinst.exe"]:
             self.create(path)

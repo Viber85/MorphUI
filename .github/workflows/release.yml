@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Downloads dashboard with a 60-second chart, storage, queue controls, store filters and completed games. Epic and GOG support custom limits, gaming pause or a low-impact background cap, and optional Proton and Windows component setup. Steam uses its own download settings. Opt-in idle inhibition and sleep after verified completion with a 30-second warning. Hardware testing pending." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Shared Epic and GOG download settings with Apply and Reset, a configurable gaming ceiling, optional automatic Proton assignment after install and supported bundled runtime setup on first launch. Steam retains native settings. Hardware testing pending." --target "$GITHUB_SHA"

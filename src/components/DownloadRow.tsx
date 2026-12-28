@@ -3,13 +3,13 @@ import {ButtonItem,ConfirmModal,showModal} from "@decky/ui";
 import {toaster} from "@decky/api";
 import {Asset} from "./GameArtwork";
 import {useInstall} from "../DownloadCard";
-import {openDownloadOptions} from "../DownloadOptions";
+
 import {formatDownloadSpeed,formatDownloadTime,formatDownloadBytes} from "../steamDownloadMetrics";
 import {transferLabel} from "../steamDownloadProgressCore";
 import type {GameDownloadSnapshot} from "../useSteamDownloads";
 import {wideCapsuleCandidates,posterCandidates,heroCandidates,type LibraryGame} from "../steam";
 import type {LayoutControl} from "../layouts/homeLayoutTypes";
-export function DownloadRow({game,snapshot,control,offset,disk,position}:{disk?:string;game:LibraryGame;snapshot:GameDownloadSnapshot;control:LayoutControl;offset:number;position?:number}){
+export function DownloadRow({game,snapshot,control,offset,disk,position,settings}:{settings:()=>void;disk?:string;game:LibraryGame;snapshot:GameDownloadSnapshot;control:LayoutControl;offset:number;position?:number}){
  const install=useInstall(game,snapshot);
  const t=snapshot.transfer;if(!t)return null;
  const active=position===undefined,m=snapshot.metrics;
@@ -23,7 +23,7 @@ export function DownloadRow({game,snapshot,control,offset,disk,position}:{disk?:
    await client.SetQueueIndex(game.id,0);
   }catch{toaster.toast({title:game.title,body:"Steam could not move this download."})}
  };
- const settings=()=>openDownloadOptions(game.provider);
+
  const primary=gamingPause?settings:queue?()=>void promote():install.toggle;
  const options=()=>{
   const modal=showModal(<ConfirmModal strTitle={game.title} strOKButtonText="Done" onOK={()=>modal.Close()} onCancel={()=>modal.Close()}>

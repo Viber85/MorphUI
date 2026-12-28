@@ -1,15 +1,32 @@
 export type Store="epic"|"gog"|"steam";
 export type Activity={store:Store;id:string;status:string;time:number;written?:number|null};
 export type Rule={pause:boolean;background:boolean;limit:number};
-export type Prefs={prevent:boolean;sleep:boolean;epic:Rule;gog:Rule};
+export type Prefs=Rule & {
+ prevent:boolean;sleep:boolean;gamingLimit:number;
+ autoProton:boolean;autoComponents:boolean;notify:boolean;
+};
+type Saved=Partial<Prefs>&{epic?:Partial<Rule>;gog?:Partial<Rule>};
 export const presets=[0,1,2,5,10,20,50,100];
 export function speedValue(value:string){
  const input=value.trim().replace(",",".");
  return /^\d+(\.\d{1,2})?$/.test(input)&&Number(input)>=.1&&Number(input)<=1000?Number(input):null;
 }
-export function normalizePrefs(value:Partial<Prefs>|null):Prefs{
- const rule=(r?:Rule)=>({pause:r?.pause===true,background:!r?.pause&&r?.background===true,limit:speedValue(String(r?.limit))??0});
- return {prevent:value?.prevent===true,sleep:value?.sleep===true,epic:rule(value?.epic),gog:rule(value?.gog)};
+export function normalizePrefs(value:Saved|null):Prefs{
+ // Merge legacy preferences conservatively until the user chooses a new limit.
+ const rules=value?.epic||value?.gog?[value.epic,value.gog]:[value];
+ const pause=rules.some(r=>r?.pause===true);
+ const limits=rules.map(r=>speedValue(String(r?.limit))).filter((v):v is number=>v!==null);
+ return {
+  pause,background:!pause&&rules.some(r=>r?.background===true),
+  limit:limits.length?Math.min(...limits):0,gamingLimit:speedValue(String(value?.gamingLimit))??2,
+  prevent:value?.prevent===true,sleep:value?.sleep===true,
+  autoProton:value?.autoProton===true,autoComponents:value?.autoComponents!==false,notify:value?.notify!==false
+ };
+}
+export function automaticTarget(info:{automatic?:string|null;shortcut?:{relative:string}|null;candidates:{relative:string;recommended:boolean}[]}){
+ const choices=info.candidates.filter(c=>c.recommended);
+ const target=info.shortcut?.relative||info.automatic||(choices.length===1?choices[0].relative:null);
+ return target&&info.candidates.some(c=>c.relative===target)?target:null;
 }
 export function steamActivity(rows:Record<string,unknown>[]):Activity[]{
  return rows.flatMap(r=>{

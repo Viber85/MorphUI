@@ -1,5 +1,9 @@
 import {DOWNLOAD_CSS} from "./styles/downloads";
-import {openDownloadOptions} from "./DownloadOptions";
+import {downloadPrefs,savePrefs} from "./DownloadOptions";
+import type {Prefs} from "./downloadManagerCore";
+import {settingsMove} from "./downloadSettingsNavigation";
+import {DownloadSettingsPage} from "./pages/DownloadSettingsPage";
+import {DOWNLOAD_SETTINGS_CSS} from "./styles/downloadSettings";
 import {windowsComponents} from "./DownloadSetup";
 import {FooterButton,type FooterAction} from "./components/FooterButton";
 import {ActivityPage,ActivityDates,useActivity,filterLabel,duration} from "./GameActivity";
@@ -542,13 +546,26 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(grid&&focus.zone==="cover"&&!request&&!list.length)setRequest({zone:"tools",index:0});
  },[list,screen]);
  useEffect(()=>{if(!trayDownload&&focus.zone==="status"&&focus.index===5)setRequest({zone:"status",index:4});},[!!trayDownload,focus.zone,focus.index]);
- const openDownloads=()=>{setRecommendOpen(false);setActivityOpen(false);setCompletedOpen(false);setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest({zone:"integration",index:0});};
+ const [downloadDraft,setDownloadDraft]=useState<Prefs|null>(null);
+ const showSettings=downloadsOpen&&downloadDraft!==null;
+ const openDownloadOptions=()=>{setDownloadDraft(downloadPrefs());setRequest({zone:"integration",index:0})};
+ const exitDownloadOptions=()=>{setDownloadDraft(null);setRequest({zone:"integration",index:0})};
+ const applyDownloads=()=>{
+  if(!downloadDraft)return;
+  try{
+   savePrefs(downloadDraft);
+   toaster.toast({title:"Downloads",body:"Changes applied."});
+  }catch{toaster.toast({title:"Downloads",body:"Could not save settings."})}
+ };
+ useEffect(()=>{setDownloadDraft(null)},[account,downloadsOpen]);
+ const openDownloads=()=>{setDownloadDraft(null);setRecommendOpen(false);setActivityOpen(false);setCompletedOpen(false);setMorphOpen(false);setSortOrigin(null);setDownloadsOpen(true);setRequest({zone:"integration",index:0});};
  const closeDownloads=()=>{setDownloadsOpen(false);setRequest({zone:"rail",index:4});};
  useEffect(()=>{
-  if(!downloadsOpen||focus.zone!=="integration")return;
+  if(!downloadsOpen||showSettings||focus.zone!=="integration")return;
   if(!downloadsPage.navigation.some(row=>row.includes(focus.index)))setRequest({zone:"integration",index:0});
  },[downloadsOpen,JSON.stringify(downloadsPage.navigation),focus.zone,focus.index]);
  const downloadOptions=()=>{
+  if(showSettings)return applyDownloads();
   const index=focus.index;
   if(focus.zone==="integration"&&index>=10&&index<10+downloadsPage.rows.length*2){
    const menu=completedTouchActions.current.get("integration:"+(index%2?index:index+1));
@@ -572,7 +589,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(activityOpen){const target=activityMove(p,d,{...activity.counts,activePeriod:periods.indexOf(activity.pref.period)});if(target)focusPoint(target,code[d]);return true;}
   if(completedOpen){if(p.zone==="letter"&&d==="left"){jumpCompletedLetter(p.index);return true;}const row=completedPicker?pickerRows[p.index]:completedEntries[p.index];const letter=row?completedLetterOrder.indexOf(initial(row.title)):null;const target=completionAlphabetMove(p,d,completedCount,2,completedLetters,completedPicker,letter);if(target)focusPoint(target,code[d]);return true;}
   if(downloadsOpen){
-   const target=downloadsMove(p,d,downloadsPage.navigation);
+   const target=showSettings?settingsMove(p,d):downloadsMove(p,d,downloadsPage.navigation);
    if(target)focusPoint(target,code[d]);return true;
   }
   if(morphOpen){
@@ -667,6 +684,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(recommendOpen)return closeWhatToPlay();
   if(activityOpen)return closeActivity();
   if(completedOpen)return closeCompleted();
+  if(showSettings)return exitDownloadOptions();
   if(downloadsOpen)return closeDownloads();
   if(morphOpen){
    if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}
@@ -751,7 +769,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    e.preventDefault();e.stopPropagation();
    if(!e.detail?.is_repeat)appearanceInput.current?.applyChanges();
   }:downloadsOpen?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)downloadOptions()}:recommendOpen?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)recommendations.refresh();}:cropTarget?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)adjustCrop(cropTarget);}:completedOpen&&!completedPicker?e=>{e.preventDefault();e.stopPropagation();openCompletedPicker();}:undefined}
-  onSecondaryActionDescription={downloadsOpen?"Options":appearanceOpen&&!appearancePicker.current?"Apply changes":recommendOpen?"Refresh picks":cropTarget?"Adjust crop":completedOpen&&!completedPicker?"Add game":undefined}
+  onSecondaryActionDescription={showSettings?"Apply changes":downloadsOpen?"Options":appearanceOpen&&!appearancePicker.current?"Apply changes":recommendOpen?"Refresh picks":cropTarget?"Adjust crop":completedOpen&&!completedPicker?"Add game":undefined}
   onOptionsButton={appearanceOpen&&!appearancePicker.current?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat&&!editorAppearance.busy&&!homeLayout.busy)appearanceInput.current?.togglePreview();}:appearanceOpen&&appearancePicker.current&&p.zone==="appearance"&&p.index>=90&&p.index<102?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)appearanceInput.current?.remove(p.index);}:dataOptions?e=>{e.preventDefault();e.stopPropagation();if(!e.detail?.is_repeat)gameOptions();}:grid&&!sharedPageOpen?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else showSort(p);}:undefined}
   onOptionsActionDescription={appearanceOpen&&!appearancePicker.current?"Expand / restore preview":appearanceOpen&&appearancePicker.current&&p.zone==="appearance"&&p.index>=90&&p.index<102?"Remove saved color":dataOptions?"Game options":grid&&!sharedPageOpen?"Sort games":undefined}
   onMenuButton={canOpenCoverMenu(p)?e=>openCoverMenu(p,e,e.detail?.is_repeat):undefined}
@@ -883,7 +901,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const activeAppearance=appearanceOpen&&editorAppearance.preview?{...appearance.value,...splitAppearance(editorAppearance.preview).global}:appearance.value;
  const displayedAppearance=library?libraryAppearanceFrom(activeAppearance,homeLayout.id===DEFAULT_HOME_LAYOUT?activeAppearance:libraryAppearance.value):activeAppearance;
  return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-card-skew={displayedAppearance.cardSkew||undefined} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(sharedPageOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS}</style>
+  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS+DOWNLOAD_SETTINGS_CSS}</style>
   {!sharedPageOpen&&!ribbon&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!sharedPageOpen&&!ribbon&&<div className="morph-scrim"/>}
   {viewing&&<div className="morph-shot-viewer" role="dialog" aria-label="Screenshot viewer">
@@ -929,10 +947,11 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {activityOpen&&<ActivityPage a={activity} control={control} selectPeriod={selectActivityPeriod} customDates={customActivityDates} selectSource={selectActivitySource} sessionDetails={activitySessionDetails} art={activityArt} completedReady={completedStore.ready} status={<div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div>}/>}
   {completedOpen&&<CompletedGamesPage model={completedPage} control={control} setRequest={setRequest}/>}
 
-  {downloadsOpen&&<DownloadsPage model={downloadsPage} control={control}/>}
+  {showSettings&&<DownloadSettingsPage draft={downloadDraft} set={setDownloadDraft} close={exitDownloadOptions} apply={applyDownloads} control={control}/>}
+  {downloadsOpen&&!showSettings&&<DownloadsPage model={downloadsPage} control={control} openDownloadOptions={openDownloadOptions}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.54</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.55</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setEditorLayout(homeLayout.id);setAppearanceOpen(true);setRequest({zone:"appearance",index:HOME_LAYOUT_IDS.length>1?layoutIndex(HOME_LAYOUT_IDS.indexOf(homeLayout.id)):sectionIndex("colors")});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
@@ -973,7 +992,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     <FooterButton action="date-prev" glyph="L2" label="Previous"/>
     <FooterButton action="date-next" glyph="R2" label="Next"/>
    </>}
-   {downloadsOpen&&<FooterButton action="download-options" glyph="X" label="Options"/>}
+   {downloadsOpen&&<FooterButton action="download-options" glyph="X" label={showSettings?"Apply":"Options"}/>}
    {recommendOpen&&<FooterButton action="refresh" glyph="X" label="Refresh"/>}
    {cropGame&&<FooterButton action="crop" glyph="X" label="Adjust crop"/>}
    <FooterButton action="select" glyph="A" label={sortOrigin?"Apply":"Select"}/>

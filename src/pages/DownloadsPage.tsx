@@ -3,7 +3,7 @@ import {callable,toaster} from "@decky/api";
 import {FiSettings,FiPause,FiPlay,FiCheck,FiChevronDown,FiChevronUp} from "react-icons/fi";
 import {DownloadRow} from "../components/DownloadRow";
 import {DownloadMonitor} from "../components/DownloadMonitor";
-import {downloadPrefs,openDownloadOptions,steamStatus} from "../DownloadOptions";
+import {downloadPrefs,steamStatus} from "../DownloadOptions";
 import {offerSetup} from "../DownloadSetup";
 import {openDetails} from "../steam";
 import {transferLabel} from "../steamDownloadProgressCore";
@@ -11,7 +11,7 @@ import {formatDownloadBytes} from "../steamDownloadMetrics";
 import type {LayoutControl} from "../layouts/homeLayoutTypes";
 import type {DownloadsPageModel} from "./useDownloadsPage";
 
-export function DownloadsPage({model,control}:{model:DownloadsPageModel;control:LayoutControl}){
+export function DownloadsPage({model,control,openDownloadOptions}:{openDownloadOptions:()=>void;model:DownloadsPageModel;control:LayoutControl}){
  const {downloadRows,disks,account,active,featured,queue,filtered,store,setStore,done,expanded,setExpanded}=model;
  const [prefs,setPrefs]=useState(downloadPrefs),[busy,setBusy]=useState(false);
  useEffect(()=>{
@@ -42,14 +42,14 @@ export function DownloadsPage({model,control}:{model:DownloadsPageModel;control:
      }
     }
    }));
-   if(!tasks.length)openDownloadOptions(downloadRows[0]?.game.provider);
+   if(!tasks.length)openDownloadOptions();
    if((await Promise.allSettled(tasks)).some(v=>v.status==="rejected"))toaster.toast({title:"Downloads",body:"Some transfers could not be changed. Check individual controls."});
   }finally{setBusy(false)}
  };
- const row=({game,snapshot}:typeof downloadRows[number],i:number,pos?:number)=><DownloadRow key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={10+i*2} position={pos} control={control}/>;
+ const row=({game,snapshot}:typeof downloadRows[number],i:number,pos?:number)=><DownloadRow settings={openDownloadOptions} key={game.id} game={game} snapshot={snapshot} disk={disks[game.id]} offset={10+i*2} position={pos} control={control}/>;
  const known=filtered.length&&filtered.every(r=>r.snapshot.metrics.totalBytes!==null);
  const total=filtered.reduce((n,r)=>n+(r.snapshot.metrics.totalBytes??0),0);
- const rules=[prefs.epic,prefs.gog];
+
  return <>
  <section className="morph-integration-page morph-download-page" aria-label="Downloads">
   <header className="dm-header">
@@ -73,8 +73,8 @@ export function DownloadsPage({model,control}:{model:DownloadsPageModel;control:
  </section>
  <div className="dm-footer">
   <span data-enabled={prefs.prevent}>Keep awake</span>
-  {rules.some(r=>r.pause)&&<span data-enabled>Pause while gaming</span>}
-  {rules.some(r=>r.background)&&<span data-enabled>Low impact</span>}
+  {prefs.pause&&<span data-enabled>Pause while gaming</span>}
+  {prefs.background&&<span data-enabled>Low impact</span>}
   <span data-enabled={prefs.sleep}>Sleep when finished · {prefs.sleep?"On":"Off"}</span>
  </div>
  </>;
