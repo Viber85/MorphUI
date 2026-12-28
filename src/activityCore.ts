@@ -1,5 +1,5 @@
 import type {GameSource,CompletedEntry} from "./completedCore";
-import type {Point,Direction} from "./navigation";
+import {railStep,type Point,type Direction} from "./navigation.ts";
 export const periods=["day","week","month","year","all","custom"] as const;
 export type Period=typeof periods[number];
 export type SourceFilter="all"|GameSource;
@@ -107,7 +107,7 @@ export function activityMove(p:Point,d:Direction,c:ActivityCounts):Point|null{
  const period=()=>pick("activityPeriod",c.activePeriod??0,c.period);
  const bar=(fraction:number)=>pick("activityBar",Math.round((c.bars-1)*fraction),c.bars);
  const lower=(right:boolean)=>right?(pick("activityTop",0,c.top)??pick("activitySession",0,c.sessions)):(pick("activitySession",0,c.sessions)??pick("activityTop",0,c.top));
- if(p.zone==="rail"){if(d==="right")return period();if(d==="up"&&i>0)return at("rail",i-1);if(d==="down"&&i<7)return at("rail",i+1);return null;}
+ if(p.zone==="rail"){if(d==="right")return period();return railStep(i,d);}
  if(p.zone==="activityPeriod"){
   if(d==="left")return i?at(p.zone,i-1):at("rail",3);
   if(d==="right")return i+1<c.period?at(p.zone,i+1):c.tools>2?at("activityTools",2):null;

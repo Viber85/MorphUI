@@ -152,7 +152,7 @@ class HltbService:
         except (OSError, ValueError):
             pass
 
-    def cached_bulk(self, games):
+    def cached_bulk(self, games, field="extras"):
         """Read local persisted HLTB results in ONE call, without any HTTP.
 
         Existing per-AppID/title entries are returned even when expired:
@@ -160,7 +160,7 @@ class HltbService:
         lookup refreshes them in the background. Fresh misses are also
         returned and must NOT be re-queried until their 12-hour TTL expires.
         """
-        if not isinstance(games, list) or len(games) > 1000:
+        if field not in ("main", "extras") or not isinstance(games, list) or len(games) > 1000:
             return {"entries": []}
         now = time.time()
         entries = []
@@ -187,14 +187,14 @@ class HltbService:
                     timestamp = 0
                 age = now - timestamp
                 fresh = math.isfinite(age) and 0 <= age < ttl and (has_data or old.get("search_revision") == SEARCH_REVISION)
-                hours = data.get("extras") if has_data else None
+                hours = data.get(field) if has_data else None
                 if (type(hours) not in (int, float) or
                         not math.isfinite(hours) or hours <= 0):
                     hours = None
                 entries.append({
                     "id": appid,
                     "title": title,
-                    "extras": hours,
+                    field: hours,
                     "fresh": fresh,
                     "expires_in": max(0, int(ttl - age)) if fresh else 0,
                 })

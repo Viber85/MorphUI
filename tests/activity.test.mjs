@@ -42,7 +42,7 @@ test("statistics clip overnight sessions and bucket totals exactly match; source
 test("no out of range focus target for every activity zone and empty data",()=>{
  for(const bars of [0,7,31])for(const top of [0,3])for(const sessions of [0,1,25]){
   const c={period:6,tools:4,bars,top,sessions};
-  const counts={rail:8,activityPeriod:6,activityTools:4,activityBar:bars,activityTop:top,activitySession:sessions};
+  const counts={rail:9,activityPeriod:6,activityTools:4,activityBar:bars,activityTop:top,activitySession:sessions};
   for(const [zone,n] of Object.entries(counts))for(let i=0;i<n;i++)for(const d of ["up","down","left","right"]){
    const dest=activityMove({zone,index:i},d,c);if(dest)assert.ok(dest.index>=0&&dest.index<counts[dest.zone]);
   }

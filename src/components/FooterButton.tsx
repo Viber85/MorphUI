@@ -1,4 +1,4 @@
-export type FooterAction="crop"|"select"|"back"|"preview"|"add"|"period-prev"|"period-next"|"date-prev"|"date-next";
+export type FooterAction="refresh"|"crop"|"select"|"back"|"preview"|"add"|"period-prev"|"period-next"|"date-prev"|"date-next";
 
 // The Home touch router handles presses without taking focus from the selected control.
 export function FooterButton({action,glyph,label}:{action:FooterAction;glyph:string;label:string}){

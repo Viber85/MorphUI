@@ -5,6 +5,7 @@ import {readNativeSortFields} from "./nativeSortFields";
 
 export interface LibraryGame {
   id: number;
+  appType?: number;
   provider?: "gog"|"epic";
   providerId?: string;
   title: string;
@@ -82,7 +83,7 @@ function gameFromRow(row: unknown): LibraryGame | null {
   const customPoster = pathFromAsset(appStore?.GetCustomVerticalCapsuleURLs?.(overview));
   const customHero = pathFromAsset(appStore?.GetCustomHeroImageURLs?.(overview));
   return {
-    id, title,
+    id, title, appType,
     installed: nativeBooleanFlag(overview,
       ["installed","bIsInstalled","BIsInstalled","is_installed"]) ??
       nativeBooleanFlag(candidate,["installed","bIsInstalled","BIsInstalled","is_installed"]) ?? false,

@@ -1,6 +1,6 @@
 import {classicNavigation} from "./classicNavigation.ts";
 import type {HomeLayoutNavigation,HomeNavigationState} from "./homeLayoutNavigation";
-import type {Point,Direction} from "../navigation";
+import {railStep,type Point,type Direction} from "../navigation.ts";
 
 // Play, controller settings and game options share the active card.
 // The lower three columns contain store, timings and media controls.
@@ -11,7 +11,7 @@ export function dataMove(p:Point,d:Direction,s:HomeNavigationState):Point|null{
  const step=(count:number)=>{const i=p.index+(d==="left"||d==="up"?-1:1);return i>=0&&i<count?at(p.zone,i):null;};
  const action=(i:number)=>s.hasSelection?at("action",i):cover();
  switch(p.zone){
-  case "rail":return d==="right"?cover():d==="left"?null:step(s.shared.rail);
+  case "rail":return d==="right"?cover():railStep(p.index,d,s.shared.rail);
   case "filter":return d==="down"?cover():d==="up"?null:d==="left"&&p.index===0?at("rail",0):d==="right"&&p.index===s.shared.filter-1&&s.shared.status?at("status",0):step(s.shared.filter);
   case "status":return d==="down"?cover():d==="up"?null:d==="left"&&p.index===0?filter():step(s.shared.status);
   case "cover":

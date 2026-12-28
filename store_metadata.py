@@ -118,6 +118,12 @@ def parse(data, appid):
                     images.append(url)
                     break
     result = {"description": desc, "screenshots": list(dict.fromkeys(images))[:12]}
+    raw_genres = game.get("genres")
+    genres = list(dict.fromkeys(clean(x.get("description")) for x in (raw_genres if isinstance(raw_genres, list) else []) if isinstance(x, dict) and clean(x.get("description"))))[:15]
+    if genres:
+        result["genres"] = genres
+    if isinstance(game.get("type"), str):
+        result["kind"] = game["type"][:30]
     size = parse_store_response(data, appid)
     if size:
         result["estimated_gb"] = size["estimated_gb"]
@@ -258,3 +264,31 @@ def system_curl(url):
         raise ValueError("curl exit "+str(proc.returncode)+": "+proc.stderr.decode("utf-8",errors="replace")[:200])
     if len(proc.stdout)>3000000: raise ValueError("Steam response too large")
     return proc.stdout.decode("utf-8")
+
+# Infer themes only from actual public store descriptions.
+_RECOMMEND_THEMES = {
+    "Cyberpunk": r"\bcyberpunk\b", "Stealth": r"\bstealth\b", "Open world": r"\bopen[- ]world\b",
+    "Immersive sim": r"\bimmersive sim\b", "Role-playing": r"\b(?:role[- ]playing|rpg)\b",
+    "Action RPG": r"\baction[- ]rpg\b", "Dark fantasy": r"\bdark fantasy\b", "Horror": r"\bhorror\b",
+    "Survival": r"\bsurvival\b", "Soulslike": r"\bsouls[- ]like\b", "Roguelike": r"\brogue[- ]like\b",
+    "Roguelite": r"\brogue[- ]lite\b", "Turn-based": r"\bturn[- ]based\b", "Tactical": r"\btactical\b",
+    "Puzzle": r"\bpuzzles?\b", "Platformer": r"\bplatformer\b", "Co-op": r"\b(?:co[- ]op|cooperative)\b",
+    "Shooter": r"\bshooter\b", "First person": r"\bfirst[- ]person\b", "Third person": r"\bthird[- ]person\b",
+    "Story rich": r"\b(?:story[- ]driven|narrative[- ]driven)\b", "Fantasy": r"\bfantasy\b",
+    "Sci-fi": r"\b(?:sci[- ]fi|science fiction)\b", "Detective": r"\bdetective\b", "Strategy": r"\bstrategy\b",
+    "Exploration": r"\bexplor(?:ation|e)\b", "Metroidvania": r"\bmetroidvania\b", "Racing": r"\bracing\b",
+}
+def recommendation_features(data):
+    if not isinstance(data, dict): return {}
+    description = data.get("description", "")
+    tags = [label for label, pattern in _RECOMMEND_THEMES.items() if isinstance(description, str) and re.search(pattern, description, re.I)]
+    result = {"genres": data.get("genres", []), "tags": tags}
+    if data.get("kind"): result["kind"] = data["kind"]
+    if data.get("error"): result["error"] = data["error"]
+    return result
+
+def recommendation_metadata(appid, title):
+    if type(appid) is int and 0 < appid < 2**31:
+        return recommendation_features(lookup(appid))
+    if not isinstance(title, str) or not 2 <= len(title) <= 180 or re.search(r"[\\/]|\.(?:exe|appimage)$", title, re.I): return {}
+    return recommendation_features(lookup_title(title))

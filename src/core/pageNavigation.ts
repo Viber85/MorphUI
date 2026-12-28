@@ -1,11 +1,11 @@
-import {integrationMove,type Point,type Direction} from "../navigation.ts";
+import {integrationMove,railStep,type Point,type Direction} from "../navigation.ts";
 import {gridMove} from "../libraryGrid.ts";
 import {gridRenderRows} from "../libraryViewport.ts";
 
 // These transitions belong to shared pages, not to a selectable Home layout.
 export function downloadsMove(p:Point,d:Direction,rowCount:number):Point|null{
  let target:Point|null=null;const last=rowCount*3-1;
- if(p.zone==="rail"){if(d==="right"&&last>=0)target={zone:"integration",index:0};else if(d==="up"&&p.index>0||d==="down"&&p.index<7)target={zone:"rail",index:p.index+(d==="up"?-1:1)};}
+ if(p.zone==="rail"){if(d==="right"&&last>=0)target={zone:"integration",index:0};else target=railStep(p.index,d);}
  else if(p.zone==="integration"){if(d==="left"&&p.index%3===0)target={zone:"rail",index:4};else if(d==="right"&&p.index%3<2)target={zone:"integration",index:Math.min(last,p.index+1)};else if(d==="left"&&p.index>0)target={zone:"integration",index:p.index-1};else if(d==="up"||d==="down")target={zone:"integration",index:d==="up"?(p.index>=3?p.index-3:p.index):(p.index+3<=last?p.index+3:p.index)};}
  return target;
 }

@@ -9,7 +9,7 @@ test("each accordion state has valid destinations and all rendered controls are 
  for(const count of [1,2,3,7,12])for(const section of [null,...editorSections]){
   if(count===1&&section==="layout")continue;
   const rows=editorRows(section,count),ids=[...rows.flat(),50,51,expandPreviewIndex,54,55,56];
-  const points=[...ids.map(at),...Array.from({length:8},(_,index)=>rail(index))];
+  const points=[...ids.map(at),...Array.from({length:9},(_,index)=>rail(index))];
   const allowed=new Set(points.map(key)),seen=new Set(),queue=[rail(5)];
   while(queue.length){const p=queue.shift();if(seen.has(key(p)))continue;seen.add(key(p));for(const d of dirs){
    // Slider horizontal buttons adjust the slider rather than move to another control.

@@ -1,4 +1,4 @@
-import type {Point,Direction} from "./navigation";
+import {railStep,type Point,type Direction} from "./navigation.ts";
 export type GameSource="steam"|"epic"|"gog"|"nonsteam";
 export type CompletedSort="year"|"title"|"duration";
 export type CompletedEntry={key:string;source:GameSource;gameId:number;providerId?:string;title:string;poster?:string;playtime:number|null;hltb:number|null;hltbExtras?:number|null;hltbCompletionist?:number|null;unlocked:number|null;total:number|null;firstPlayed:string;firstPlayedSource?:"recorded"|"achievement";completed:string};
@@ -17,9 +17,7 @@ export function completedMove(p:Point,d:Direction,count:number,tools:number):Poi
  const i=p.index;
  if(p.zone==="rail"){
   if(d==="right")return at("completedTools",0);
-  if(d==="up"&&i>0)return at("rail",i-1);
-  if(d==="down"&&i<7)return at("rail",i+1);
-  return null;
+  return railStep(i,d);
  }
  if(p.zone==="completedTools"){
   if(d==="left")return i>0?at("completedTools",i-1):at("rail",2);

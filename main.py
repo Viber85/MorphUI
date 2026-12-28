@@ -988,6 +988,15 @@ print(json.dumps(dict(ok=True,mode=read(profile,"auto"),log=read(status,"")[-580
     async def hltb_cached_bulk(self, games):
         return await asyncio.to_thread(hltb_service.cached_bulk, games)
 
+    async def recommendation_hltb_cached(self, games):
+        return await asyncio.to_thread(hltb_service.cached_bulk, games, "main")
+
+    async def get_recommendation_metadata(self, appid, title):
+        try:
+            return await asyncio.to_thread(bundled("store_metadata").recommendation_metadata, appid, title)
+        except Exception:
+            return {}
+
     async def get_hltb(self, appid, title):
         return await asyncio.to_thread(hltb_service.lookup, appid, title)
 

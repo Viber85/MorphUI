@@ -6,7 +6,7 @@ test("Completed navigation covers all tools, single-column archive, rail and emp
  const m=(zone,index,d,n=5,tools=2)=>completedMove(p(zone,index),d,n,tools);
  assert.deepEqual(m("rail",2,"right"),p("completedTools",0));
  assert.deepEqual(m("completedTools",0,"left"),p("rail",2));
- assert.deepEqual(m("rail",2,"up"),p("rail",1));
+ assert.deepEqual(m("rail",2,"up"),p("rail",8));
  assert.deepEqual(m("rail",2,"down"),p("rail",3));
  assert.deepEqual(m("rail",6,"down"),p("rail",7));
  assert.equal(m("rail",7,"down"),null);
@@ -24,10 +24,10 @@ test("Completed navigation covers all tools, single-column archive, rail and emp
  assert.deepEqual(m("completedTools",1,"right",5,3),p("completedTools",2));
  // Every returned point must be present on the corresponding page.
  for(let n=0;n<20;n++)for(const tools of [2,3])for(const zone of ["rail","completedTools","completedCard"]){
-  const count=zone==="rail"?8:zone==="completedTools"?tools:n;
+  const count=zone==="rail"?9:zone==="completedTools"?tools:n;
   for(let i=0;i<count;i++)for(const d of ["up","down","left","right"]){
    const dest=m(zone,i,d,n,tools);
-   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?8:dest.zone==="completedTools"?tools:n));
+   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?9:dest.zone==="completedTools"?tools:n));
   }
  }
 });
@@ -93,10 +93,10 @@ test("single column picker navigates toolbar, list, more and rail safely",()=>{
  assert.deepEqual(completedPickerMove(p("completedCard",79),"down",81),p("completedCard",80));
  assert.deepEqual(completedPickerMove(p("completedCard",80),"left",81),p("rail",2));
  for(let n=0;n<12;n++)for(const zone of ["rail","completedTools","completedCard"]){
-  const count=zone==="rail"?8:zone==="completedTools"?5:n;
+  const count=zone==="rail"?9:zone==="completedTools"?5:n;
   for(let i=0;i<count;i++)for(const d of ["up","down","left","right"]){
    const dest=completedPickerMove(p(zone,i),d,n);
-   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?8:dest.zone==="completedTools"?5:n));
+   if(dest)assert.ok(dest.index>=0&&dest.index<(dest.zone==="rail"?9:dest.zone==="completedTools"?5:n));
   }
  }
 });

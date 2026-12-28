@@ -1,6 +1,6 @@
 import {classicNavigation} from "./classicNavigation.ts";
 import type {HomeLayoutNavigation,HomeNavigationState} from "./homeLayoutNavigation";
-import type {Point,Direction} from "../navigation";
+import {railStep,type Point,type Direction} from "../navigation.ts";
 
 // Top: game actions and screenshot controls. Middle: HLTB details.
 // Bottom: the full-width cover row. IDs and actions belong to the shared host.
@@ -11,7 +11,7 @@ export function showcaseMove(p:Point,d:Direction,s:HomeNavigationState):Point|nu
  const hero=()=>s.hasSelection?at("action",0):cover();
  const step=(count:number)=>{const i=p.index+(d==="left"||d==="up"?-1:1);return i>=0&&i<count?at(p.zone,i):null;};
  switch(p.zone){
-  case "rail":return d==="right"?hero():d==="left"?null:step(s.shared.rail);
+  case "rail":return d==="right"?hero():railStep(p.index,d,s.shared.rail);
   case "filter":return d==="down"?hero():d==="up"?null:d==="left"&&p.index===0?at("rail",0):d==="right"&&p.index===s.shared.filter-1&&s.shared.status?at("status",0):step(s.shared.filter);
   case "status":return d==="down"?(s.hasSelection?at("media",1):cover()):d==="up"?null:d==="left"&&p.index===0?filter():step(s.shared.status);
   case "cover":

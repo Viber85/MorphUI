@@ -1,4 +1,4 @@
-import type {Point,Direction} from "./navigation";
+import {railStep,type Point,type Direction} from "./navigation.ts";
 import {colorRows} from "./appearanceNavigation.ts";
 export const editorSections=["layout","colors","cards","panels","menus"] as const;
 export type EditorSection=typeof editorSections[number];
@@ -21,7 +21,7 @@ export function appearanceEditorMove(p:Point,d:Direction,section:EditorSection|n
  const at=(index:number):Point=>({zone:"appearance",index});
  const rail=(index:number):Point=>({zone:"rail",index});
  const left=expanded?[]:editorRows(section,count,playOnly,ribbon),right=[[50,51],[expandPreviewIndex]],footer=expanded?[]:[54,55,56];
- if(p.zone==="rail")return expanded?at(50):d==="right"?at(left[0][0]):d==="up"&&p.index>0?rail(p.index-1):d==="down"&&p.index<7?rail(p.index+1):null;
+ if(p.zone==="rail")return expanded?at(50):d==="right"?at(left[0][0]):railStep(p.index,d);
  if(p.zone!=="appearance")return at(expanded?50:left[0][0]);
  const i=p.index,l=left.findIndex(r=>r.includes(i)),r=right.findIndex(row=>row.includes(i)),f=footer.indexOf(i);
  const align=(row:number[],from:number[])=>at(row[Math.round(from.indexOf(i)/Math.max(1,from.length-1)*(row.length-1))]);
