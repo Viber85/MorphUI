@@ -7,7 +7,7 @@ import {DownloadCard,DownloadButtons} from "../DownloadCard";
 import {previewAppearanceStyle} from "../appearanceCore";
 import {ClassicAppearancePreview} from "./ClassicAppearancePreview";
 import {GamePrimaryAction} from "./ClassicLayout";
-import {coverSlot,dotSlot} from "./featureNavigation";
+import {coverShift,dotSlot,shotWindow} from "./featureNavigation";
 import type {AppearancePreviewProps} from "./appearancePreviewTypes";
 import type {HomeLayoutProps,HomeCarouselProps,HomeDetailProps} from "./homeLayoutTypes";
 
@@ -19,9 +19,15 @@ const hours=(n?:number|null)=>typeof n==="number"&&n>0?n.toFixed(1)+" h":"—";
 
 function Selector({games,current,carousel,mode,focus}:{games:readonly LibraryGame[];current:number;carousel?:HomeCarouselProps;mode:Mode;focus:boolean}){
  const dots=mode==="immersive";
- return <section className="morph-feature-selector" aria-label="Games">
+ const count=games.length;
+ const last=current===count-1;
+ const seeAll=<><LuLibrary/><span>See all</span></>;
+ const endClass=dots?"morph-feature-end":"morph-carousel-card-hit morph-feature-end";
+ const library=carousel?carousel.control({zone:"cover",index:count},seeAll,carousel.openLibrary,"See all in Library",endClass,
+  ()=>{if(count&&!last)carousel.selectGame(games[count-1]);}):<span className={endClass}>{seeAll}</span>;
+ return <section className="morph-feature-selector" aria-label="Games" style={!dots&&count?{transform:"translateX("+coverShift(current,count)+"%)"}:undefined}>
   {games.map((g,i)=>{
-   const slot=(dots?dotSlot:coverSlot)(i,current,games.length);
+   const slot=dots?dotSlot(i,current,count):i-current;
    const hidden=Math.abs(slot)>(dots?1:2);
    const content=dots?<i/>:<Asset key={g.poster} game={g} urls={posterCandidates(g)} alt={g.title} fallback={<span>{g.title}</span>}/>;
    const hit=dots?"morph-feature-dot":"morph-carousel-card-hit";
@@ -30,8 +36,11 @@ function Selector({games,current,carousel,mode,focus}:{games:readonly LibraryGam
     {carousel?carousel.control({zone:"cover",index:i},content,()=>carousel.activateGame(g,i),g.title,hit,()=>carousel.selectGame(g)):<span className={hit}>{content}</span>}
    </div>;
   })}
-  {games.length>1&&<><span data-feature-step="-1"><FiChevronLeft/></span><span data-feature-step="1"><FiChevronRight/></span></>}
-  {!games.length&&carousel&&carousel.control({zone:"cover",index:0},"Open library",carousel.openLibrary,"Open library","morph-feature-empty")}
+  {current>0&&<span data-feature-step="-1"><FiChevronLeft/></span>}
+  {current<count-1&&<span data-feature-step="1"><FiChevronRight/></span>}
+  {!count?<div className="morph-feature-empty">{library}</div>:dots?
+   <div className="morph-feature-library-link" data-offstage={!last||undefined}>{library}</div>:
+   <div className="morph-feature-cover morph-carousel-card" data-slot={count-current} data-offstage={count-current>2||undefined}>{library}</div>}
  </section>;
 }
 
@@ -66,6 +75,7 @@ function Feature({mode,live,preview}:Props){
  const metrics=<><span className="morph-feature-caption"><MdOutlineTimer/>How Long to Beat</span>
   {labels.map((label,i)=><span className="morph-feature-value" key={label}><strong>{times?.[i]?.replace(/(\d)h$/,"$1 h")??"—"}</strong><small>{label}</small></span>)}</>;
  const images=d?.images??(sample?preview?.mediaImages??[]:[]);
+ const start=shotWindow(d?.media??0,images.length);
  const action=sample?.actionLabel??(g?.installed?"Play":"Install");
  const description=d?(d.meta.store?.description||(d.meta.store?"Description unavailable.":"Loading…")):sample?.description;
  return <div className={"morph-feature morph-"+mode}>
@@ -79,11 +89,12 @@ function Feature({mode,live,preview}:Props){
     <Actions details={d} action={action} secondary={preview?.secondaryFocus} playFocus={(immersive||!!preview?.playFocus)&&!preview?.secondaryFocus}/>
    </div>
    {d?d.control({zone:"timing",index:0},metrics,d.hltbAction,"HowLongToBeat details","morph-feature-times"):<div className="morph-feature-times">{metrics}</div>}
-   {immersive&&<div className="morph-feature-shots">
-    {images.slice(0,2).map((src,i)=>{
+   {immersive&&images.length>0&&<div className="morph-feature-shots">
+    {images.slice(start,start+2).map((src,i)=>{
      const image=<Asset key={src} urls={[src]} alt="Official screenshot" fallback={<span>Screenshot unavailable</span>}/>;
-     return d?d.control({zone:"media",index:i},image,()=>d.openScreenshot?.(i),"View screenshot "+(i+1),"morph-feature-shot"):<span key={i} className="morph-feature-shot">{image}</span>;
+     return d?d.control({zone:"media",index:i},image,()=>d.openScreenshot?.(i),"View screenshot "+(start+i+1)+" of "+images.length,"morph-feature-shot"):<span key={i} className="morph-feature-shot">{image}</span>;
     })}
+    {images.length>2&&<span className="morph-shot-position" aria-hidden="true">{start+1}–{start+2} / {images.length}</span>}
    </div>}
   </>}
  </div>;

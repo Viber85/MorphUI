@@ -2,14 +2,27 @@ import {classicNavigation} from "./classicNavigation.ts";
 import type {HomeLayoutNavigation} from "./homeLayoutNavigation";
 import type {Point} from "../navigation";
 
-export function wrapGame(i:number,count:number){
- return count?((i%count)+count)%count:0;
+// Item count is the index of the final See all control, never a game.
+export function gameStep(index:number,delta:number,count:number){
+ return Math.max(0,Math.min(count,index+delta));
 }
 
-// A slot is a unique game, even on tabs containing fewer than five games.
-export function coverSlot(i:number,selected:number,count:number){
- const offset=wrapGame(i-selected,count);
- return offset>count/2?offset-count:offset;
+// Center the visible group at either end without duplicating games.
+export function coverShift(current:number,count:number){
+ const left=Math.min(2,current),right=Math.min(2,count-current);
+ const extent=[13,31,47];
+ return (extent[left]-extent[right])/2;
+}
+
+// Keep two stable native focus nodes while sliding their images.
+export function shotWindow(start:number,count:number){
+ return Math.max(0,Math.min(start,count-2));
+}
+export function shotStep(start:number,slot:number,delta:number,count:number){
+ const i=shotWindow(start,count)+slot+delta;
+ if(i<0||i>=count)return null;
+ const next=shotWindow(Math.min(i,Math.max(start,i-1)),count);
+ return {start:next,slot:i-next};
 }
 
 export function dotSlot(i:number,selected:number,count:number){
@@ -24,8 +37,8 @@ export function featureNavigation(immersive:boolean):HomeLayoutNavigation{
   ...classicNavigation,preferred,
   afterMove:()=>null,
   restore:(p,s)=>{
-   if(p.zone==="cover")return p.index===-1?preferred(s):at("cover",wrapGame(p.index,s.visibleCount));
-   if(p.zone==="media"&&(!immersive||p.index>=(s.mediaCount??0)))return preferred(s);
+   if(p.zone==="cover")return p.index===-1?preferred(s):at("cover",gameStep(p.index,0,s.visibleCount));
+   if(p.zone==="media"&&(!immersive||p.index>=Math.min(2,s.mediaCount??0)))return preferred(s);
    return p;
   },
   move:(p,d,s,root,memory)=>{
@@ -38,8 +51,9 @@ export function featureNavigation(immersive:boolean):HomeLayoutNavigation{
     case "cover":
      if(d==="up")return at("filter",s.activeFilter);
      if(d==="down")return s.hasSelection?down:null;
-     if(s.visibleCount<2)return d==="left"?at("rail"):null;
-     return at("cover",wrapGame(p.index+(d==="right"?1:-1),s.visibleCount));
+     if(d==="left"&&p.index===0)return at("rail");
+     if(d==="right"&&p.index>=s.visibleCount)return null;
+     return at("cover",gameStep(p.index,d==="right"?1:-1,s.visibleCount));
     case "transfer":
      if(!s.hasTransfer||d==="up")return cover;
      if(d==="down")return at("action");

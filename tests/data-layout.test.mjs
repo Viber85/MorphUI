@@ -93,7 +93,7 @@ test("Data is registered with scoped geometry and shares real details, preview c
  assert.match(preview,/<DataCardStats/);
  assert.match(preview,/if\(view==="library"\)return <ClassicAppearancePreview/);
  assert.match(preview,/style=\{previewAppearanceStyle\(draft\)\}/);
- assert.match(host,/returnToDataEnd.current&&homeLayout.id==="data"\?filtered.length:-1/);
+ assert.match(host,/returnToEnd.current===homeLayout.id\?filtered.length:-1/);
  assert.match(host,/dataSwipeIndex\(from,delta,width,visible.length\)/);
  assert.match(geometry,/row.scrollWidth,row.clientWidth/);
  assert.match(DATA_CSS,/\[data-home-layout="data"\]/);

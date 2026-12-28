@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Coverflow and Immersive Home layouts with matching Appearance previews, controller navigation, touch swipes, full artwork and HowLongToBeat details. Select a layout in Morph > Appearance > Home layout. On-device verification pending." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Coverflow and Immersive now end with See all for the current Library tab. Browse Immersive thumbnails and full-screen screenshots using left/right or a swipe. Smaller descriptions and HowLongToBeat typography in both layouts. Hardware testing pending." --target "$GITHUB_SHA"
