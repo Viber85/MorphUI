@@ -9,8 +9,8 @@ Version 0.1.31 adds full-width screenshots with inset arrows and shaded edges. I
 
 Development: [Home layout architecture](docs/home-layout-architecture.md) describes the incremental refactor and requirements for future layouts.
 
-### Backup & Restore (Morph menu)
-- **Full or selective:** Appearance, Library, Completed Games, Game Activity, What to Play, Artwork, Game Setup and Downloads. Settings, account-specific records, local browser preferences, recorded sessions, public cache data and custom Steam grid images are included within the size limits.
+### Backup & Restore (Morph → Maintenance)
+- **Full or selective:** Appearance, Library, Completed Games, Game Activity, What to Play, Artwork, Game Setup and Downloads. Settings, account-specific records, local browser preferences, recorded sessions, public cache data and custom Steam grid images are included. Artwork is streamed directly into the ZIP in the newer format (no 32 MiB collection cap); legacy v0.2.58 archives remain restorable. The preview verifies each image checksum.
 - **Portable ZIP:** choose Internal → Documents / MorphUI Backups or a connected removable drive → MorphUI / Backups. For a system reinstall, keep the archive on removable storage or copy it off the device. Copy an original archive back into one of these folders to restore it.
 - **Automatic:** daily or weekly while Steam/Decky runs, with no automatic deletion and no silent fallback to internal storage if the selected device is absent.
 - **Restore:** sign into the same Steam account, select an archive and verify it, select categories and confirm. A separately verified before-restore ZIP preserves the current settings. Activity and playtime merge; included preference files are replaced, omitted data stays intact. Restart Steam/Decky afterwards.

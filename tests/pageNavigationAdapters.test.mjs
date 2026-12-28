@@ -18,7 +18,7 @@ test("Downloads moves through available settings, active jobs, store filters and
 
 test("Morph uses displayed integration order, not numeric control order",()=>{
  assert.deepEqual(morphMove(p("rail",5),"right"),p("integration",3));
- const order=[3,4,5,0,1,2];
+ const order=[3,4,0,1,2,5];
  for(let i=0;i<order.length;i++){
   assert.deepEqual(morphMove(p("integration",order[i]),"down"),p("integration",order[Math.min(i+1,order.length-1)]));
   assert.deepEqual(morphMove(p("integration",order[i]),"up"),p("integration",order[Math.max(i-1,0)]));

@@ -19,13 +19,20 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 CATEGORIES = ("appearance", "library", "completed", "activity", "recommendations", "artwork", "setup", "downloads")
-FORMAT = 1
+FORMAT = 1  # legacy inline artwork
+STREAM_FORMAT = 2
+MAX_ART_BYTES = 16 * 1024**3
+MAX_ART_FILE = 128 * 1024**2
+MAX_ART_FILES = 24000
+CHUNK = 1024**2
 MAX_BYTES = 64 * 1024 * 1024
+MAX_ZIP = MAX_ART_BYTES + MAX_BYTES + 32 * 1024**2
+MAX_MANIFEST = 8 * 1024**2
 MAX_LOCAL = 6 * 1024 * 1024
 MAX_FILES = 10000
 ACCOUNT = re.compile(r"[1-9][0-9]{0,9}")
 PRODUCT = re.compile(r"[A-Za-z0-9_-]{1,128}")
-GRID_NAME = re.compile(r"[0-9]{1,20}(?:p|_hero|_logo|_icon)?\.(?:png|jpe?g|webp)",re.I)
+GRID_NAME = re.compile(r"[0-9]{1,20}(?:p|_hero|_logo|_icon)?\.(?:png|jpe?g|webp|ico)",re.I)
 BACKUP_NAME = re.compile(r"MorphUI-(?:backup|auto|before-restore)-[0-9T-Z-]+-[a-f0-9]{8}\.zip")
 TOOLS = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 PROFILES = {"auto", "dx", "off", "wined3d", "vcrun2022", "d3dcompiler_47", "xact", "xinput"}
@@ -111,17 +118,59 @@ def directory(root, parts=(), create=False, owner=None):
     finally:
         os.close(fd)
 
-def read_at(fd,name,limit=MAX_BYTES):
+@contextlib.contextmanager
+def open_at(fd,name,limit=MAX_BYTES):
     if "/" in name or name in (".",".."):
         raise ValueError("Invalid filename")
-    handle = os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
+    handle=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
     with os.fdopen(handle,"rb") as stream:
         info=os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size>limit:
             raise ValueError("Backup file is too large or not regular")
+        yield stream,info.st_size
+
+def read_at(fd,name,limit=MAX_BYTES):
+    with open_at(fd,name,limit) as (stream,_):
         value=stream.read(limit+1)
-        if len(value)>limit: raise ValueError("Backup file exceeds size limit")
+        if len(value)>limit:raise ValueError("Backup file exceeds size limit")
         return value
+
+def stream_digest(source,output=None,expected_size=None,expected_sha=None,check_image=False):
+    """Bounded reads; the artwork never becomes a giant base64 JSON value."""
+    sha=hashlib.sha256();size=0;prefix=b""
+    while True:
+        chunk=source.read(CHUNK)
+        if not chunk:break
+        if size==0:prefix=chunk[:12]
+        size+=len(chunk)
+        if expected_size is not None and size>expected_size:
+            raise ValueError("Archive entry is larger than declared")
+        sha.update(chunk)
+        if output is not None:output.write(chunk)
+    if expected_size is not None and size!=expected_size:raise ValueError("Artwork size changed")
+    result=sha.hexdigest()
+    if expected_sha is not None and result!=expected_sha:raise ValueError("Artwork checksum mismatch")
+    if check_image:validate_image_header(prefix)
+    return {"size":size,"sha256":result}
+
+def validate_image_header(prefix):
+    if not (prefix.startswith(b"\x89PNG\r\n\x1a\n") or prefix.startswith(b"\xff\xd8\xff") or prefix.startswith(b"RIFF") and prefix[8:12]==b"WEBP" or prefix.startswith(b"\x00\x00\x01\x00")):
+        raise ValueError("Invalid artwork image")
+
+def atomic_image(fd,name,source,entry,owner=None):
+    if not GRID_NAME.fullmatch(name):raise ValueError("Invalid artwork filename")
+    tmp=".morph-art-"+secrets.token_hex(12)
+    handle=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
+    try:
+        with os.fdopen(handle,"wb") as stream:
+            if owner is not None and os.geteuid()==0:
+                with contextlib.suppress(OSError):os.fchown(stream.fileno(),*owner)
+            stream_digest(source,stream,entry["size"],entry["sha256"],True)
+            stream.flush();os.fsync(stream.fileno())
+        os.replace(tmp,name,src_dir_fd=fd,dst_dir_fd=fd)
+        with contextlib.suppress(OSError):os.fsync(fd)
+    finally:
+        with contextlib.suppress(FileNotFoundError):os.unlink(tmp,dir_fd=fd)
 
 def atomic_at(fd,name,data,owner=None,exclusive=False):
     if "/" in name or name in (".",".."):
@@ -194,12 +243,52 @@ def unpack(data,account):
         raise ValueError("Invalid backup sections")
     return manifest,payload
 
-def artwork_image(name, data):
-    if not isinstance(name,str) or not GRID_NAME.fullmatch(name) or not isinstance(data,bytes) or len(data)>8*1024*1024:
+def artwork_image(name,data):
+    if not isinstance(name,str) or not GRID_NAME.fullmatch(name) or not isinstance(data,bytes) or len(data)>MAX_ART_FILE:
         raise ValueError("Invalid custom artwork")
-    if not (data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or data.startswith(b"RIFF") and data[8:12]==b"WEBP"):
-        raise ValueError("Invalid artwork image")
+    validate_image_header(data[:12])
     return data
+
+def verify_archive(z,account,verify_art=True):
+    """Validate metadata and exact member allowlist for both archive formats."""
+    infos=z.infolist()
+    names=[i.filename for i in infos]
+    if len(infos)>MAX_ART_FILES+2 or len(set(names))!=len(names) or not {"manifest.json","data.json"}<=set(names):
+        raise ValueError("Invalid MorphUI archive entries")
+    if any(i.flag_bits&1 for i in infos):raise ValueError("Encrypted backups are unsupported")
+    mi=z.getinfo("manifest.json");di=z.getinfo("data.json")
+    if mi.file_size>MAX_MANIFEST or di.file_size>MAX_BYTES:raise ValueError("Backup metadata exceeds size limit")
+    manifest=json.loads(z.read(mi));raw=z.read(di)
+    if not isinstance(manifest,dict) or manifest.get("format") not in (FORMAT,STREAM_FORMAT) or manifest.get("plugin")!="MorphUI":
+        raise ValueError("Unsupported MorphUI backup format")
+    if manifest.get("account")!=account:raise ValueError("Backup belongs to a different Steam account")
+    if manifest.get("size")!=len(raw) or manifest.get("sha256")!=digest(raw):raise ValueError("Backup checksum mismatch")
+    categories=validate_categories(manifest.get("categories"))
+    payload=json.loads(raw)
+    if not isinstance(payload,dict) or set(payload)!={"files","local","activity","setup","grid"}:raise ValueError("Invalid backup data")
+    checked_local(payload["local"],account,categories)
+    if not isinstance(payload["files"],dict) or not isinstance(payload["setup"],dict):raise ValueError("Invalid backup sections")
+    artworks={}
+    if manifest["format"]==FORMAT:
+        if set(names)!={"manifest.json","data.json"}:raise ValueError("Unexpected legacy archive entries")
+        return manifest,payload,artworks
+    artworks=manifest.get("artwork")
+    if not isinstance(artworks,dict) or len(artworks)>MAX_ART_FILES or artworks and "artwork" not in categories or payload["grid"]:
+        raise ValueError("Invalid artwork index")
+    if set(names)!={"manifest.json","data.json"}|{"artwork/"+name for name in artworks}:
+        raise ValueError("Unexpected archive entries")
+    total=0
+    for name,entry in artworks.items():
+        if not GRID_NAME.fullmatch(name) or not isinstance(entry,dict) or set(entry)!={"size","sha256"} or type(entry["size"]) is not int or not 1<=entry["size"]<=MAX_ART_FILE or not isinstance(entry["sha256"],str) or not re.fullmatch(r"[a-f0-9]{64}",entry["sha256"]):
+            raise ValueError("Invalid artwork index entry")
+        zi=z.getinfo("artwork/"+name)
+        if zi.file_size!=entry["size"]:raise ValueError("Artwork size mismatch")
+        if zi.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):raise ValueError("Unsupported artwork encoding")
+        total+=entry["size"]
+        if total>MAX_ART_BYTES:raise ValueError("Artwork collection exceeds 16 GiB safety limit")
+        if verify_art:
+            with z.open(zi) as source:stream_digest(source,expected_size=entry["size"],expected_sha=entry["sha256"],check_image=True)
+    return manifest,payload,artworks
 
 EPIC_FIELDS={"app_name","title","version","base_urls","install_path","executable","launch_parameters","can_run_offline","requires_ot","is_dlc","save_path","needs_verification","install_size","platform","prereq_info","uninstaller","egl_guid","is_preloaded","install_tags","manifest_path"}
 def epic_record(row):
@@ -310,7 +399,7 @@ class Manager:
                     if not BACKUP_NAME.fullmatch(name): continue
                     try:
                         s=os.stat(name,dir_fd=fd,follow_symlinks=False)
-                        if not stat.S_ISREG(s.st_mode) or s.st_size>MAX_BYTES: continue
+                        if not stat.S_ISREG(s.st_mode) or s.st_size>MAX_ZIP: continue
                         # Only names, dates and size here; verify content on selection.
                         files.append({"name":name,"size":s.st_size,"modified":int(s.st_mtime)})
                     except OSError: continue
@@ -341,7 +430,7 @@ class Manager:
                     return resolved.relative_to(self.home).parts+("grid",)
         return None
 
-    def _grid(self,account):
+    def _write_grid(self,account,z):
         parts=self._grid_location(account)
         if parts is None:return {}
         result={};total=0
@@ -349,11 +438,29 @@ class Manager:
             with directory(self.home,parts) as fd:
                 for name in sorted(os.listdir(fd)):
                     if not GRID_NAME.fullmatch(name):continue
-                    try:data=artwork_image(name,read_at(fd,name,8*1024*1024))
-                    except (OSError,ValueError):continue
-                    total+=len(data)
-                    if total>32*1024*1024:raise ValueError("Custom Steam artwork exceeds 32 MiB; exclude Artwork or reduce custom images.")
-                    result[name]=base64.b64encode(data).decode("ascii")
+                    if len(result)>=MAX_ART_FILES:raise ValueError("Artwork collection exceeds file-count safety limit")
+                    # A symlink or unrelated/corrupt file is not a custom image.
+                    try:
+                        s=os.stat(name,dir_fd=fd,follow_symlinks=False)
+                        if not stat.S_ISREG(s.st_mode):continue
+                    except FileNotFoundError:continue
+                    if s.st_size>MAX_ART_FILE:raise ValueError("Artwork file exceeds 128 MiB: "+name)
+                    try:
+                        with open_at(fd,name,MAX_ART_FILE) as (source,size):
+                            prefix=source.read(12);source.seek(0)
+                            try:validate_image_header(prefix)
+                            except ValueError:continue
+                            total+=size
+                            if total>MAX_ART_BYTES:raise ValueError("Artwork collection exceeds 16 GiB safety limit")
+                            zi=zipfile.ZipInfo("artwork/"+name)
+                            # PNG/JPEG/WebP/ICO are already encoded. Storing them
+                            # directly avoids CPU-heavy encoding and RAM spikes.
+                            zi.compress_type=zipfile.ZIP_STORED
+                            zi.external_attr=0o600<<16
+                            with z.open(zi,"w",force_zip64=True) as output:
+                                entry=stream_digest(source,output,expected_size=size,check_image=True)
+                            result[name]=entry
+                    except FileNotFoundError:continue
         except FileNotFoundError:pass
         return result
 
@@ -435,38 +542,72 @@ class Manager:
             if value is not None: result["files"][name]=shape(name,value,account,self.validators)
         if "activity" in categories: result["activity"]=self._activity(account)
         if "setup" in categories: result["setup"]=self._setup(account)
-        if "artwork" in categories: result["grid"]=self._grid(account)
         return result
 
     def create(self,destination,account,categories,local,kind="backup"):
-        if kind not in ("backup","auto","before-restore"): raise ValueError("Invalid backup type")
+        if kind not in ("backup","auto","before-restore"):raise ValueError("Invalid backup type")
         root,parts,_=self._target(destination)
         categories=validate_categories(categories)
         payload=self.snapshot(account,categories,local)
         self._validate_payload(payload,categories,account)
-        data,info=archive(payload,self.version,account,categories,kind)
+        raw=encoded(payload)
+        if len(raw)>MAX_BYTES:raise ValueError("Backup metadata exceeds size limit")
+        info={"format":STREAM_FORMAT,"plugin":"MorphUI","version":self.version,"account":account,
+              "created":datetime.now(timezone.utc).isoformat(),"kind":kind,
+              "categories":categories,"size":len(raw),"sha256":digest(raw)}
         name="MorphUI-"+kind+"-"+datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%SZ")+"-"+secrets.token_hex(4)+".zip"
+        tmp=".morph-backup-"+secrets.token_hex(12)
         with directory(root,parts,True,self.owner) as fd:
-            atomic_at(fd,name,data,self.owner,exclusive=True)
-            saved=read_at(fd,name)
-            if digest(saved)!=digest(data): raise ValueError("Backup verification failed")
-            unpack(saved,account)
-        return {"name":name,"path":str(root.joinpath(*parts,name)),"size":len(data),"manifest":info}
+            handle=os.open(tmp,os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
+            try:
+                with os.fdopen(handle,"w+b") as stream:
+                    if os.geteuid()==0:
+                        with contextlib.suppress(OSError):os.fchown(stream.fileno(),*self.owner)
+                    with zipfile.ZipFile(stream,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=5,allowZip64=True) as z:
+                        z.writestr("data.json",raw)
+                        info["artwork"]=self._write_grid(account,z) if "artwork" in categories else {}
+                        z.writestr("manifest.json",encoded(info))
+                    stream.flush();os.fsync(stream.fileno())
+                    size=os.fstat(stream.fileno()).st_size
+                    stream.seek(0)
+                    # Verify every binary image and metadata, not just filenames,
+                    # before publishing the archive to the user's backup list.
+                    with zipfile.ZipFile(stream) as z:verify_archive(z,account)
+                try:os.link(tmp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
+                except OSError:
+                    try:os.stat(name,dir_fd=fd,follow_symlinks=False)
+                    except FileNotFoundError:os.rename(tmp,name,src_dir_fd=fd,dst_dir_fd=fd)
+                    else:raise ValueError("Backup name already exists")
+                with contextlib.suppress(OSError):os.fsync(fd)
+            finally:
+                with contextlib.suppress(FileNotFoundError):os.unlink(tmp,dir_fd=fd)
+        return {"name":name,"path":str(root.joinpath(*parts,name)),"size":size,"manifest":{k:v for k,v in info.items() if k!="artwork"}}
 
-    def _read(self,destination,name,account):
+    @contextlib.contextmanager
+    def _open(self,destination,name,account,verify_art=True):
         validate_account(account)
-        if not isinstance(name,str) or not BACKUP_NAME.fullmatch(name): raise ValueError("Invalid backup filename")
+        if not isinstance(name,str) or not BACKUP_NAME.fullmatch(name):raise ValueError("Invalid backup filename")
         root,parts,_=self._target(destination)
-        with directory(root,parts) as fd: data=read_at(fd,name)
-        info,payload=unpack(data,account)
-        return info,payload,digest(data)
+        with directory(root,parts) as fd,open_at(fd,name,MAX_ZIP) as (stream,size):
+            sha=stream_digest(stream,expected_size=size)["sha256"] if verify_art else None
+            stream.seek(0)
+            try:
+                z=zipfile.ZipFile(stream)
+            except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as exc:
+                raise ValueError("Invalid or damaged MorphUI backup") from exc
+            with z:
+                info,payload,artworks=verify_archive(z,account,verify_art)
+                yield info,payload,sha,artworks,z
 
     def inspect(self,destination,name,account):
-        info,payload,sha=self._read(destination,name,account)
-        self._validate_payload(payload,info["categories"],account)
-        return {"manifest":info,"sha256":sha,"local":payload["local"],"files":len(payload["files"]),
-                "sessions":len((payload["activity"] or {}).get("sessions",[])),
-                "games":len(payload["setup"].get("epic_installed",{}))+len(payload["setup"].get("gog_installed",{}))}
+        with self._open(destination,name,account) as (info,payload,sha,artworks,_):
+            self._validate_payload(payload,info["categories"],account)
+            legacy=payload["grid"]
+            return {"manifest":{k:v for k,v in info.items() if k!="artwork"},"sha256":sha,"local":payload["local"],"files":len(payload["files"]),
+                    "sessions":len((payload["activity"] or {}).get("sessions",[])),
+                    "games":len(payload["setup"].get("epic_installed",{}))+len(payload["setup"].get("gog_installed",{})),
+                    "artwork":len(artworks) if artworks else len(legacy),
+                    "artworkBytes":sum(x["size"] for x in artworks.values()) if artworks else sum(len(base64.b64decode(v,validate=True)) for v in legacy.values())}
 
     def _validate_payload(self,payload,categories,account):
         specs=file_specs(account)
@@ -594,8 +735,11 @@ class Manager:
         return type(app) is int and 0x80000000<=app<=0xffffffff and app in live and isinstance(relative,str) and 0<len(relative)<1024 and not Path(relative).is_absolute() and ".." not in Path(relative.replace("\\","/")).parts and (tool is None or isinstance(tool,str) and TOOLS.fullmatch(tool) is not None and "proton" in tool.lower())
 
     def restore(self,destination,name,account,sha,categories,current_local,live_shortcuts):
-        info,payload,actual=self._read(destination,name,account)
-        if sha!=actual: raise ValueError("Backup changed; preview it again")
+        with self._open(destination,name,account) as (info,payload,actual,artworks,z):
+            if sha!=actual:raise ValueError("Backup changed; preview it again")
+            return self._restore_open(destination,account,categories,current_local,live_shortcuts,info,payload,artworks,z)
+
+    def _restore_open(self,destination,account,categories,current_local,live_shortcuts,info,payload,artworks,z):
         categories=validate_categories(categories)
         if not set(categories)<=set(info["categories"]): raise ValueError("Category not in backup")
         self._validate_payload(payload,info["categories"],account)
@@ -606,11 +750,9 @@ class Manager:
             category,root=specs[file]
             if category in categories:
                 writes.append((self.roots[root],(),file,encoded(shape(file,value,account,self.validators)),None))
-        if "artwork" in categories and payload["grid"]:
-            target=self._grid_location(account)
-            if target:
-                for file,value in payload["grid"].items():
-                    writes.append((self.home,target,file,artwork_image(file,base64.b64decode(value,validate=True)),self.owner))
+        restore_art="artwork" in categories and bool(artworks or payload["grid"])
+        target=self._grid_location(account) if restore_art else None
+        if restore_art and target is None:raise ValueError("Steam artwork folder is unavailable. Sign into Steam and retry.")
         recognized=skipped=0
         if "setup" in categories:
             extra,recognized,skipped=self._setup_writes(account,payload["setup"],set(x for x in live_shortcuts if type(x) is int))
@@ -621,7 +763,7 @@ class Manager:
                 writes.remove(existing);extra.remove(additional)
                 extra.append((*additional[:3],encoded({**json.loads(existing[3]),**json.loads(additional[3])}),additional[4]))
             writes.extend(extra)
-        rollback=[]
+        rollback=[];art_rollback=[]
         try:
             for root,parts,file,data,owner in writes:
                 with directory(root,parts,True,owner) as fd:
@@ -629,6 +771,26 @@ class Manager:
                     except FileNotFoundError: before=None
                     rollback.append((root,parts,file,before,owner))
                     atomic_at(fd,file,data,owner)
+            if restore_art:
+                # The verified safety archive keeps prior images on disk;
+                # rollback tracks names, not an in-memory copy of all artwork.
+                with self._open(destination,safety["name"],account,verify_art=False) as (_,__,___,old_art,____):
+                    with directory(self.home,target,True,self.owner) as fd:
+                        for file in artworks or payload["grid"]:
+                            try:
+                                with open_at(fd,file,MAX_ART_FILE) as (prior,size):
+                                    saved=old_art.get(file)
+                                    if not saved:raise ValueError("Existing artwork was not in safety copy: "+file)
+                                    stream_digest(prior,expected_size=saved["size"],expected_sha=saved["sha256"])
+                                    existed=True
+                            except FileNotFoundError:existed=False
+                            if file in artworks:
+                                entry=artworks[file]
+                                with z.open("artwork/"+file) as source:atomic_image(fd,file,source,entry,self.owner)
+                            else:
+                                raw=artwork_image(file,base64.b64decode(payload["grid"][file],validate=True))
+                                atomic_image(fd,file,io.BytesIO(raw),{"size":len(raw),"sha256":digest(raw)},self.owner)
+                            art_rollback.append((file,existed))
             if "activity" in categories:
                 activity=payload["activity"] or {"sessions":[],"lifetime":[],"meta":{}}
                 outbox=payload["local"].get("morph.activity.outbox."+account)
@@ -637,12 +799,28 @@ class Manager:
                     if not isinstance(rows,list):raise ValueError("Invalid pending sessions")
                     activity={**activity,"sessions":activity["sessions"]+[self.validators["session"](row) for row in rows]}
                 if payload["activity"] is not None or outbox:self._restore_activity(account,activity)
-        except Exception:
+        except Exception as original:
+            errors=[]
+            if art_rollback:
+                try:
+                    with self._open(destination,safety["name"],account,verify_art=False) as (_,__,___,old_art,old_zip):
+                        with directory(self.home,target,True,self.owner) as fd:
+                            for file,existed in reversed(art_rollback):
+                                try:
+                                    if existed:
+                                        with old_zip.open("artwork/"+file) as source:atomic_image(fd,file,source,old_art[file],self.owner)
+                                    else:
+                                        with contextlib.suppress(FileNotFoundError):os.unlink(file,dir_fd=fd)
+                                except Exception:errors.append(file)
+                except Exception:errors.append("artwork")
             for root,parts,file,before,owner in reversed(rollback):
-                with directory(root,parts,True,owner) as fd:
-                    if before is None:
-                        with contextlib.suppress(FileNotFoundError): os.unlink(file,dir_fd=fd)
-                    else: atomic_at(fd,file,before,owner)
+                try:
+                    with directory(root,parts,True,owner) as fd:
+                        if before is None:
+                            with contextlib.suppress(FileNotFoundError):os.unlink(file,dir_fd=fd)
+                        else:atomic_at(fd,file,before,owner)
+                except Exception:errors.append(file)
+            if errors:raise ValueError("Restore interrupted; rollback incomplete. Safety backup: "+safety["name"]) from original
             raise
         return {"safety":safety["path"],"recognized":recognized,"skipped":skipped,
                 "local":{k:v for k,v in payload["local"].items() if local_category(k,account) in categories}}

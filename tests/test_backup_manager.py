@@ -129,10 +129,99 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(record["base_urls"],["https://cdn.example/game"])
         recovery=json.loads((self.settings/"backup-recovery-123.json").read_text())
         self.assertEqual(recovery["gog:5"]["relative"],"Game.exe")
+    def test_large_artwork_streams_over_old_limits_and_restores_exactly(self):
+        import struct,zlib,tracemalloc
+        def png(w,h):
+            def chunk(kind,data):
+                return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+            # Valid RGB PNG, compression level zero so the fixture crosses
+            # 32 MiB collection, 64 MiB archive and 8 MiB per-image limits.
+            row=b"\0"+b"\x21\x72\x90"*w
+            return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(row*h,0))+chunk(b"IEND",b"")
+        grid=self.home/".local/share/Steam/userdata/123/config/grid"
+        grid.mkdir(parents=True)
+        reference={}
+        for i in range(12):
+            data=png(1536,1536)
+            name=str(1000+i)+"p.png"
+            (grid/name).write_bytes(data);reference[name]=b.digest(data)
+        data=png(2048,2048)
+        (grid/"2000_hero.png").write_bytes(data);reference["2000_hero.png"]=b.digest(data)
+        del data
+        original_total=sum(x.stat().st_size for x in grid.iterdir())
+        self.assertGreater(original_total,64*1024**2)
+        tracemalloc.start()
+        try:
+            created=self.create(["artwork"])
+            _,peak=tracemalloc.get_traced_memory()
+        finally:tracemalloc.stop()
+        self.assertLess(peak,24*1024**2,"Backup should not load the artwork collection into RAM")
+        self.assertGreater(created["size"],64*1024**2)
+        self.assertEqual(self.manager.list("sd:card",A)[0]["name"],created["name"])
+        preview=self.preview(created)
+        self.assertEqual(preview["artwork"],len(reference));self.assertEqual(preview["artworkBytes"],original_total)
+        with zipfile.ZipFile(created["path"]) as z:
+            self.assertEqual(json.loads(z.read("data.json"))["grid"],{})
+            self.assertEqual(len([v for v in z.namelist() if v.startswith("artwork/")]),len(reference))
+        for f in grid.iterdir():f.unlink()
+        tracemalloc.start()
+        try:
+            self.restore(created)
+            _,peak=tracemalloc.get_traced_memory()
+        finally:tracemalloc.stop()
+        self.assertLess(peak,24*1024**2,"Restore should not load the artwork collection into RAM")
+        self.assertEqual({f.name:b.digest(f.read_bytes()) for f in grid.iterdir()},reference)
+
+    def test_legacy_inline_artwork_is_still_restorable(self):
+        import base64
+        grid=self.home/".local/share/Steam/userdata/123/config/grid";grid.mkdir(parents=True)
+        image=b"\x89PNG\r\n\x1a\nlegacy"
+        payload=self.manager.snapshot(A,["artwork"],{})
+        payload["grid"]={"99p.png":base64.b64encode(image).decode()}
+        data,info=b.archive(payload,"0.2.58",A,["artwork"],"backup")
+        directory=self.mount/"MorphUI"/"Backups";directory.mkdir()
+        name="MorphUI-backup-2026-12-28T20-00-00Z-abcdef12.zip"
+        (directory/name).write_bytes(data)
+        created={"name":name}
+        self.assertEqual(self.preview(created)["artwork"],1)
+        self.restore(created)
+        self.assertEqual((grid/"99p.png").read_bytes(),image)
+
+    def test_streamed_artwork_checksum_rejects_changed_member(self):
+        grid=self.home/".local/share/Steam/userdata/123/config/grid";grid.mkdir(parents=True)
+        (grid/"99p.png").write_bytes(b"\x89PNG\r\n\x1a\ncorrect")
+        created=self.create(["artwork"]);path=Path(created["path"])
+        with zipfile.ZipFile(path) as z:entries={n:z.read(n) for n in z.namelist()}
+        entries["artwork/99p.png"]=b"\x89PNG\r\n\x1a\ncorrupt"
+        with zipfile.ZipFile(path,"w") as z:
+            for n,data in entries.items():z.writestr(n,data)
+        with self.assertRaises(ValueError):self.preview(created)
+
+    def test_artwork_rollback_uses_safety_archive(self):
+        grid=self.home/".local/share/Steam/userdata/123/config/grid";grid.mkdir(parents=True)
+        a=grid/"99p.png";other=grid/"100p.png"
+        a.write_bytes(b"\x89PNG\r\n\x1a\nbackup A");other.write_bytes(b"\x89PNG\r\n\x1a\nbackup B")
+        created=self.create(["artwork"])
+        a.write_bytes(b"\x89PNG\r\n\x1a\ncurrent A");other.write_bytes(b"\x89PNG\r\n\x1a\ncurrent B")
+        actual=b.atomic_image;calls=[]
+        def fail_second(*args,**kwargs):
+            calls.append(args[1])
+            if len(calls)==2:raise OSError("Simulated storage error")
+            return actual(*args,**kwargs)
+        with patch.object(b,"atomic_image",side_effect=fail_second),self.assertRaises(OSError):
+            self.restore(created)
+        self.assertEqual(a.read_bytes(),b"\x89PNG\r\n\x1a\ncurrent A")
+        self.assertEqual(other.read_bytes(),b"\x89PNG\r\n\x1a\ncurrent B")
+        self.assertGreaterEqual(len(calls),3)
+
+    def test_failed_zip_verification_leaves_no_archive_or_temporary_file(self):
+        with patch.object(b,"verify_archive",side_effect=ValueError("test failure")),self.assertRaises(ValueError):
+            self.create(["appearance"])
+        folder=self.mount/"MorphUI"/"Backups"
+        self.assertEqual(list(folder.iterdir()),[])
+
     def test_missing_drive_does_not_fall_back(self):
         with self.assertRaises(ValueError):self.manager.create("sd:missing",A,["downloads"],{})
-
-if __name__=="__main__":unittest.main()
 
 class BackupRpcTest(unittest.IsolatedAsyncioTestCase):
     async def test_real_plugin_rpc_round_trip_and_cache_reload(self):
@@ -157,3 +246,5 @@ class BackupRpcTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(result["ok"],result)
                 self.assertTrue(json.loads((settings/"settings.json").read_text())["enabled"])
                 self.assertTrue(Path(result["result"]["safety"]).is_file())
+
+if __name__=="__main__":unittest.main()

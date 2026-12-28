@@ -1,7 +1,7 @@
 import type {Point,Direction} from "./navigation.ts";
 import {railStep} from "./navigation.ts";
 export const BACKUP_CATEGORIES=[
- ["appearance","Appearance","Home layouts, colors and geometry"],
+ ["appearance","Customize UI","Home layouts, colors and geometry"],
  ["library","Library","Tabs, smart rules and sorting"],
  ["completed","Completed Games","Completion dates and statistics"],
  ["activity","Game Activity","Sessions, lifetime playtime and filters"],

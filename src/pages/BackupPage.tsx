@@ -5,7 +5,7 @@ import {ALL_BACKUP_CATEGORIES,BACKUP_CATEGORIES,type BackupCategory} from "../ba
 import {backupDestinations,backupFiles,backupPrefs,createBackup,previewBackup,restoreBackup,restorePending,saveBackupPrefs,type Destination,type BackupFile,type Preview} from "../backupService";
 import type {LayoutControl} from "../layouts/homeLayoutTypes";
 type Props={account:string;control:LayoutControl;close:()=>void};
-const size=(n:number)=>n>=1048576?(n/1048576).toFixed(1)+" MiB":Math.ceil(n/1024)+" KiB";
+const size=(n:number)=>n>=1073741824?(n/1073741824).toFixed(2)+" GiB":n>=1048576?(n/1048576).toFixed(1)+" MiB":Math.ceil(n/1024)+" KiB";
 const date=(n:number)=>new Date(n*1000).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});
 export function BackupPage({account,control,close}:Props){
  const [prefs,setPrefs]=useState(()=>backupPrefs(account));
@@ -34,7 +34,7 @@ export function BackupPage({account,control,close}:Props){
  const cycleDestination=()=>{if(!destinations.length||busy||done)return;const i=destinations.findIndex(d=>d.id===prefs.destination);const target=destinations[(i+1)%destinations.length];update({...prefs,destination:target.id});setFile("");void refresh(target.id)};
  const cycleSchedule=()=>{const values=["off","daily","weekly"] as const;const next=values[(values.indexOf(prefs.schedule)+1)%values.length];update({...prefs,schedule:next})};
  const fileStep=(delta:number)=>{if(busy||done||!files.length)return;const index=files.findIndex(f=>f.name===file);setFile(files[Math.max(0,Math.min(files.length-1,index+delta))].name);setPreview(null)};
- const work=async(fn:()=>Promise<void>)=>{if(working.current||!account||done)return;working.current=true;setBusy(true);setStatus("");try{await fn()}catch(e){if(alive.current)setStatus(String(e))}finally{working.current=false;if(alive.current)setBusy(false)}};
+ const work=async(fn:()=>Promise<void>)=>{if(working.current||!account||done)return;working.current=true;setBusy(true);setStatus("Working… Large artwork libraries may take a little longer.");try{await fn()}catch(e){if(alive.current)setStatus(String(e))}finally{working.current=false;if(alive.current)setBusy(false)}};
  const doBackup=()=>void work(async()=>{if(!destination)throw Error("Connect the selected backup drive.");const result=await createBackup(account,prefs);if(!alive.current)return;setStatus("Backup verified · "+result.path);await refresh();if(alive.current)setFile(result.name)});
  const verify=()=>void work(async()=>{if(!file)throw Error("Select a backup first.");const result=await previewBackup(account,prefs.destination,file);if(alive.current){setPreview(result);setStatus("Archive verified. Review the categories before restoring.")}});
  const confirmRestore=()=>{
@@ -73,7 +73,7 @@ export function BackupPage({account,control,close}:Props){
    {button(13,<><FiShield/> {preview?"Verified · "+preview.manifest.categories.length+" categories":"Preview & verify"}</>,verify,"Verify backup",!file||busy||done?"unavailable":"")}
    {button(14,<><FiUpload/> Restore selected</>,confirmRestore,"Restore selected categories",!preview||busy||done?"unavailable":"")}
   </div>
-  {preview&&<p className="morph-backup-details">v{preview.manifest.version} · {preview.sessions} sessions · {preview.files} data files · {preview.games} game setup records<br/>{preview.manifest.categories.map(c=>BACKUP_CATEGORIES.find(x=>x[0]===c)?.[1]).join(" · ")}</p>}
+  {preview&&<p className="morph-backup-details">v{preview.manifest.version} · {preview.sessions} sessions · {preview.files} data files · {preview.games} game setup records{typeof preview.artwork==="number"&&<> · {preview.artwork} artwork files ({size(preview.artworkBytes||0)})</>}<br/>{preview.manifest.categories.map(c=>BACKUP_CATEGORIES.find(x=>x[0]===c)?.[1]).join(" · ")}</p>}
   {prefs.destination==="internal"&&<p className="morph-backup-details">Internal backups may be lost during an OS reinstall. Choose removable storage or copy the ZIP elsewhere.</p>}
   <p className="morph-backup-details" role="status">{status||prefs.error|| (prefs.last?"Last verified backup: "+new Date(prefs.last).toLocaleString():"No backup created yet.")}</p>
   {button(15,<><FiRefreshCw/> Refresh drives &amp; archives <small>Back: B</small></>,()=>{if(!busy&&!done)void refresh()},"Refresh drives and archives","morph-backup-refresh")}

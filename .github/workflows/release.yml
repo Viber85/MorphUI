@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Backup and Restore Manager with selective portable archives, account-scoped history, verified restore with safety copy, and optional automatic backups to internal or removable storage. No login tokens or game files included. Hardware testing pending." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Stream artwork into verified ZIP64 archives without the previous 32 MiB collection cap; restore with streamed rollback and legacy archive support. Organize Morph options into Library, Interface, Integrations and Maintenance. Hardware testing pending." --target "$GITHUB_SHA"

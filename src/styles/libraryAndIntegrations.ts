@@ -108,6 +108,12 @@ export const LIBRARY_AND_INTEGRATIONS=`.morph-home.morph-library .morph-scrim{ba
 .morph-home .morph-library-heading{margin-top:0!important}
 .morph-home .morph-integrations-heading{margin-top:2vh!important}
 .morph-home .morph-integration-page:not(.morph-tabs-page):not(.morph-download-page) .morph-integration-row{min-height:10vh;padding:1vh 1.8vw}
+.morph-home .morph-options-page{padding-top:3.1vh;scroll-padding-bottom:10vh;touch-action:none;scrollbar-width:none}
+.morph-home .morph-options-page .morph-integration-header{margin-bottom:2vh}
+.morph-home .morph-options-page h2{margin-bottom:.55vh;font-size:clamp(11px,1.22vw,21px)}
+.morph-home .morph-options-page .morph-section-heading,.morph-home .morph-options-page .morph-integrations-heading{margin-top:1.55vh!important}
+.morph-home .morph-options-page:not(.morph-tabs-page):not(.morph-download-page) .morph-integration-row{min-height:max(42px,8vh);padding:.6vh 1.8vw}
+.morph-home .morph-options-page .morph-integration-list{gap:.15vh}
 .morph-home .morph-ui-revision{font-size:12px;color:var(--morph-text-secondary,#a8adb5);font-weight:400}
 
 `;
