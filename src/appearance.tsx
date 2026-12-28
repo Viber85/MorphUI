@@ -11,6 +11,7 @@ import {hexToHSV,hsvToHex,pickerStep,pickerPointer,pickerMove,normalizeSavedColo
 import {copyPickerHex,pastePickerHex} from "./clipboard";
 import {colorRows,geometrySliders,sliderStep,sliderAt} from "./appearanceNavigation";
 import {appearanceEditorMove,sectionIndex,layoutIndex,expandPreviewIndex,type EditorSection} from "./appearanceEditorNavigation";
+import {FooterButton} from "./components/FooterButton";
 import {LayoutThumbnail} from "./layouts/LayoutThumbnail";
 
 import {createProfileRequests} from "./layouts/profileRequestCore";
@@ -255,7 +256,7 @@ export function AppearancePanel({store,games,homeGames,art,control,onClose,onPic
     {!expanded&&<section className="morph-appearance-help"><h2>{help.title}</h2><p>{help.description}</p></section>}
    </div>
   </div>
-  {!expanded&&<footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>layoutDefaults(store.layoutId)),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,<><b aria-hidden="true" className="morph-apply-key">X</b>{pending?"Saving…":"Apply changes"}</>,submit,"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><b>A</b> Select <b>Y</b> Preview <b>B</b> Back</span></footer>}
+  {!expanded&&<footer className="morph-appearance-footer">{button(54,"Reset to defaults",()=>edit(()=>layoutDefaults(store.layoutId)),"Reset to defaults","morph-appearance-action")}<div/>{button(55,"Cancel",onClose,"Cancel","morph-appearance-action")}{button(56,<><b aria-hidden="true" className="morph-apply-key">X</b>{pending?"Saving…":"Apply changes"}</>,submit,"Apply changes","morph-appearance-action primary"+(!store.ready?" unavailable":""))}<span className="morph-appearance-hints"><FooterButton action="select" glyph="A" label="Select"/><FooterButton action="preview" glyph="Y" label="Preview"/><FooterButton action="back" glyph="B" label="Back"/></span></footer>}
   {pickerState&&<ColorPicker state={hsv} editing={editing} title={labels[pickerState.key]} button={button} onToggle={toggleEditing} onClose={()=>closePicker()} onCancel={()=>closePicker(true)} colors={savedColors} ready={paletteReady} busy={paletteBusy} status={paletteMessage} onSave={saveCurrentColor} onCopy={copyCurrentColor} onPaste={pasteCurrentColor} onEdit={editHex} onSelect={color=>updateHSV(hexToHSV(color))} onRemove={()=>requestRemove(hsvToHex(hsvRef.current),86)} confirmColor={confirmColor?.color??null} onConfirmRemove={removeColor} onKeep={keepColor}/>}
  </section>;
 }

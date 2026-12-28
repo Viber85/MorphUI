@@ -30,8 +30,8 @@ export const RIBBON_CSS=`
 .morph-home .morph-ribbon .morph-feature-actions .morph-primary{width:15.7cqw}
 .morph-home .morph-ribbon .morph-feature-actions .morph-feature-option{width:5.1cqw;background:#080b1059;border-color:#ffffff69}
 .morph-home .morph-ribbon .morph-feature-band{
- inset:69.6% .45% 7.5%;display:grid;grid-template-columns:40fr 22fr 32fr;gap:3cqw;
- padding:1.75cqh 1.65cqw;box-sizing:border-box;align-items:stretch;
+ inset:69.6% .45% 7.5%;display:grid;grid-template-columns:39fr 24fr 31fr;gap:2.55cqw;
+ padding:1.55cqh 1.65cqw;box-sizing:border-box;align-items:stretch;
  background:var(--morph-stats-background,var(--morph-detail-surface,transparent));
  box-shadow:inset 0 0 0 var(--morph-detail-outline-width,1px) var(--morph-detail-outline,transparent)}
 .morph-home .morph-ribbon .morph-feature-band>*{min-width:0;min-height:0}
@@ -45,12 +45,20 @@ export const RIBBON_CSS=`
 .morph-home .morph-ribbon .morph-feature-value{padding:0;gap:.28cqh}
 .morph-home .morph-ribbon .morph-feature-value strong,.morph-home .morph-ribbon-count strong{font-size:min(2.07cqw,3.18cqh);font-weight:700;letter-spacing:-.025em}
 .morph-home .morph-ribbon .morph-feature-value small{font-size:min(1.09cqw,1.66cqh);font-weight:600}
-.morph-home .morph-ribbon-count{display:flex;justify-content:space-between;align-items:baseline;margin:2.1cqh 0 1.4cqh}
+.morph-home .morph-ribbon-count{display:flex;justify-content:space-between;align-items:baseline;margin:.65cqh 0 .58cqh;line-height:1.1}
 .morph-home .morph-ribbon-count small,.morph-home .morph-ribbon-unavailable{font-size:min(1.35cqw,2.1cqh);color:var(--morph-text-secondary,inherit)}
 .morph-home .morph-ribbon-unavailable{display:block;margin-top:2.1cqh}
-.morph-home .morph-ribbon-achievements progress{display:block;appearance:none;width:100%;height:.82cqh;overflow:hidden;border:0;border-radius:.41cqh}
+.morph-home .morph-ribbon-achievements progress{display:block;appearance:none;width:100%;height:.62cqh;margin:0 0 .67cqh;overflow:hidden;border:0;border-radius:.41cqh}
 .morph-home .morph-ribbon-achievements progress::-webkit-progress-bar{background:#ffffff30}
 .morph-home .morph-ribbon-achievements progress::-webkit-progress-value{background:var(--morph-accent)}
+.morph-home .morph-ribbon-achievements:has(.morph-latest) .morph-ribbon-count strong{font-size:min(1.7cqw,2.52cqh)}
+.morph-home .morph-ribbon-achievements:not(:has(.morph-latest)) .morph-ribbon-count{margin:2.1cqh 0 1.4cqh}
+.morph-home .morph-ribbon-achievements .morph-latest{
+ display:flex;align-items:center;gap:.48cqw;height:3.35cqh;min-width:0;font-size:min(1.18cqw,1.88cqh);line-height:1.12}
+.morph-home .morph-ribbon-achievements .morph-latest img{flex:none;width:2.72cqh;height:2.72cqh;border-radius:.22cqw}
+.morph-home .morph-ribbon-achievements:has(img) .morph-latest:not(:has(img)){padding-left:calc(2.72cqh + .48cqw)}
+.morph-home .morph-ribbon-achievements .morph-latest strong{min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.morph-home .morph-ribbon-achievements .morph-latest time{margin-left:auto;white-space:nowrap;flex:none;color:var(--morph-text-secondary,#adb3bf);font-size:.92em}
 .morph-home .morph-ribbon .morph-transfer{inset:17% auto auto 3%;width:27%}
 @media(prefers-reduced-motion:no-preference){
  .morph-home .morph-ribbon-card:not([data-offstage]){transition:left 175ms ease,width 175ms ease}

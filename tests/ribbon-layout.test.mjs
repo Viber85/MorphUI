@@ -49,3 +49,24 @@ test("Ribbon artwork uses natural proportions and its detail grid has no vertica
  assert.match(RIBBON_CSS,/\.morph-feature-band\{[^}]*grid-template-columns:\S+fr \S+fr \S+fr/);
  assert.doesNotMatch(RIBBON_CSS,/border-(left|right|inline)|\.morph-feature-(times|value)[^{]*:before/);
 });
+
+test("Ribbon and Classic share the dated unlock rows, including in Ribbon preview",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../src/"+path,import.meta.url),"utf8");
+ const feature=read("layouts/FeatureLayouts.tsx");
+ assert.match(read("layouts/ClassicLayout.tsx"),/<RecentAchievements latest=\{ach\?\.latest\}/);
+ assert.match(feature,/<RecentAchievements latest=\{value.latest\}/);
+ assert.match(feature,/sample\?\.achievements/);
+ assert.match(read("Home.tsx"),/achievements:meta.ach\?\.status==="ok"\?meta.ach:undefined/);
+ assert.match(read("components/RecentAchievements.tsx"),/latest\?\.slice\(0,3\)/);
+});
+
+test("footer taps take priority over the full-screen layout and retain the current action",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const home=readFileSync(new URL("../src/Home.tsx",import.meta.url),"utf8");
+ const hit=home.slice(home.indexOf("const hit=(x:"),home.indexOf("const action=(h:Hit)"));
+ assert.ok(hit.includes("[data-morph-hint]")&&hit.indexOf("[data-morph-hint]")<hit.indexOf(".morph-main .morph-feature"));
+ assert.match(home,/hint\("select",confirmPoint\)/);
+ assert.match(home,/hint\("crop",\(\)=>adjustCrop\(cropGame\)\)/);
+ assert.match(home,/hint\("back",\(\)=>back\(focus\)\)/);
+});

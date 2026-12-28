@@ -1,3 +1,4 @@
+import {FooterButton,type FooterAction} from "./components/FooterButton";
 import {ActivityPage,ActivityDates,useActivity,filterLabel,duration} from "./GameActivity";
 import {activityMove,activityRange,periods,sources,sessionDuration,type Period,type SourceFilter,type ActivityIdentity,type ActivitySession} from "./activityCore";
 import {useCompleted} from "./CompletedGames";
@@ -308,9 +309,16 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const inside=(r:DOMRect,x:number,y:number)=>x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
   type Hit={key:string;index:number;viewport:HTMLElement;vertical:boolean;adjust?:DOMRect};
   const hit=(x:number,y:number):Hit|null=>{
-   if(adjustingCrop.current||!el.isConnected||!inside(el.getBoundingClientRect(),x,y)||el.querySelector(".morph-sort-layer"))return null;
+   if(adjustingCrop.current||!el.isConnected||!inside(el.getBoundingClientRect(),x,y))return null;
    const full=el.querySelector<HTMLElement>(".morph-shot-viewer");
    if(full)return {key:"viewer",index:0,viewport:full,vertical:false};
+   // Test the footer before the full-screen layout, which also owns blank space.
+   if(!appearancePicker.current&&!activityDialog.current&&!completedDialog.current){
+    for(const node of el.querySelectorAll<HTMLElement>("[data-morph-hint]")){
+     if(inside(node.getBoundingClientRect(),x,y))return {key:"hint:"+node.dataset.morphHint,index:-1,viewport:node,vertical:false};
+    }
+   }
+   if(el.querySelector(".morph-sort-layer"))return null;
    const ap=el.querySelector<HTMLElement>(".morph-appearance-page");
    if(ap){
     if(appearancePicker.current){
@@ -424,7 +432,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(press.hit.key==="completedAlphabet"){completedAlphabetAction.current(y,false);return true;}
    if(press.hit.adjust){adjust(press.hit,x,y);return true;}
    if(Math.hypot(x-press.x,y-press.y)>10)press.moved=true;
-   if(press.moved){const h=press.hit;if(h.viewport.matches(".morph-data-carousel,.morph-feature,.morph-shot-viewer"))return true;if(h.vertical)h.viewport.scrollTop=press.scroll+press.y-y;else h.viewport.scrollLeft=press.scroll+press.x-x;}
+   if(press.moved){const h=press.hit;if(h.key.startsWith("hint:")||h.viewport.matches(".morph-data-carousel,.morph-feature,.morph-shot-viewer"))return true;if(h.vertical)h.viewport.scrollTop=press.scroll+press.y-y;else h.viewport.scrollLeft=press.scroll+press.x-x;}
    return true;
   };
   const finish=(id:number,x:number,y:number)=>{
@@ -459,7 +467,14 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const motion=(e:PointerEvent)=>{if(move(-1,e.clientX,e.clientY))stop(e);};
   const up=(e:PointerEvent)=>{if(finish(-1,e.clientX,e.clientY)||recent(e.clientX,e.clientY)||press&&!!hit(e.clientX,e.clientY))stop(e);};
   const mouse=(e:MouseEvent)=>{if(hit(e.clientX,e.clientY)||recent(e.clientX,e.clientY))stop(e);};
-  const click=(e:MouseEvent)=>{if(recent(e.clientX,e.clientY)){stop(e);return;}const h=hit(e.clientX,e.clientY);if(h){stop(e);if(h.adjust)adjust(h,e.clientX,e.clientY);else if(h.key==="completedAlphabet")completedAlphabetAction.current(e.clientY,true);else action(h);}};
+  const click=(e:MouseEvent)=>{
+   if(e.detail===0&&e.target instanceof Element){
+    const button=e.target.closest<HTMLElement>("[data-morph-hint]");
+    if(button&&el.contains(button)&&!appearancePicker.current&&!adjustingCrop.current&&!activityDialog.current&&!completedDialog.current){
+     stop(e);completedTouchActions.current.get("hint:"+button.dataset.morphHint)?.();return;
+    }
+   }
+   if(recent(e.clientX,e.clientY)){stop(e);return;}const h=hit(e.clientX,e.clientY);if(h){stop(e);if(h.adjust)adjust(h,e.clientX,e.clientY);else if(h.key==="completedAlphabet")completedAlphabetAction.current(e.clientY,true);else action(h);}};
   const cancel=()=>{if(press?.id===-1){press=null;setCompletedPreview(null);}};
   const listeners:[string,EventListener][]=[
    ["touchstart",touchStart as EventListener],["touchmove",touchMove as EventListener],["touchend",touchEnd as EventListener],["touchcancel",touchCancel as EventListener],
@@ -565,8 +580,16 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   return moved;
  }
  const tabStep=(b:number|undefined)=>b===GamepadButton.BUMPER_LEFT||b===GamepadButton.TRIGGER_LEFT?-1:b===GamepadButton.BUMPER_RIGHT||b===GamepadButton.TRIGGER_RIGHT?1:0;
+ const changePeriod=(step:number)=>selectActivityPeriod(periods[(periods.indexOf(activity.pref.period)+step+periods.length)%periods.length]);
  const handleTabButton=(e:GamepadEvent,p:Point)=>{
-  if(activityOpen&&tabStep(e.detail?.button)){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(e.detail?.is_repeat)return true;const b=e.detail?.button;if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT){const next=(periods.indexOf(activity.pref.period)+(b===GamepadButton.BUMPER_LEFT?-1:1)+periods.length)%periods.length;selectActivityPeriod(periods[next]);}else activity.step(b===GamepadButton.TRIGGER_LEFT?-1:1);return true;}
+  if(activityOpen&&tabStep(e.detail?.button)){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   if(e.detail?.is_repeat)return true;
+   const b=e.detail?.button;
+   if(b===GamepadButton.BUMPER_LEFT||b===GamepadButton.BUMPER_RIGHT)changePeriod(tabStep(b));
+   else activity.step(tabStep(b));
+   return true;
+  }
   const step=tabStep(e.detail?.button);if(!step)return false;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   if(viewing||sortOrigin||activityOpen||completedOpen||morphOpen||downloadsOpen||e.detail?.is_repeat)return true;
@@ -593,6 +616,46 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   if(!appId){toaster.toast({title:"MorphUI",body:"Set up Play first to enable Steam game options."});return;}
   if(!showNativeGameOptions(appId>>>0,e.currentTarget))toaster.toast({title:"MorphUI",body:getNativeGameMenuDiagnostic()});
  }
+ const back=(p:Point)=>{
+  if(viewing)return closeViewer();
+  if(appearanceOpen){
+   if(editorAppearance.busy||homeLayout.busy||appearanceInput.current?.nativeInput())return;
+   if(appearancePicker.current)appearanceInput.current?.cancel();
+   else if(appearanceInput.current?.isExpanded())appearanceInput.current.togglePreview();
+   else closeAppearance();
+   return;
+  }
+  if(activityOpen)return closeActivity();
+  if(completedOpen)return closeCompleted();
+  if(downloadsOpen)return closeDownloads();
+  if(morphOpen){
+   if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}
+   else closeMorph();
+   return;
+  }
+  if(library){
+   if(sortOrigin)closeSort();
+   else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});
+   else if(grid)home();
+   else enterGrid(tab,true);
+   return;
+  }
+  // Home has no parent Morph page. Step out of the action row or carousel first.
+  if(p.zone==="rail")Navigation.NavigateBack();
+  else if(p.zone==="cover"||p.zone===preferred.zone&&p.index===preferred.index)setRequest({zone:"rail",index:0});
+  else setRequest(preferred);
+ };
+ const hint=(id:FooterAction,action:()=>void)=>completedTouchActions.current.set("hint:"+id,action);
+ hint("back",()=>back(focus));
+ if(appearanceOpen)hint("preview",()=>appearanceInput.current?.togglePreview());
+ if(activityOpen){
+  hint("period-prev",()=>changePeriod(-1));hint("period-next",()=>changePeriod(1));
+  hint("date-prev",()=>activity.step(-1));hint("date-next",()=>activity.step(1));
+ }
+ if(completedOpen&&!completedPicker)hint("add",openCompletedPicker);
+ const cropGame=ribbon&&(focus.zone==="action"?selected:focus.zone==="cover"?visible[focus.index]:undefined);
+ if(cropGame)hint("crop",()=>adjustCrop(cropGame));
+ if(tabManagerOpen)hint("select",()=>root.current?.querySelector<HTMLElement>(".morph-tabs-page .morph-focused")?.click());
  const control=(p:Point,children:ReactNode,activate:()=>void,label:string,extra="",onFocus?:()=>void)=>{
   const pickerTab=p.zone==="completedTools"&&completedPicker&&(p.index===3||p.index===4);
   const isMenuTab=p.zone==="filter"||p.zone==="activityPeriod"||pickerTab;
@@ -613,6 +676,17 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    if(selectOnly||immersive&&p.zone==="cover"&&!!visible[p.index]){onFocus?.();return;}
    activate();
   });
+  const confirmPoint=()=>{
+   if(viewing){closeViewer();return;}
+   if(appearanceOpen){if((editorAppearance.busy||homeLayout.busy)||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80&&p.index<=103))return;if(p.zone==="appearance")activate();else if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);activate();}return;}
+   if(activityOpen){if(p.zone.startsWith("activity"))activate();else if(p.zone==="rail"){if(p.index!==3)setActivityOpen(false);activate();}return;}
+   if(completedOpen){if(addingCompleted.current)return;if(p.zone==="completedTools"||p.zone==="completedCard"||p.zone==="letter")activate();else if(p.zone==="rail"){if(p.index!==2)setCompletedOpen(false);activate();}return;}
+   if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==4)setDownloadsOpen(false);activate();}return;}
+   if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();
+  };
+  if(p.zone===focus.zone&&p.index===focus.index&&(!tabManagerOpen||p.zone==="rail")){
+   hint("select",confirmPoint);
+  }
   return <Focusable key={p.zone+"-"+p.index} aria-current={p.zone==="rail"&&p.index===activeRail?"page":undefined} className={"morph-control "+extra+(secondaryAction?" morph-secondary-action":"")+(p.zone==="rail"&&p.index===activeRail?" morph-active":"")+(isTabTarget?" morph-tab-target":"")+(p.zone==="rail"&&(focus.zone==="rail"?p.index===focus.index:p.index===activeRail)?" morph-rail-target":"")} data-morph-zone={p.zone} data-morph-index={p.index} focusClassName="morph-focused" noFocusRing aria-label={label} onOKActionDescription={label}
   onClickCapture={p.zone==="filter"||p.zone==="status"?e=>{
    e.preventDefault();e.stopPropagation();
@@ -622,7 +696,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    e.preventDefault();e.stopPropagation();
    if(!sortOrigin&&!activityOpen&&!completedOpen&&!downloadsOpen&&!morphOpen&&!e.detail?.is_repeat)activate();
   }:undefined}
-  preferredFocus={appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:HOME_LAYOUT_IDS.length>1?sectionIndex("layout"):sectionIndex("colors")):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===4):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:()=>{if(viewing){closeViewer();return;}if(appearanceOpen){if((editorAppearance.busy||homeLayout.busy)||appearanceInput.current?.nativeInput()||appearancePicker.current!==(p.zone==="appearance"&&p.index>=80&&p.index<=103))return;if(p.zone==="appearance")activate();else if(p.zone==="rail"){closeAppearance();setMorphOpen(false);setRequest(null);activate();}return;}if(activityOpen){if(p.zone.startsWith("activity"))activate();else if(p.zone==="rail"){if(p.index!==3)setActivityOpen(false);activate();}return;}if(completedOpen){if(addingCompleted.current)return;if(p.zone==="completedTools"||p.zone==="completedCard"||p.zone==="letter")activate();else if(p.zone==="rail"){if(p.index!==2)setCompletedOpen(false);activate();}return;}if(downloadsOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index!==4)setDownloadsOpen(false);activate();}return;}if(morphOpen){if(p.zone==="integration")activate();else if(p.zone==="rail"){if(p.index===5){setRequest({zone:"integration",index:0});}else{setTabManagerOpen(false);setMorphOpen(false);activate();}}}else if(!sortOrigin||p.zone==="sort")activate();}}
+  preferredFocus={appearanceOpen?p.zone==="appearance"&&p.index===(appearancePicker.current?80:HOME_LAYOUT_IDS.length>1?sectionIndex("layout"):sectionIndex("colors")):activityOpen?p.zone==="activityPeriod"&&p.index===periods.indexOf(activity.pref.period):completedOpen?p.zone==="completedTools"&&p.index===(completedPicker?2:0):downloadsOpen?(downloadRows.length?p.zone==="integration"&&p.index===0:p.zone==="rail"&&p.index===4):morphOpen?p.zone==="integration"&&p.index===0:sortOrigin?p.zone==="sort"&&p.index===sortRowIndex(sort):p.zone===preferred.zone&&p.index===preferred.index} onGamepadFocus={()=>{setFocus(p);onFocus?.();}} onActivate={p.zone==="filter"||p.zone==="status"?undefined:confirmPoint}
   onSecondaryButton={appearanceOpen&&!appearancePicker.current?e=>{
    if(appearanceInput.current?.nativeInput())return;
    e.preventDefault();e.stopPropagation();
@@ -634,7 +708,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   onMenuButton={canOpenCoverMenu(p)?e=>openCoverMenu(p,e,e.detail?.is_repeat):undefined}
   onContextMenu={canOpenCoverMenu(p)?e=>openCoverMenu(p,e):undefined}
   onMenuActionDescription={canOpenCoverMenu(p)?"Game options":undefined}
-  onCancelButton={viewing?e=>{e.preventDefault();e.stopPropagation();closeViewer();}:appearanceOpen?e=>{if(appearanceInput.current?.nativeInput())return;e.preventDefault();e.stopPropagation();if(!editorAppearance.busy&&!homeLayout.busy){if(appearancePicker.current)appearanceInput.current?.cancel();else if(appearanceInput.current?.isExpanded())appearanceInput.current.togglePreview();else closeAppearance();}}:activityOpen?e=>{e.preventDefault();e.stopPropagation();closeActivity();}:completedOpen?e=>{e.preventDefault();e.stopPropagation();closeCompleted();}:downloadsOpen?e=>{e.preventDefault();e.stopPropagation();closeDownloads();}:morphOpen?e=>{e.preventDefault();e.stopPropagation();if(tabManagerOpen){setTabManagerOpen(false);setRequest({zone:"integration",index:3});}else closeMorph();}:library?e=>{e.preventDefault();e.stopPropagation();if(sortOrigin)closeSort();else if(grid&&p.zone==="letter")setRequest({zone:"cover",index:cursor});else if(grid)home();else enterGrid(tab,true);}:undefined}
+  onCancelButton={viewing||appearanceOpen||activityOpen||completedOpen||downloadsOpen||morphOpen||library?e=>{
+   if(appearanceOpen&&appearanceInput.current?.nativeInput())return;
+   e.preventDefault();e.stopPropagation();back(p);
+  }:undefined}
   onButtonDown={(e:GamepadEvent)=>{const b=e.detail?.button;if(b===GamepadButton.START&&canOpenCoverMenu(p)){openCoverMenu(p,e,e.detail?.is_repeat);return;}if(handleTabButton(e,p))return;if(b!==undefined&&move(p,b)){e.preventDefault();e.stopPropagation();}}}>{children}{isMenuTab&&<span className="morph-tab-line" aria-hidden="true"/>}{p.zone==="rail"&&<span className="morph-label" aria-hidden="true">{["Home","Library","Completed","Activity","Downloads","Morph","Settings","Power"][p.index]}</span>}</Focusable>;
  };
  useEffect(()=>{
@@ -821,7 +898,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   {downloadsOpen&&<DownloadsPage model={downloadsPage} control={control}/>}
   {morphOpen&&tabManagerOpen&&<section className="morph-integration-page morph-tabs-page">{!tabsReady&&<p role="status">Tab settings are unavailable. Changes cannot be saved until the account loads.</p>}<TabManager tabs={tabDefs} games={games} firstRef={tabManagerFirst} onFocusRail={()=>focusPoint({zone:"rail",index:5},GamepadButton.DIR_LEFT)} onClose={()=>{setTabManagerOpen(false);setRequest({zone:"integration",index:3});}} onSave={saveTabs}/></section>}
   {morphOpen&&!tabManagerOpen&&!appearanceOpen&&<section className="morph-integration-page" aria-label="Morph integrations">
-   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.48</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
+   <header className="morph-integration-header"><h1>Morph <small className="morph-ui-revision">0.2.49</small></h1><div className="morph-integration-status">{device.wifi?.enabled===false||device.wifi?.connected===false?<MdWifiOff/>:<MdWifi/>}{device.battery&&<small>{device.battery.percent}%</small>}<BatteryIcon battery={device.battery}/><time>{time.toLocaleTimeString([],clock===null?{hour:"2-digit",minute:"2-digit"}:{hour:"2-digit",minute:"2-digit",hour12:!clock})}</time></div></header>
    <h2 className="morph-library-heading">Library</h2>{control({zone:"integration",index:3},<><LuLibrary/><span className="morph-integration-name"><strong>Tab Manager</strong><small>Manage library tabs</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>setTabManagerOpen(true),"Tab Manager","morph-integration-row")}
    {control({zone:"integration",index:4},<><FiSettings/><span className="morph-integration-name"><strong>Appearance</strong><small>Global colors and surfaces</small></span><FiChevronRight className="morph-integration-chevron"/></>,()=>{setEditorLayout(homeLayout.id);setAppearanceOpen(true);setRequest({zone:"appearance",index:HOME_LAYOUT_IDS.length>1?layoutIndex(HOME_LAYOUT_IDS.indexOf(homeLayout.id)):sectionIndex("colors")});},"Appearance","morph-integration-row")}
    <h2 className="morph-integrations-heading">Integrations</h2>
@@ -830,7 +907,7 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    </div>
 
   </section>}
-  {morphOpen&&appearanceOpen&&<AppearancePanel Preview={editorDefinition.preview} layoutChoice={HOME_LAYOUT_IDS.length>1?{active:homeLayout.id,selected:editorLayout,options:HOME_LAYOUT_IDS.map(id=>({id,label:resolveHomeLayout(id).label,description:resolveHomeLayout(id).description,preview:resolveHomeLayout(id).preview})),busy:!homeLayout.ready||homeLayout.busy,error:homeLayout.error,select:setEditorLayout}:undefined} store={editorAppearance} libraryAppearance={editorLayout===DEFAULT_HOME_LAYOUT?editorAppearance.value:homeLayout.id===DEFAULT_HOME_LAYOUT?appearance.value:libraryAppearance.value} onApply={applyEditor} mediaImages={homeLayout.id==="immersive"?images.slice(shotWindow(media,images.length)):images} mediaImage={images[media%Math.max(1,images.length)]} previewDetails={selected?{gameId:selected.id,actionLabel:selected.provider&&!snapshot?.transfer?gogLaunch.label:install.label,description:meta.store?.description,times:[meta.hltb?.data?.main,meta.hltb?.data?.extras,meta.hltb?.data?.completionist].map(n=>typeof n==="number"&&n>0?n.toFixed(1)+"h":"—").concat(yourPlaytime(account,linked?{...linked,playtimeMinutes:selected.playtimeMinutes}:selected,nativeId)),achievements:meta.ach?.status==="ok"?{achieved:meta.ach.achieved,total:meta.ach.total}:undefined}:undefined} games={selected?[selected,...games.filter(g=>g.id!==selected.id)]:games} homeGames={filtered} art={g=><Asset key={g.id+":"+(g.poster||"")} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/>} control={control} onClose={closeAppearance} inputRef={appearanceInput} onPicker={open=>{appearancePicker.current=open;}} onFocus={index=>setRequest({zone:"appearance",index})}/>}
+  {morphOpen&&appearanceOpen&&<AppearancePanel Preview={editorDefinition.preview} layoutChoice={HOME_LAYOUT_IDS.length>1?{active:homeLayout.id,selected:editorLayout,options:HOME_LAYOUT_IDS.map(id=>({id,label:resolveHomeLayout(id).label,description:resolveHomeLayout(id).description,preview:resolveHomeLayout(id).preview})),busy:!homeLayout.ready||homeLayout.busy,error:homeLayout.error,select:setEditorLayout}:undefined} store={editorAppearance} libraryAppearance={editorLayout===DEFAULT_HOME_LAYOUT?editorAppearance.value:homeLayout.id===DEFAULT_HOME_LAYOUT?appearance.value:libraryAppearance.value} onApply={applyEditor} mediaImages={homeLayout.id==="immersive"?images.slice(shotWindow(media,images.length)):images} mediaImage={images[media%Math.max(1,images.length)]} previewDetails={selected?{gameId:selected.id,actionLabel:selected.provider&&!snapshot?.transfer?gogLaunch.label:install.label,description:meta.store?.description,times:[meta.hltb?.data?.main,meta.hltb?.data?.extras,meta.hltb?.data?.completionist].map(n=>typeof n==="number"&&n>0?n.toFixed(1)+"h":"—").concat(yourPlaytime(account,linked?{...linked,playtimeMinutes:selected.playtimeMinutes}:selected,nativeId)),achievements:meta.ach?.status==="ok"?meta.ach:undefined}:undefined} games={selected?[selected,...games.filter(g=>g.id!==selected.id)]:games} homeGames={filtered} art={g=><Asset key={g.id+":"+(g.poster||"")} game={g} urls={posterCandidates(g)} alt="" fallback={<FiImage/>}/>} control={control} onClose={closeAppearance} inputRef={appearanceInput} onPicker={open=>{appearancePicker.current=open;}} onFocus={index=>setRequest({zone:"appearance",index})}/>}
   {!activityOpen&&!completedOpen&&!morphOpen&&sortOrigin&&<div className="morph-sort-layer" onClick={e=>{if(e.target===e.currentTarget)closeSort();}}>
    <section role="dialog" aria-modal="true" aria-label="Sort games" className="morph-sort-panel">
     <h2><MdSort/> Sort games</h2>
@@ -855,6 +932,17 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
     })}
    </section>
   </div>}
-  <div className="morph-hints" aria-hidden="true" style={appearanceOpen?{display:"none"}:undefined}>{activityOpen&&<><span><b>L1/R1</b> Period</span><span><b>L2/R2</b> Previous / Next</span></>}{ribbon&&selected&&(focus.zone==="action"||focus.zone==="cover"&&focus.index<visible.length)&&<span><b>X</b> Adjust crop</span>}<span><b>A</b> {sortOrigin?"Apply":"Select"}</span>{completedOpen&&!completedPicker&&<span><b>X</b> Add game</span>}<span><b>B</b> Back</span></div>
+  <div className="morph-hints" style={appearanceOpen?{display:"none"}:undefined}>
+   {activityOpen&&<>
+    <FooterButton action="period-prev" glyph="L1" label="Prev period"/>
+    <FooterButton action="period-next" glyph="R1" label="Next period"/>
+    <FooterButton action="date-prev" glyph="L2" label="Previous"/>
+    <FooterButton action="date-next" glyph="R2" label="Next"/>
+   </>}
+   {cropGame&&<FooterButton action="crop" glyph="X" label="Adjust crop"/>}
+   <FooterButton action="select" glyph="A" label={sortOrigin?"Apply":"Select"}/>
+   {completedOpen&&!completedPicker&&<FooterButton action="add" glyph="X" label="Add game"/>}
+   <FooterButton action="back" glyph="B" label="Back"/>
+  </div>
  </div>;
 }

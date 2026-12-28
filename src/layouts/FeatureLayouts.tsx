@@ -1,6 +1,7 @@
 import {FiHome,FiDownload,FiSettings,FiChevronLeft,FiChevronRight} from "react-icons/fi";
 import {MdPlayArrow,MdDownload,MdSettings,MdSportsEsports,MdOutlineTimer,MdEmojiEvents} from "react-icons/md";
 import {LuLibrary} from "react-icons/lu";
+import {RecentAchievements,type AchievementSummary} from "../components/RecentAchievements";
 import {Asset} from "../components/GameArtwork";
 import {heroCandidates,heroFallbackCandidates,posterCandidates,type LibraryGame} from "../steam";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
@@ -68,12 +69,13 @@ function Actions({details,action,secondary,playFocus}:{details?:HomeDetailProps;
  </div>;
 }
 
-function RibbonAchievements({stats}:{stats?:{achieved:number;total:number}}){
+function RibbonAchievements({stats}:{stats?:AchievementSummary}){
  const value=stats&&stats.total>0?stats:undefined;
  return <div className="morph-ribbon-achievements">
   <span className="morph-feature-caption"><MdEmojiEvents/>Achievements</span>
   {value?<><div className="morph-ribbon-count"><strong>{value.achieved} / {value.total}</strong><small>{Math.round(100*value.achieved/value.total)}%</small></div>
    <progress aria-label="Achievement progress" value={value.achieved} max={value.total}/>
+   <RecentAchievements latest={value.latest}/>
   </>:<span className="morph-ribbon-unavailable">—</span>}
  </div>;
 }

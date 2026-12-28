@@ -12,7 +12,11 @@ export const SHELL_SUPPLEMENT=`.morph-home .morph-status time{font-weight:700;fo
 .morph-home .morph-label{pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity 140ms ease,transform var(--rail-motion);white-space:nowrap;font-size:clamp(14px,1.35vw,25px);font-weight:400}
 .morph-home:not(.morph-integrations-open) .morph-rail[aria-expanded="true"] .morph-label{opacity:1;transform:none;transition:opacity 150ms ease 50ms,transform var(--rail-motion)}
 .morph-home .morph-hints{display:none;position:absolute;right:9.15vw;bottom:0;height:7.25vh;align-items:center;gap:3.8vw;font-size:clamp(11px,.95vw,21px);pointer-events:none}
-.morph-home.morph-active-home .morph-hints,.morph-home .morph-hints span{display:flex;align-items:center;gap:.45vw}
+.morph-home.morph-active-home .morph-hints{display:flex}
+.morph-home .morph-footer-button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:.45vw;padding:0 .72vw;margin:0;border:0;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer;pointer-events:auto;touch-action:manipulation;min-height:5vh}
+.morph-home .morph-hints .morph-footer-button{height:100%;margin-inline:-.72vw}
+.morph-home .morph-footer-button:active{opacity:.72}
+.morph-home .morph-appearance-hints .morph-footer-button{padding-inline:.32vw}
 .morph-home.morph-active-home .morph-hints{gap:3.8vw}
 .morph-home .morph-hints b{background:#fff;color:#111;display:grid;place-items:center;width:1.65em;height:1.65em;border-radius:50%}
 @media(prefers-reduced-motion:reduce){.morph-home .morph-main,.morph-home .morph-rail,.morph-home .morph-rail .morph-label{transition:none!important}}

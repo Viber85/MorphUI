@@ -1,5 +1,6 @@
 import {MdChevronRight,MdChevronLeft,MdDownload,MdPlayArrow,MdSettings,MdSportsEsports,MdTimer,MdEmojiEvents,MdMovie} from "react-icons/md";
 import {FiExternalLink} from "react-icons/fi";
+import {RecentAchievements} from "../components/RecentAchievements";
 import {Asset} from "../components/GameArtwork";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
 import {ProtonDBBadge} from "../ProtonDBBadge";
@@ -59,11 +60,7 @@ export function ClassicGameDetails(props:HomeDetailProps & {cardActions?:boolean
     <div className="morph-times">{[[fmt(meta.hltb?.data?.main),"MAIN STORY"],[fmt(meta.hltb?.data?.extras),"MAIN + EXTRAS"],[fmt(meta.hltb?.data?.completionist),"COMPLETIONIST"],[playtime,"YOUR PLAYTIME"]].map(([value,label])=><div key={label}><strong>{value}</strong><small>{label}</small></div>)}</div>
     {control({zone:"timing",index:0},<>HLTB Details <FiExternalLink/></>,hltbAction,"HowLongToBeat details","morph-accent-button")}
     <div className="morph-achievements"><h2><MdEmojiEvents/>Achievements</h2><span>{ach?.status==="ok"?ach.achieved+"/"+ach.total:ach?.status==="none"?"No achievements":"—"}</span>{ach?.status==="ok"&&<progress value={ach.achieved} max={ach.total}/>}
-     {ach?.latest?.map((item,i)=><div className="morph-latest" key={item.time+":"+item.name+":"+i}>
-      {item.image&&<Asset key={item.image} urls={[item.image]} alt=""/>}
-      <strong title={item.name}>{item.name}</strong>
-      <time>{new Date(item.time*1000).toLocaleDateString()}</time>
-     </div>)}
+     <RecentAchievements latest={ach?.latest}/>
     </div>
    </div>
    <div className="morph-media">

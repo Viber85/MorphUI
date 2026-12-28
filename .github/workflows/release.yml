@@ -44,4 +44,4 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Ribbon fits wide artwork to the top edge and groups description, achievements and HowLongToBeat in a compact three-column panel. Use X in Appearance to apply changes without leaving the editor. Hardware testing pending." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Ribbon now shows the three most recent dated achievements in Home and Preview. Tap footer controls to adjust crop, select or go back. Hardware testing pending." --target "$GITHUB_SHA"
