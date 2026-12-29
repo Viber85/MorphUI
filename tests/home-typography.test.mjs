@@ -33,3 +33,12 @@ test("feature lower descriptions and HLTB values have readable sizes without mod
  assert.match(RIBBON_CSS,/\.morph-ribbon-achievements \.morph-latest\{[^}]*font-size:var\(--feature-body\)/);
  assert.doesNotMatch(FEATURE_CSS,/\.morph-immersive \.morph-feature-value (?:strong|small)\{/);
 });
+
+test("every layout inherits Classic rail geometry, including icon size, focus indicator and expanded width",()=>{
+ for(const css of [FEATURE_CSS,RIBBON_CSS,SHOWCASE_CSS,DATA_CSS,read("styles/whatToPlay.ts")])
+  assert.doesNotMatch(css,/\.morph-rail(?=[\s.{:#>])/);
+ assert.match(SHELL_BASE,/\.morph-rail\{[^}]*width:calc\(5\.1vw \+ var\(--shift\)\)[^}]*gap:2\.45vh/);
+ assert.match(SHELL_BASE,/\.morph-rail svg\{[^}]*width:4vw/);
+ assert.match(FEATURE_CSS,/\.morph-feature\{[^}]*inset:0 0 0 var\(--feature-inset,5\.1vw\)/);
+ assert.doesNotMatch(FEATURE_CSS,/\.morph-appearance-mini-rail (?:svg|>span)/);
+});

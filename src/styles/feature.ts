@@ -2,25 +2,20 @@
 const home='.morph-home:is([data-home-layout="coverflow"],[data-home-layout="immersive"],[data-home-layout="ribbon"]):not(.morph-integrations-open)';
 export const FEATURE_CSS=`
 ${home},.morph-home .morph-appearance-preview:is([data-preview-layout="coverflow"],[data-preview-layout="immersive"],[data-preview-layout="ribbon"]){--morph-accent:#ff801c;--morph-card-outline:var(--morph-accent);background:var(--morph-background,#0b1017)}
-${home} .morph-rail{width:calc(7.3vw + var(--shift));padding:9.55vh .8vw 8.4vh;gap:3.9vh;background:var(--morph-rail-background,#080c12)}
-${home} .morph-rail svg{width:5.7vw;font-size:2.55vw}
-${home} .morph-rail .morph-indicator{left:.8vw;height:4.7vh;border-radius:4px}
 /* The header (tabs, shoulder hints and status icons) is the same shell
    used by Classic. Do not override its size, gap, line or font here. */
 ${home} .morph-hints{right:2.6vw;gap:3.2vw}
 ${home} .morph-hero,${home} .morph-scrim,.morph-home .morph-feature-art,.morph-home .morph-feature-shade{
- position:absolute;inset:0 0 auto 7.3%;width:92.7%;height:80.1%;object-fit:cover;transform:none;mask-image:none;-webkit-mask-image:none;pointer-events:none}
+ position:absolute;inset:0 0 auto var(--feature-inset,5.1vw);width:calc(100% - var(--feature-inset,5.1vw));height:80.1%;object-fit:cover;transform:none;mask-image:none;-webkit-mask-image:none;pointer-events:none}
 ${home} .morph-scrim,.morph-home .morph-feature-shade{background:linear-gradient(180deg,#07101af5,transparent 23%),linear-gradient(90deg,#05090feb,rgba(5,9,15,.53) 29%,transparent 59%)}
 ${home}[data-home-layout="coverflow"] :is(.morph-hero,.morph-scrim),.morph-home [data-preview-layout="coverflow"] :is(.morph-feature-art,.morph-feature-shade){height:58.85%}
 ${home}[data-home-layout="coverflow"] .morph-hero,.morph-home [data-preview-layout="coverflow"] .morph-feature-art{filter:blur(.36vw)}
 ${home}[data-home-layout="coverflow"] .morph-scrim,.morph-home [data-preview-layout="coverflow"] .morph-feature-shade{background:linear-gradient(#060b14cb,#070b153d 40%,#070b1570)}
-.morph-home .morph-feature-preview{position:relative;flex:1;min-height:0;container-type:size;overflow:hidden}
-.morph-home .morph-feature-preview .morph-appearance-mini-rail{position:absolute;inset:0 auto 0 0;width:7.3%;background:var(--morph-rail-background,#080c12);align-items:center;padding-top:5cqh;gap:4cqh}
-.morph-home .morph-feature-preview .morph-appearance-mini-rail>span{width:7cqw;height:6cqh;margin:0}
-.morph-home .morph-feature-preview .morph-appearance-mini-rail svg{width:3cqw;height:3cqw}
+.morph-home .morph-feature-preview .morph-appearance-mini-rail{position:absolute;inset:6px auto 6px 6px}
+.morph-home .morph-feature-preview{--feature-inset:37px;position:relative;flex:1;min-height:0;container-type:size;overflow:hidden}
 /* Feature layouts have room for larger detail typography than Classic.
    Preview scales through the same cqw/cqh values. */
-.morph-home .morph-feature{position:absolute;inset:0 0 0 7.3%;container-type:size;overflow:clip;touch-action:none;line-height:1.15;color:var(--morph-text-primary,#fff);font-weight:400;
+.morph-home .morph-feature{position:absolute;inset:0 0 0 var(--feature-inset,5.1vw);container-type:size;overflow:clip;touch-action:none;line-height:1.15;color:var(--morph-text-primary,#fff);font-weight:400;
  --feature-body:min(1.25cqw,2.05cqh);
  --feature-title:min(2.999cqw,4.6cqh);
  --feature-heading:min(1.8123cqw,2.8cqh);

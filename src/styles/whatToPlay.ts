@@ -1,8 +1,4 @@
 export const WHAT_TO_PLAY_CSS=`
-/* Nine existing rail targets with stable original indices; reserve height even
-   on the larger feature-layout rail. No modification of native Steam CSS. */
-.morph-home .morph-rail{gap:2.45vh}
-.morph-home:not(.morph-integrations-open):is([data-home-layout="coverflow"],[data-home-layout="immersive"],[data-home-layout="ribbon"]) .morph-rail{gap:2.7vh}
 .morph-home .morph-what-to-play{inset:0 0 0 5.1vw;padding:2.7vh 3vw 8vh 2.3vw;display:flex;flex-direction:column;gap:2.1vh;overflow:auto;scrollbar-width:none;min-height:0;background:var(--morph-background,#0b0c0f);font-family:"Motiva Sans",Arial,sans-serif}
 .morph-home .morph-wtp-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1vw;flex:none}
 .morph-home .morph-wtp-header h1{font-size:clamp(23px,3vw,48px);font-weight:700;letter-spacing:-.03em;margin:0;line-height:1.13}
