@@ -22,7 +22,7 @@ export function DataAppearancePreview(props:AppearancePreviewProps){
     <div className="morph-appearance-preview-content morph-data-preview">
      <div className="morph-data-carousel">
       {games.slice(0,10).map((g,i)=><div key={g.id+":"+i} className={"morph-data-card morph-carousel-card"+(i===0?" morph-selected"+(!secondaryFocus?" morph-preview-card-focus":""):"")}>
-       <div className="morph-data-cover"><DataArtwork game={g}/><strong className="morph-data-name">{g.title}</strong></div>
+       <div className="morph-data-cover"><DataArtwork game={g} shape={draft.cardShape}/><strong className="morph-data-name">{g.title}</strong></div>
        {i===0&&<div className="morph-data-active"><DataCardStats source={dataSource(g)} installed={g.installed} playtime={details?.times?.[3]??"—"} achievements={details?.achievements}/>
         <div className="morph-data-actions morph-actions"><span className="morph-primary morph-preview-play">{action==="Play"?<MdPlayArrow/>:<MdDownload/>}{action}</span><span className={"morph-data-options"+(secondaryFocus?" morph-preview-secondary-focus":"")}><MdSportsEsports/></span><span className="morph-data-options"><MdSettings/></span></div></div>}
       </div>)}

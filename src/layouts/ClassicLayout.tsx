@@ -1,15 +1,14 @@
 import {MdChevronRight,MdChevronLeft,MdDownload,MdPlayArrow,MdSettings,MdSportsEsports,MdTimer,MdEmojiEvents,MdMovie} from "react-icons/md";
 import {FiExternalLink} from "react-icons/fi";
 import {RecentAchievements} from "../components/RecentAchievements";
-import {Asset} from "../components/GameArtwork";
+import {Asset,CardArtwork} from "../components/GameArtwork";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
 import {ProtonDBBadge} from "../ProtonDBBadge";
-import {posterCandidates} from "../steam";
 import type {HomeLayoutProps,HomeCarouselProps,HomeDetailProps} from "./homeLayoutTypes";
 
 const fmt=(n:number|null|undefined)=>typeof n==="number"&&n>0?n.toFixed(1)+" hours":"—";
 
-export function ClassicCarousel({visible,selectedIndex,downloads,control,transfer,library,activateGame,selectGame,openLibrary}:HomeCarouselProps){
+export function ClassicCarousel({visible,cardShape,selectedIndex,downloads,control,transfer,library,activateGame,selectGame,openLibrary}:HomeCarouselProps){
  return (
   <div className="morph-carousel-wrap">
    <section className="morph-carousel" aria-label="Games">
@@ -18,7 +17,7 @@ export function ClassicCarousel({visible,selectedIndex,downloads,control,transfe
      const active=i===selectedIndex;
      return <div key={g.id} className={"morph-cover morph-carousel-card"+(active?" morph-selected":"")}>
       {control({zone:"cover",index:i},
-        <Asset key={g.id+":"+(g.poster||"")} urls={posterCandidates(g)} game={g} alt={g.title}
+        <CardArtwork game={g} shape={cardShape} alt={g.title}
           fallback={<span className="morph-cover-name">{g.title}</span>}/>,
         ()=>activateGame(g,i),
         data?.transfer?"Download controls":g.title,"morph-poster morph-carousel-card-hit",()=>selectGame(g))}

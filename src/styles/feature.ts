@@ -18,16 +18,15 @@ ${home}[data-home-layout="coverflow"] .morph-scrim,.morph-home [data-preview-lay
 .morph-home .morph-feature-preview .morph-appearance-mini-rail{position:absolute;inset:0 auto 0 0;width:7.3%;background:var(--morph-rail-background,#080c12);align-items:center;padding-top:5cqh;gap:4cqh}
 .morph-home .morph-feature-preview .morph-appearance-mini-rail>span{width:7cqw;height:6cqh;margin:0}
 .morph-home .morph-feature-preview .morph-appearance-mini-rail svg{width:3cqw;height:3cqw}
-/* Match Classic's body, title, HLTB hierarchy and action lettering.
-   The feature stage is 92.7% of the shared main area, so its cqw values
-   compensate for that narrower container. Preview scales through cqw/cqh. */
+/* Feature layouts have room for larger detail typography than Classic.
+   Preview scales through the same cqw/cqh values. */
 .morph-home .morph-feature{position:absolute;inset:0 0 0 7.3%;container-type:size;overflow:clip;touch-action:none;line-height:1.15;color:var(--morph-text-primary,#fff);font-weight:400;
- --feature-body:min(.9493cqw,1.52cqh);
+ --feature-body:min(1.25cqw,2.05cqh);
  --feature-title:min(2.999cqw,4.6cqh);
  --feature-heading:min(1.8123cqw,2.8cqh);
  --feature-compact-heading:min(1.55cqw,2.45cqh);
- --feature-value:calc(var(--feature-body) * 1.4);
- --feature-label:calc(var(--feature-body) * .91);
+ --feature-value:calc(var(--feature-body) * 1.55);
+ --feature-label:calc(var(--feature-body) * .96);
  --feature-primary:2.1068cqw;
  --feature-action-icon:2.4466cqw
 }
@@ -75,7 +74,7 @@ ${home}[data-home-layout="coverflow"] .morph-scrim,.morph-home [data-preview-lay
 .morph-home .morph-feature-copy{position:absolute;inset:60.5% auto auto 3.55%;width:44.5%;height:27.8%;display:flex;flex-direction:column;align-items:flex-start}
 .morph-home .morph-feature-copy h1{width:100%;margin:0;padding:0;line-height:1.14;font-size:var(--feature-title);font-weight:700;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
 .morph-home .morph-feature-copy h1[data-long]{font-size:min(2.55cqw,4.1cqh)}
-.morph-home .morph-feature-copy p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:.85cqh 0 0;font-size:var(--feature-body);line-height:1.25;color:var(--morph-text-secondary,inherit);overflow-wrap:anywhere}
+.morph-home .morph-feature-copy p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;max-height:calc(100% - 13cqh);margin:.85cqh 0 0;font-size:var(--feature-body);line-height:1.25;color:var(--morph-text-secondary,inherit);overflow-wrap:anywhere}
 .morph-home .morph-feature-actions{display:flex;gap:1.47cqw;align-items:center;position:absolute;left:0;bottom:0;height:7.05cqh}
 .morph-home .morph-feature-actions>*{display:flex;align-items:center;justify-content:center;height:100%;width:5.5cqw;border-radius:.94cqw;background:#080e1673;border:.12cqw solid #ffffff40;font-size:var(--feature-action-icon);color:inherit}
 .morph-home .morph-feature-actions .morph-primary{width:16.65cqw;font-size:var(--feature-primary);font-weight:700;border:0;background:var(--morph-accent);gap:.6cqw;white-space:nowrap}
@@ -98,7 +97,7 @@ ${home}[data-home-layout="coverflow"] .morph-scrim,.morph-home [data-preview-lay
 .morph-home .morph-feature-value strong{font-size:var(--feature-value);font-weight:700;letter-spacing:normal}
 .morph-home .morph-feature-value small{font-size:var(--feature-label);font-weight:500;color:var(--morph-text-secondary,#adb3bf)}
 .morph-home .morph-immersive .morph-feature-times{inset:80.1% 1.5% auto 2.4%;height:11%;grid-template-columns:27% 17.3% 18.4% 18.7% 18.6%}
-.morph-home .morph-immersive .morph-feature-value{align-items:center;justify-content:center;gap:.5cqh;height:5.2cqh;padding:0;border-left:.13cqw solid #ffffff75}
+.morph-home .morph-immersive .morph-feature-value{align-items:center;justify-content:center;gap:.45cqh;height:6.5cqh;padding:0;border-left:.13cqw solid #ffffff75}
 .morph-home .morph-feature-shots{position:absolute;inset:auto 2.2% 23.1% auto;display:flex;gap:1cqw}
 .morph-home .morph-feature-shots .morph-feature-shot{overflow:hidden;display:flex;align-items:center;justify-content:center;width:19.3cqw;height:15.6cqh;border-radius:.65cqw;position:relative;background:#0a0c11;font-size:1.2cqw}
 .morph-home .morph-feature-shot:after{position:absolute;content:"";inset:0;border-radius:inherit;box-shadow:inset 0 0 0 var(--morph-screenshot-outline-width,1px) var(--morph-screenshot-outline,#ffffff85);pointer-events:none}

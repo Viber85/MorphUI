@@ -1,4 +1,5 @@
 import type {ReactNode,RefObject} from "react";
+import type {LayoutAppearance} from "../appearanceCore";
 import type {Point} from "../navigation";
 import type {LibraryGame} from "../steam";
 import type {GameDownloadSnapshot} from "../useSteamDownloads";
@@ -11,6 +12,7 @@ export type LayoutControl=(point:Point,children:ReactNode,activate:()=>void,labe
 
 export type HomeCarouselProps={
  visible:readonly LibraryGame[];
+ cardShape:LayoutAppearance["cardShape"];
  selectedIndex:number;
  downloads:ReadonlyMap<number,GameDownloadSnapshot>;
  control:LayoutControl;

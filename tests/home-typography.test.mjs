@@ -18,14 +18,14 @@ test("all Home layout variants leave header font, spacing, height and controls t
  assert.doesNotMatch(read("layouts/homeLayoutRegistry.ts"),/fitTabs/);
  assert.doesNotMatch(read("layouts/classicGeometry.ts"),/fitTabs/);
 });
-test("feature lower descriptions and HLTB values use the Classic hierarchy in the narrower stage",()=>{
+test("feature lower descriptions and HLTB values have readable sizes without modifying the Classic shell",()=>{
  assert.match(CLASSIC_CONTENT,/\.morph-detail\{[^}]*font-size:min\(\.88cqw,1\.52vh\)/);
  assert.match(CLASSIC_CONTENT,/\.morph-times strong\{[^}]*font-size:1.4em/);
  assert.match(CLASSIC_CONTENT,/\.morph-times small\{[^}]*font-size:.91em/);
- assert.match(FEATURE_CSS,/--feature-body:min\(\.9493cqw,1.52cqh\)/);
- assert.ok(Math.abs(.9493*.927-.88)<.0001);
- assert.match(FEATURE_CSS,/--feature-value:calc\(var\(--feature-body\) \* 1.4\)/);
- assert.match(FEATURE_CSS,/--feature-label:calc\(var\(--feature-body\) \* .91\)/);
+ assert.match(FEATURE_CSS,/--feature-body:min\(1.25cqw,2.05cqh\)/);
+ assert.ok(1.25*.927>.88*1.3);
+ assert.match(FEATURE_CSS,/--feature-value:calc\(var\(--feature-body\) \* 1.55\)/);
+ assert.match(FEATURE_CSS,/--feature-label:calc\(var\(--feature-body\) \* .96\)/);
  assert.match(FEATURE_CSS,/\.morph-feature-copy p\{[^}]*font-size:var\(--feature-body\)/);
  assert.match(FEATURE_CSS,/\.morph-feature-value strong\{[^}]*font-size:var\(--feature-value\)/);
  assert.match(FEATURE_CSS,/\.morph-feature-value small\{[^}]*font-size:var\(--feature-label\)/);

@@ -2,10 +2,10 @@ import {FiHome,FiDownload,FiSettings,FiChevronLeft,FiChevronRight} from "react-i
 import {MdPlayArrow,MdDownload,MdSettings,MdSportsEsports,MdOutlineTimer,MdEmojiEvents} from "react-icons/md";
 import {LuLibrary} from "react-icons/lu";
 import {RecentAchievements,type AchievementSummary} from "../components/RecentAchievements";
-import {Asset} from "../components/GameArtwork";
+import {Asset,CardArtwork} from "../components/GameArtwork";
 import {heroCandidates,heroFallbackCandidates,posterCandidates,type LibraryGame} from "../steam";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
-import {previewAppearanceStyle} from "../appearanceCore";
+import {previewAppearanceStyle,type LayoutAppearance} from "../appearanceCore";
 import {ClassicAppearancePreview} from "./ClassicAppearancePreview";
 import {GamePrimaryAction} from "./ClassicLayout";
 import {coverShift,dotSlot,shotWindow} from "./featureNavigation";
@@ -21,7 +21,7 @@ const names={ribbon:"Ribbon",coverflow:"Coverflow",immersive:"Immersive"};
 const labels=["Main story","Main + extras","Completionist","Your playtime"];
 const hours=(n?:number|null)=>typeof n==="number"&&n>0?n.toFixed(1)+" h":"—";
 
-function Selector({games,current,carousel,mode,focus}:{games:readonly LibraryGame[];current:number;carousel?:HomeCarouselProps;mode:Mode;focus:boolean}){
+function Selector({games,current,carousel,mode,focus,shape}:{shape:LayoutAppearance["cardShape"];games:readonly LibraryGame[];current:number;carousel?:HomeCarouselProps;mode:Mode;focus:boolean}){
  if(mode==="ribbon")return <RibbonSelector games={games} current={current} carousel={carousel} focus={focus}/>;
  const dots=mode==="immersive";
  const count=games.length;
@@ -34,7 +34,7 @@ function Selector({games,current,carousel,mode,focus}:{games:readonly LibraryGam
   {games.map((g,i)=>{
    const slot=dots?dotSlot(i,current,count):i-current;
    const hidden=Math.abs(slot)>(dots?1:2);
-   const content=dots?<i/>:<Asset key={g.poster} game={g} urls={posterCandidates(g)} alt={g.title} fallback={<span>{g.title}</span>}/>;
+   const content=dots?<i/>:<CardArtwork game={g} shape={shape} alt={g.title} fallback={<span>{g.title}</span>}/>;
    const hit=dots?"morph-feature-dot":"morph-carousel-card-hit";
    return <div key={g.id} data-slot={slot} data-offstage={hidden||undefined} style={dots?{left:(50+slot*2.4)+"%"}:undefined}
     className={dots?"morph-feature-page"+(current===i?" current":""):"morph-feature-cover morph-carousel-card"+(focus&&current===i?" morph-preview-card-focus":"")}>
@@ -100,7 +100,7 @@ function Feature({mode,live,preview}:Props){
    <p>{description}</p></>;
  const timing=g&&(d?d.control({zone:"timing",index:0},metrics,d.hltbAction,"HowLongToBeat details","morph-feature-times"):<div className="morph-feature-times">{metrics}</div>);
  return <div className={"morph-feature morph-"+mode} style={ribbon?{"--remaining":ribbonSlots(index,games.length)} as CSSProperties:undefined}>
-  <Selector games={games} current={index} carousel={c} mode={mode} focus={!!preview&&!preview.secondaryFocus&&!preview.playFocus}/>
+  <Selector games={games} current={index} carousel={c} mode={mode} shape={c?.cardShape??preview?.draft.cardShape??"default"} focus={!!preview&&!preview.secondaryFocus&&!preview.playFocus}/>
   {c&&<Transfer carousel={c}/>}
   {g&&<>
    <div className="morph-feature-band">{ribbon&&<>
@@ -129,7 +129,7 @@ function Preview({mode,props}:{mode:Mode;props:AppearancePreviewProps}){
  if(view==="library")return <ClassicAppearancePreview {...props} title={names[mode]}/>;
  const g=props.homeGames?.find(game=>game.id===props.previewDetails?.gameId)??props.homeGames?.[0]??games[0];
  return <section className="morph-appearance-preview-section"><h2>{names[mode]} <small>· Live preview</small></h2>
-  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-card-skew={draft.cardSkew||undefined} data-preview-layout={mode} data-preview-focus={draft.menuFocus} data-preview-view={view}>
+  <div className="morph-appearance-preview" style={previewAppearanceStyle(draft)} data-card-skew={draft.cardSkew||undefined} data-preview-layout={mode} data-preview-shape={draft.cardShape} data-preview-focus={draft.menuFocus} data-preview-view={view}>
    <div className="morph-appearance-preview-nav">{button(50,<><FiHome/> Home</>,()=>setView("home"),"Preview Home","chosen")}{button(51,<><LuLibrary/> Library</>,()=>setView("library"),"Preview Library")}</div>
    <div className="morph-feature-preview">
     {mode!=="ribbon"&&g&&<Asset key={g.id} urls={[...new Set([...heroCandidates(g),...heroFallbackCandidates(g),...posterCandidates(g)])]} game={g} kind="hero" alt="" className="morph-feature-art"/>}

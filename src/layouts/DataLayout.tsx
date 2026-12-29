@@ -1,14 +1,14 @@
-import {memo,useMemo} from "react";
+import {memo} from "react";
 import {MdChevronRight,MdEmojiEvents,MdAccessTime,MdImage,MdGridView,MdSportsEsports,MdSettings} from "react-icons/md";
-import {Asset} from "../components/GameArtwork";
+import {CardArtwork} from "../components/GameArtwork";
 import {DownloadCard,DownloadButtons} from "../DownloadCard";
-import {posterCandidates,type LibraryGame} from "../steam";
+import type {LibraryGame} from "../steam";
+import type {LayoutAppearance} from "../appearanceCore";
 import {ClassicGameDetails,GamePrimaryAction} from "./ClassicLayout";
 import type {HomeLayoutProps,HomeDetailProps} from "./homeLayoutTypes";
 
-export const DataArtwork=memo(function DataArtwork({game}:{game:LibraryGame}){
- const urls=useMemo(()=>posterCandidates(game),[game]);
- return <span className="morph-data-art"><Asset key={game.id+":"+urls.join("|")} game={game} kind="cover" urls={urls} alt="" fallback={<MdImage/>}/></span>;
+export const DataArtwork=memo(function DataArtwork({game,shape}:{game:LibraryGame;shape:LayoutAppearance["cardShape"]}){
+ return <span className="morph-data-art"><CardArtwork game={game} shape={shape} alt="" fallback={<MdImage/>}/></span>;
 });
 
 export function DataCardStats({source,installed,playtime,achievements}:{source:string;installed:boolean;playtime:string;achievements?:{achieved:number;total:number}}){
@@ -45,7 +45,7 @@ export function DataLayout({carousel,details}:HomeLayoutProps){
    {visible.map((g,i)=>{
     const active=i===selectedIndex;
     return <article key={g.id} className={"morph-data-card morph-carousel-card"+(active?" morph-selected":"")}>
-     {control({zone:"cover",index:i},<><DataArtwork game={g}/><strong className="morph-data-name">{g.title}</strong></>,()=>active?activateGame(g,i):selectGame(g),g.title,"morph-data-cover morph-carousel-card-hit",()=>selectGame(g))}
+     {control({zone:"cover",index:i},<><DataArtwork game={g} shape={carousel.cardShape}/><strong className="morph-data-name">{g.title}</strong></>,()=>active?activateGame(g,i):selectGame(g),g.title,"morph-data-cover morph-carousel-card-hit",()=>selectGame(g))}
      {active&&details&&<DataActiveCard details={details} carousel={carousel}/>}
     </article>;
    })}

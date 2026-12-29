@@ -106,8 +106,9 @@ test("Data uses original covers and groups all three controls in the active card
  const view=readFileSync("src/layouts/DataLayout.tsx","utf8");
  const preview=readFileSync("src/layouts/DataAppearancePreview.tsx","utf8");
  const classic=readFileSync("src/layouts/ClassicLayout.tsx","utf8");
- assert.match(view,/posterCandidates\(game\)/);
- assert.match(view,/kind="cover"/);
+ assert.match(view,/<CardArtwork game=\{game\} shape=\{shape\}/);
+ assert.match(view,/<DataArtwork game=\{g\} shape=\{carousel.cardShape\}/);
+ assert.match(preview,/<DataArtwork game=\{g\} shape=\{draft.cardShape\}/);
  assert.doesNotMatch(view,/heroCandidates|heroFallbackCandidates|kind="hero"/);
  assert.match(view,/index:1\},<MdSportsEsports\/>/);
  assert.match(view,/index:2\},<MdSettings\/>/);
