@@ -34,6 +34,7 @@ import {play} from "./steam";
 
 import {useGogSpace} from "./useGogSpace";
 import {bindMenuLine,bindTabLine,bindHomeFooter} from "./homeEffects";
+import {bindHomeTouchListeners,ownsHomePoint} from "./homeTouchBoundary";
 import {QuickAccessTab,footerClasses,Focusable,ConfirmModal,showModal,GamepadButton,getGamepadNavigationTrees,Navigation,type GamepadEvent} from "@decky/ui";
 import {MdClose,MdSort,MdCheck,MdSearch,MdWifi,MdWifiOff,MdChevronRight,MdChevronLeft} from "react-icons/md";
 import {FiSettings,FiImage,FiShoppingBag,FiChevronRight} from "react-icons/fi";
@@ -319,8 +320,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  useEffect(()=>geometry.observeHeader(root.current,{library,grid}),[geometry,library,grid,!!trayDownload,morphOpen,downloadsOpen,completedOpen,activityOpen]);
 
  const activateFilter=(i:number)=>{const next=homeTabs[i];if(next){rememberedHomeTab=next.id;setHomeTabId(next.id);}};
- // Resolve the visible tab by geometry, not the event target: the native
- // Steam header can be the hit target even while MorphUI is drawn below it.
+ // Resolve overlapping Home tab rectangles only after the actual event
+ // belongs to MorphUI; never interpret native Steam header/menu input.
  const tabTapAction=useRef<(index:number)=>void>(()=>{});
  tabTapAction.current=(index)=>{
   if(sortOrigin||sharedPageOpen)return;
@@ -329,27 +330,10 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  };
  useEffect(()=>{
   const el=root.current;if(!el)return;
-  const doc=el.ownerDocument,win=doc.defaultView;if(!win)return;
   const inside=(r:DOMRect,x:number,y:number)=>x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
   type Hit={key:string;index:number;viewport:HTMLElement;vertical:boolean;adjust?:DOMRect};
   const hit=(x:number,y:number):Hit|null=>{
-   if(adjustingCrop.current||!el.isConnected||!inside(el.getBoundingClientRect(),x,y))return null;
-   const downloads=el.querySelector<HTMLElement>(".morph-download-page");
-   if(downloads){
-    const top=doc.elementFromPoint(x,y);
-    if(!el.contains(top)){
-     // Steam's invisible status strip overlaps both download headers. Resolve
-     // only visible button rectangles and leave native dialogs/menus alone.
-     if(!top||top.closest('[role="dialog"],[aria-modal="true"],[role="menu"],.ModalPosition,.ModalOverlay,.ContextMenu')||
-        !inside(downloads.getBoundingClientRect(),x,y))return null;
-     for(const button of downloads.querySelectorAll<HTMLElement>('header [data-morph-zone="integration"]')){
-      if(!inside(button.getBoundingClientRect(),x,y))continue;
-      const index=Number(button.dataset.morphIndex);
-      return {key:"integration:"+index,index,viewport:downloads,vertical:true};
-     }
-     return null;
-    }
-   }
+   if(adjustingCrop.current||!el.isConnected||!inside(el.getBoundingClientRect(),x,y)||!ownsHomePoint(el,x,y))return null;
    const full=el.querySelector<HTMLElement>(".morph-shot-viewer");
    if(full)return {key:"viewer",index:0,viewport:full,vertical:false};
    // Test the footer before the full-screen layout, which also owns blank space.
@@ -518,8 +502,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
   const up=(e:PointerEvent)=>{if(finish(-1,e.clientX,e.clientY)||recent(e.clientX,e.clientY)||press&&!!hit(e.clientX,e.clientY))stop(e);};
   const mouse=(e:MouseEvent)=>{if(hit(e.clientX,e.clientY)||recent(e.clientX,e.clientY))stop(e);};
   const click=(e:MouseEvent)=>{
-   if(e.detail===0&&e.target instanceof Element){
-    const button=e.target.closest<HTMLElement>("[data-morph-hint]");
+   if(e.detail===0){
+    const button=(e.target as Element|null)?.closest?.<HTMLElement>("[data-morph-hint]");
     if(button&&el.contains(button)&&!appearancePicker.current&&!adjustingCrop.current&&!activityDialog.current&&!completedDialog.current){
      stop(e);completedTouchActions.current.get("hint:"+button.dataset.morphHint)?.();return;
     }
@@ -531,8 +515,8 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
    ["pointerdown",down as EventListener],["pointermove",motion as EventListener],["pointerup",up as EventListener],["pointercancel",cancel],
    ["mousedown",mouse as EventListener],["mouseup",mouse as EventListener],["click",click as EventListener]
   ];
-  for(const [name,fn] of listeners)win.addEventListener(name,fn,{capture:true,passive:false});
-  return()=>{for(const [name,fn] of listeners)win.removeEventListener(name,fn,true);};
+  const abandon=()=>{if(press){press=null;setCompletedPreview(null);}last=null;};
+  return bindHomeTouchListeners(el,listeners,abandon);
  },[]);
  function focusPoint(p:Point,b:GamepadButton){
   const node=root.current?.querySelector<HTMLElement>('[data-morph-zone="'+p.zone+'"][data-morph-index="'+p.index+'"]');
