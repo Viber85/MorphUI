@@ -1,5 +1,5 @@
 # MorphUI
-Experimental Decky plugin replacing only Steam Home. Enable from Decky after installation. Disable other Home replacements first (including Game Library). Native QAM, Steam menu, library/details and session stay unchanged. No global CSS.
+Experimental Decky plugin replacing only Steam Home. Enable from Decky after installation. Disable other Home replacements first (including Game Library). Native QAM, Steam menu, library/details and session stay unchanged. No global CSS. Since v0.2.64 custom touch routing is confined to MorphUI Home, leaving native Steam/Decky dialogs interactive.
 Install: Decky Developer mode > Install Plugin from URL, use the ZIP from GitHub Releases. Updates use Decky's installer and release digest; older ZIPs can be installed manually from Releases. Settings remain in the Decky settings directory.
 Press Y or select Sort for the MorphUI side panel. Move up/down between criteria and left/right between directions. The red check marks the applied choice. A applies, B cancels.
 Library shows the active tab count and a fading preview of the next row. Focus moves the selected cover fully into view.

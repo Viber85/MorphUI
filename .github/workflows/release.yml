@@ -1,7 +1,7 @@
 name: Build and publish MorphUI
 on:
   push:
-    branches: [main]
+    branches: [main, test/morphui-v0264]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,7 +15,11 @@ jobs:
           node-version: "24"
       - run: python -m unittest discover -s tests -v
       - run: npm install --no-audit --no-fund
-      - run: npm test
+      - name: Test frontend and native dialog touch in Chromium
+        run: |
+          export MORPH_CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$MORPH_CHROME_BIN"
+          npm test
       - run: npm run typecheck
       - run: npm run build
       - name: Package Decky ZIP
@@ -37,11 +41,18 @@ jobs:
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           (cd stage && zip -qr "../morphui-v$VERSION.zip" morphui)
           unzip -t "morphui-v$VERSION.zip"
+          sha256sum "morphui-v$VERSION.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-morphui-zip
+          path: morphui-v*.zip
+          if-no-files-found: error
       - name: Publish immutable release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Use the shared Classic navigation rail in Coverflow, Immersive and Ribbon. Align icons, spacing, focus indicator and expanded navigation across Home layouts and share preview icon sizing." --target "$GITHUB_SHA"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Fix touch input in Steam Power, native context menus and Decky dialogs: MorphUI only handles its own visible touch targets. Preserve Home controls, controller navigation and settings. Regression-tested in Chromium; SteamOS hardware verification pending." --target "$GITHUB_SHA"
