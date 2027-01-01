@@ -9,6 +9,26 @@ from main import Plugin
 
 
 class AppearanceMenuFocusTests(unittest.IsolatedAsyncioTestCase):
+    async def test_motion_profiles_save_restore_and_validation(self):
+        from backup_manager import shape
+        home = {'enabled': False, 'mode': 0, 'duration': 350, 'intensity': 65, 'scale': 108, 'ease': 0, 'edge': True, 'focus': True, 'fadeIn': True, 'fadeOut': True, 'stagger': True, 'cross': False, 'bgFade': True, 'textFade': True, 'edgeWidth': 16, 'opacity': 65, 'fadeDuration': 400, 'staggerDelay': 55, 'bgDuration': 650, 'textDuration': 230, 'edgeDirection': 0, 'screen': 5, 'screenDuration': 350, 'screenIntensity': 65}
+        library = dict(home, enabled=True, mode=3, duration=440)
+        data = dict(accent="", background="", surface="", primary="", secondary="",
+                    cardSize=100, cardRadius=-1, cardGap=100, cardShape="default",
+                    motion={"home": home, "library": library})
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"DECKY_PLUGIN_SETTINGS_DIR": folder}):
+            plugin = Plugin()
+            self.assertTrue((await plugin.save_appearance(data, "ribbon"))["ok"])
+            saved = (await plugin.get_appearance())["appearance"]
+            self.assertEqual(saved["motion"], data["motion"])
+            restored = shape("appearance.json", saved, "", {})
+            self.assertEqual(restored["motion"], data["motion"])
+            library["duration"] = True
+            self.assertFalse((await plugin.save_appearance(data))["ok"])
+            with self.assertRaises(ValueError):
+                shape("appearance.json", data, "", {})
+            self.assertEqual((await plugin.get_appearance())["appearance"]["motion"]["library"]["duration"], 440)
+
     async def test_old_settings_and_both_focus_styles(self):
         old = dict(accent="", background="", surface="", primary="", secondary="",
                    cardSize=100, cardRadius=-1, cardGap=100, cardShape="default")

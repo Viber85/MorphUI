@@ -1,6 +1,7 @@
+import {motionRows} from "./motionCore.ts";
 import {railStep,type Point,type Direction} from "./navigation.ts";
 import {colorRows} from "./appearanceNavigation.ts";
-export const editorSections=["layout","colors","cards","panels","menus"] as const;
+export const editorSections=["layout","colors","cards","panels","menus","motion"] as const;
 export type EditorSection=typeof editorSections[number];
 export const sectionIndex=(section:EditorSection)=>140+editorSections.indexOf(section);
 export const layoutIndex=(index:number)=>150+index;
@@ -10,7 +11,7 @@ export function editorRows(section:EditorSection|null,count:number,playOnly=fals
   if(s==="layout"&&count<2)return [];
   const header=[[sectionIndex(s)]];
   if(s!==section)return header;
-  const rows=s==="layout"?Array.from({length:count},(_,i)=>[layoutIndex(i)]):
+  const rows=s==="motion"?motionRows:s==="layout"?Array.from({length:count},(_,i)=>[layoutIndex(i)]):
    s==="colors"?colorRows.slice(0,7):
    s==="cards"&&ribbon?[[46],[45],[47],[48],[2030],[2031]]:s==="cards"&&playOnly?[[47]]:s==="cards"?[[40,41,42,43],[44],[46],[45],[47],[48],[57],[2030],[2031]]:
    s==="panels"?[colorRows[7],[130],colorRows[9],[2020],colorRows[8],[131]]:[[52,53],colorRows[10],[2021]];

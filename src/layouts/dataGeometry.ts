@@ -20,7 +20,7 @@ function observeDataSelection(root:HTMLElement|null){
  const anchor=()=>focusedEnd(row)??selected;
  if(!anchor())return;
  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- const start=performance.now(),from=row.scrollLeft,duration=reduce?0:220;
+ const start=performance.now(),from=row.scrollLeft,duration=reduce?0:parseFloat(row.style.getPropertyValue("--motion-duration"))||220;
  let frame=0,animating=duration>0;
  const settle=()=>{
   const item=anchor();

@@ -1,7 +1,7 @@
 name: Build and publish MorphUI
 on:
   push:
-    branches: [main, test/morphui-v0264]
+    branches: [test/morphui-v0265-1]
   workflow_dispatch:
 permissions:
   contents: write
@@ -48,11 +48,12 @@ jobs:
           path: morphui-v*.zip
           if-no-files-found: error
       - name: Publish immutable release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/test/morphui-v0265-1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')"
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$TAG" "morphui-v$VERSION.zip" --title "MorphUI $TAG" --notes "Fix touch input in Steam Power, native context menus and Decky dialogs: MorphUI only handles its own visible touch targets. Preserve Home controls, controller navigation and settings. Regression-tested in Chromium; SteamOS hardware verification pending." --target "$GITHUB_SHA"
+          test "$TAG" = "v0.2.65-test.1"
+          gh release create "$TAG" "morphui-v$VERSION.zip" --prerelease --title "MorphUI $TAG" --notes "Test build. Open Customize UI → Animations to configure Home and Library independently. Includes eight scrolling styles, fade effects, six transitions, presets, live preview and backup support. Custom motion is opt-in. SteamOS device verification pending." --target "$GITHUB_SHA"

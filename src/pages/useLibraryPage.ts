@@ -77,7 +77,14 @@ export function useLibraryPage({games,currentTab,library,grid,overlayOpen,focus,
  function revealCard(index:number){
   const el=scroll.current;if(!el)return;
   const step=rowHeight(el);
-  if(step>0)el.scrollTop=gridRowScrollTarget(Math.floor(index/7),step,el.scrollTop,el.clientHeight,fadeHeight(el));
+  if(step<=0)return;
+  const from=el.scrollTop;
+  el.scrollTop=gridRowScrollTarget(Math.floor(index/7),step,el.scrollTop,el.clientHeight,fadeHeight(el));
+  const delta=el.scrollTop-from,spacer=el.firstElementChild;
+  if(el.hasAttribute("data-motion-row")&&spacer&&delta&&Math.abs(delta)<=el.clientHeight){
+   spacer.getAnimations().filter(a=>a.id==="morph-grid-scroll").forEach(a=>a.cancel());
+   spacer.animate([{translate:"0 "+delta+"px"},{translate:"0 0"}],{id:"morph-grid-scroll",duration:parseFloat(el.style.getPropertyValue("--motion-duration")),easing:el.style.getPropertyValue("--motion-ease")});
+  }
  }
  useEffect(()=>{
   if(!grid||!scroll.current)return;

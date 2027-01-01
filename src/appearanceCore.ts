@@ -1,7 +1,8 @@
+import {profiles,type Profiles} from "./motionCore.ts";
 import type {CSSProperties} from "react";
 
 export type Colors={accent:string;background:string;surface:string;primary:string;secondary:string;cardOutline:string;playOutline:string;statsColor:string;screenshotOutline:string;detailOutline:string;buttonOutline:string};
-export type GlobalAppearance=Colors&{menuFocus:"line"|"full";statsOpacity:number;screenshotOutlineWidth:number;detailOutlineWidth:number;buttonOutlineWidth:number};
+export type GlobalAppearance=Colors&{motion?:Profiles;menuFocus:"line"|"full";statsOpacity:number;screenshotOutlineWidth:number;detailOutlineWidth:number;buttonOutlineWidth:number};
 export type LayoutAppearance={cardSize:number;cardShape:"default"|"poster"|"square"|"wide";cardRadius:number;cardOutlineWidth:number;playOutlineWidth:number;cardGap:number;cardGapX:number;cardGapY:number;cardSkew:number;cardSkewHomeOnly:boolean};
 export type Appearance=GlobalAppearance&LayoutAppearance;
 export const defaults:Appearance={accent:"",background:"",surface:"",primary:"",secondary:"",cardOutline:"",playOutline:"",statsColor:"",screenshotOutline:"",detailOutline:"",buttonOutline:"",detailOutlineWidth:1,buttonOutlineWidth:2,statsOpacity:-1,screenshotOutlineWidth:1,cardSize:100,cardShape:"default",cardRadius:-1,cardOutlineWidth:1,playOutlineWidth:1,cardGap:100,cardGapX:100,cardGapY:100,cardSkew:0,cardSkewHomeOnly:true,menuFocus:"line"};
@@ -11,6 +12,7 @@ export function normalizeAppearance(raw:unknown):Appearance{
  const result={...defaults};
  if(raw&&typeof raw==="object"){
  const r=raw as Record<string,unknown>;
+ if(r.motion&&typeof r.motion==="object")result.motion=profiles(r.motion);
  for(const key of keys){if(valid(r[key]))result[key]=r[key];}
  for(const [key,min,max] of [["cardSkew",-15,15],["cardSize",80,120],["cardRadius",-1,20],["cardOutlineWidth",0,6],["playOutlineWidth",0,6],["statsOpacity",-1,100],["screenshotOutlineWidth",0,6],["detailOutlineWidth",0,6],["buttonOutlineWidth",0,6],["cardGap",50,150]] as const){const v=r[key];if(typeof v==="number"&&Number.isFinite(v))result[key]=Math.max(min,Math.min(max,Math.round(v)));}
  for(const key of ["cardGapX","cardGapY"] as const){const v=r[key];result[key]=typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(150,Math.round(v))):result.cardGap;}
@@ -73,6 +75,6 @@ export function libraryAppearanceFrom(home:Appearance,classic:Appearance):Appear
  return {...splitAppearance(home).global,...splitAppearance(classic).geometry,cardSkew:home.cardSkewHomeOnly?0:home.cardSkew,cardSkewHomeOnly:home.cardSkewHomeOnly};
 }
 export function splitAppearance(a:Appearance):{global:GlobalAppearance;geometry:LayoutAppearance}{
- const {accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,detailOutline,buttonOutline,detailOutlineWidth,buttonOutlineWidth,menuFocus,...geometry}=a;
- return {global:{accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,detailOutline,buttonOutline,detailOutlineWidth,buttonOutlineWidth,menuFocus},geometry};
+ const {accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,detailOutline,buttonOutline,detailOutlineWidth,buttonOutlineWidth,menuFocus,motion,...geometry}=a;
+ return {global:{...(motion?{motion}:{}),accent,background,surface,primary,secondary,cardOutline,playOutline,statsColor,screenshotOutline,statsOpacity,screenshotOutlineWidth,detailOutline,buttonOutline,detailOutlineWidth,buttonOutlineWidth,menuFocus},geometry};
 }

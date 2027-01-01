@@ -359,6 +359,7 @@ def shape(name,value,account,validators):
                 elif key=="cardShape" and v in ("default","poster","square","wide"): result[key]=v
                 elif key=="cardSkewHomeOnly" and type(v) is bool: result[key]=v
                 elif key=="menuFocus" and v in ("line","full"): result[key]=v
+                elif key=="motion" and not profile: result[key]=validate_motion(v)
                 elif key=="layoutGeometry" and not profile and isinstance(v,dict):
                     result[key]={validators["layout"](k):fields(p,True) for k,p in v.items()}
                 else: raise ValueError("Invalid appearance field: "+key)
@@ -366,6 +367,25 @@ def shape(name,value,account,validators):
         return fields(value)
     # Only public cache structures. No credentials or arbitrary paths are read.
     return value
+
+def validate_motion(value):
+    ranges = {"mode": (0, 7), "duration": (80, 1000), "intensity": (0, 100),
+              "scale": (100, 125), "ease": (0, 4), "edgeWidth": (0, 45),
+              "opacity": (0, 100), "fadeDuration": (50, 1200), "staggerDelay": (0, 200),
+              "bgDuration": (0, 1600), "textDuration": (0, 1000), "edgeDirection": (0, 2),
+              "screen": (0, 5), "screenDuration": (50, 1200), "screenIntensity": (0, 100)}
+    flags = {"enabled", "edge", "focus", "fadeIn", "fadeOut", "stagger", "cross", "bgFade", "textFade"}
+    if not isinstance(value, dict) or set(value) != {"home", "library"}:
+        raise ValueError("Invalid animation profiles")
+    for profile in value.values():
+        if not isinstance(profile, dict) or set(profile) != flags | set(ranges):
+            raise ValueError("Invalid animation settings")
+        if any(type(profile[k]) is not bool for k in flags):
+            raise ValueError("Invalid animation flag")
+        if any(type(profile[k]) is not int or not lo <= profile[k] <= hi for k, (lo, hi) in ranges.items()):
+            raise ValueError("Invalid animation range")
+    return value
+
 
 class Manager:
     def __init__(self,settings,runtime,home,user,locations,version,validators):

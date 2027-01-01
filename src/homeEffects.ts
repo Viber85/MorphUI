@@ -86,13 +86,24 @@ export function animateTitle(box:HTMLElement){
 // including when the sidebar changes width or a held direction interrupts a move.
 export function trackSelection(row:HTMLElement,tile:HTMLElement){
  const inset=parseFloat(getComputedStyle(row).paddingLeft);
+ const duration=parseFloat(row.style.getPropertyValue("--motion-duration"))||0;
+ const start=performance.now();
+ let frame=0;
  const reveal=()=>{
   // Measure the animated bounds together, without rounding each offset.
   const viewport=row.getBoundingClientRect();
   const cover=tile.getBoundingClientRect();
   const dx=Math.max(cover.right-viewport.right+inset,
                     Math.min(0,cover.left-viewport.left-inset));
-  if(Math.abs(dx)>.75)row.scrollLeft+=dx;
+  if(Math.abs(dx)<=.75)return;
+  const remaining=duration-(performance.now()-start);
+  if(remaining>16){
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0;
+    row.scrollLeft+=dx*Math.min(1,48/remaining);
+    reveal();
+   });
+  }else row.scrollLeft+=dx;
  };
  const observer=new ResizeObserver(reveal);
  observer.observe(tile);
@@ -103,12 +114,13 @@ export function trackSelection(row:HTMLElement,tile:HTMLElement){
   reveal();
  };
  // Steam can scroll the focused tile flush against the edge after resizing.
- const settleUntil=performance.now()+550;
+ const settleUntil=performance.now()+Math.max(550,duration+100);
  const settle=()=>{if(performance.now()<settleUntil&&tile.querySelector(".morph-focused,:focus-visible"))reveal();};
  row.addEventListener("scrollend",settle);
- const timer=window.setTimeout(finish,210);
+ const timer=window.setTimeout(finish,duration?duration+45:210);
  return ()=>{
   observer.disconnect();
+  cancelAnimationFrame(frame);
   row.removeEventListener("scrollend",settle);
   window.clearTimeout(timer);
  };

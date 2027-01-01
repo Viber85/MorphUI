@@ -1,3 +1,5 @@
+import {motionCSS,useMotion} from "./motion";
+import {MotionExit} from "./MotionPreview";
 import {BackupPage} from "./pages/BackupPage";
 import {BACKUP_CSS} from "./styles/backup";
 import {backupMove} from "./backupCore";
@@ -914,8 +916,12 @@ export function Home({onNativeHome}:{onNativeHome:()=>void}){
  const avatarUrl=avatar();
  const activeAppearance=appearanceOpen&&editorAppearance.preview?{...appearance.value,...splitAppearance(editorAppearance.preview).global}:appearance.value;
  const displayedAppearance=library?libraryAppearanceFrom(activeAppearance,homeLayout.id===DEFAULT_HOME_LAYOUT?activeAppearance:libraryAppearance.value):activeAppearance;
+ const motion=displayedAppearance.motion?.[library?"library":"home"];
+ const motionPage=sharedPageOpen?"":screen;
+ useMotion(root,motion,motionPage,selectedIndex,selected?.id,grid?libraryPage.topRow:visible.length);
  return <div ref={root} data-home-layout={library?DEFAULT_HOME_LAYOUT:homeLayout.id} data-card-skew={displayedAppearance.cardSkew||undefined} data-menu-focus={displayedAppearance.menuFocus} style={appearanceStyle(displayedAppearance)} className={"morph-home"+(library?" morph-collection":"")+(grid?" morph-library":"")+(alphabetLetter?" morph-alphabet-active":"")+(sharedPageOpen?" morph-integrations-open":"")+(appearanceOpen?" morph-appearance-open":"")}>
-  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS+DOWNLOAD_SETTINGS_CSS+BACKUP_CSS}</style>
+  <style>{HOME_CSS+HOME_LAYOUT_IDS.map(id=>resolveHomeLayout(id).css).join("")+BUTTON_APPEARANCE+CARD_SKEW+WHAT_TO_PLAY_CSS+DOWNLOAD_CSS+DOWNLOAD_SETTINGS_CSS+BACKUP_CSS+motionCSS}</style>
+  <MotionExit host={root} page={motionPage} m={motion}/>
   {!sharedPageOpen&&!ribbon&&selected&&<Asset key={"hero-"+selected.id+"-"+hero.join("|")} urls={hero} game={selected} kind="hero" alt="" className="morph-hero"/>}
   {!sharedPageOpen&&!ribbon&&<div className="morph-scrim"/>}
   {viewing&&<div className="morph-shot-viewer" role="dialog" aria-label="Screenshot viewer">
